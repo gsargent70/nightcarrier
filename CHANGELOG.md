@@ -6,7 +6,8 @@ All notable changes to NightCarrier. Versions follow
 ## Unreleased
 
 - The official logo and icons are in `assets/`: the icon at every size, an
-  ICO, logos for light and dark backgrounds, and cover and social banners.
+  ICO, logos for light and dark backgrounds, cover and social banners, and
+  website favicons with Windows tiles.
 
 ## 1.0.0 — 2026-11-29
 
