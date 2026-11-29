@@ -173,6 +173,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
 | SET-09 | Windows and macOS builds, as Sector64 has | L | Idea | Was IDEA-28. |
 | SET-10 | Flatpak / Flathub package | M | Idea | Was IDEA-29. |
+| SET-11 | Official logo and icons in `assets/`: icon sizes, ICO, logos for light and dark backgrounds, cover and social banners, all generated from the icon's SVG | S | Done (unreleased, #1) | `tools/assets/make_assets.py`; the README shows the logo |
 
 ## 9. Test tools (TEST)
 

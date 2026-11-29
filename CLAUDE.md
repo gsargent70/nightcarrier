@@ -40,9 +40,11 @@ first machine profile. Private notes that must stay out of the repo are in
 - `packaging/install.sh` / `uninstall.sh`: per-user install to `~/.local`.
   Test with `PREFIX` and `XDG_DATA_HOME` pointing at a scratch directory,
   never the user's real `~/.local`.
-- The icon source is `packaging/nightcarrier.svg` (original artwork). After
-  changing it, regenerate the window icon with
-  `rsvg-convert -w 256 -h 256 packaging/nightcarrier.svg -o app/assets/icon-256.png`.
+- The icon source is `assets/nightcarrier.svg` (original artwork), the one
+  hand-made file in `assets/`. The logo, icon sizes, ICO, banners and the
+  window icon `app/assets/icon-256.png` are generated from it: after
+  changing it (or the lettering), run `python3 -I tools/assets/make_assets.py`
+  and commit the results.
 - The window's Wayland app id `nightcarrier` must match the `.desktop` file
   name and `StartupWMClass`.
 

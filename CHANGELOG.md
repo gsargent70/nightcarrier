@@ -3,6 +3,11 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- The official logo and icons are in `assets/`: the icon at every size, an
+  ICO, logos for light and dark backgrounds, and cover and social banners.
+
 ## 1.0.0 — 2026-11-29
 
 The first public release.
