@@ -39,7 +39,7 @@ mkdir -p "$OUT/bin" "$OUT/doc" "$OUT/share/applications" \
 
 install -m755 "$REL/nightcarrier" "$OUT/bin/"
 install -m644 packaging/nightcarrier.desktop "$OUT/share/applications/"
-install -m644 packaging/nightcarrier.svg "$OUT/share/icons/hicolor/scalable/apps/"
+install -m644 assets/nightcarrier.svg "$OUT/share/icons/hicolor/scalable/apps/"
 install -m644 app/assets/icon-256.png "$OUT/share/icons/hicolor/256x256/apps/nightcarrier.png"
 install -m644 README.md LICENSE "$OUT/doc/"
 [ -f CHANGELOG.md ] && install -m644 CHANGELOG.md "$OUT/doc/"

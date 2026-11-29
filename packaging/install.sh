@@ -43,7 +43,7 @@ install -m755 target/release/nightcarrier "$BIN/nightcarrier"
 # Desktop launcher (Exec points at the installed binary) and icons.
 install -m644 packaging/nightcarrier.desktop "$APPS/nightcarrier.desktop"
 sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier|" "$APPS/nightcarrier.desktop"
-install -m644 packaging/nightcarrier.svg "$ICONS/scalable/apps/nightcarrier.svg"
+install -m644 assets/nightcarrier.svg "$ICONS/scalable/apps/nightcarrier.svg"
 install -m644 app/assets/icon-256.png "$ICONS/256x256/apps/nightcarrier.png"
 
 # Documentation.

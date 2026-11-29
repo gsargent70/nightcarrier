@@ -1,4 +1,9 @@
-# NightCarrier
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/nightcarrier-logo-on-dark.svg">
+    <img src="assets/logo/nightcarrier-logo.svg" alt="NightCarrier" height="64">
+  </picture>
+</h1>
 
 A Linux terminal for the BBSes of classic home computers. Each address-book
 entry picks its machine, and NightCarrier shows the board as that machine
