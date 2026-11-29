@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""Generate NightCarrier's logo, icons and banners from the icon source.
+"""Generate NightCarrier's website favicons, and placeholder artwork.
 
-`assets/nightcarrier.svg` is the one hand-made file. Everything else in
-`assets/` (and the window icon, `app/assets/icon-256.png`) comes from it and
-from this script:
+    python3 -I tools/assets/make_assets.py [favicons] [--from IMAGE]
 
-    python3 -I tools/assets/make_assets.py
+makes `assets/favicons/` (the ICO, PNGs, Windows tiles and
+`browserconfig.xml`) from the icon: `assets/nightcarrier.svg` by default, or
+any square SVG or PNG given with `--from` (use 512 pixels or more).
 
-The lettering is drawn as pixels from Unscii's 8 x 16 font (public domain),
-read from the built-in PC font table in `crates/ansi/src/unscii.rs`, so the
-SVGs don't depend on any installed font. Needs `rsvg-convert`.
+    python3 -I tools/assets/make_assets.py artwork
+
+rebuilds the placeholder icons, logos and banners in `assets/icons`,
+`assets/logo` and `assets/banners`, and the window icon
+`app/assets/icon-256.png`, from `assets/nightcarrier.svg`. It overwrites
+those files, so don't run it once official artwork is in place. Its lettering
+is drawn as pixels from Unscii's 8 x 16 font (public domain), read from
+`crates/ansi/src/unscii.rs`, so the SVGs need no installed font.
+
+Needs `rsvg-convert` and ImageMagick (`magick`).
 """
 
 import os
+import argparse
 import re
 import struct
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASSETS = os.path.join(ROOT, "assets")
@@ -24,6 +33,28 @@ ICON = os.path.join(ASSETS, "nightcarrier.svg")
 
 ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+
+# Favicons.
+FAVICON_PNGS = [16, 32, 48, 96, 192]
+FAVICON_ICO = [16, 32, 48]
+TILES = [("mstile-70x70.png", 128, 128), ("mstile-144x144.png", 144, 144),
+         ("mstile-150x150.png", 270, 270), ("mstile-310x150.png", 558, 270),
+         ("mstile-310x310.png", 558, 558)]
+TILE_ICON_SCALE = 0.6
+TILE_COLOUR = "#101a3c"
+BROWSERCONFIG = f"""<?xml version="1.0" encoding="utf-8"?>
+<browserconfig>
+  <msapplication>
+    <tile>
+      <square70x70logo src="/mstile-70x70.png"/>
+      <square150x150logo src="/mstile-150x150.png"/>
+      <wide310x150logo src="/mstile-310x150.png"/>
+      <square310x310logo src="/mstile-310x310.png"/>
+      <TileColor>{TILE_COLOUR}</TileColor>
+    </tile>
+  </msapplication>
+</browserconfig>
+"""
 
 NAME = "NightCarrier"
 TAGLINE = "A terminal for retro-computer BBSes"
@@ -189,7 +220,43 @@ def write_ico(dst, pngs):
         f.write(out + b"".join(data for _, data in images))
 
 
-def main():
+def favicons(source):
+    """Website favicons, with the tiles and config Windows uses for pinned sites."""
+    out = os.path.join(ASSETS, "favicons")
+    os.makedirs(out, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        master = os.path.join(tmp, "master.png")
+        if source.lower().endswith(".svg"):
+            png(source, master, 1024, 1024)
+        else:
+            magick(source, "-background", "none", "-gravity", "center",
+                   "-resize", "1024x1024", "-extent", "1024x1024", master)
+
+        def fit(dst, size, width=None, height=None, scale=1.0):
+            """The icon at `size`, centred on a transparent width x height canvas."""
+            width, height = width or size, height or size
+            icon = round(size * scale)
+            magick(master, "-resize", f"{icon}x{icon}", "-background", "none",
+                   "-gravity", "center", "-extent", f"{width}x{height}",
+                   os.path.join(out, dst))
+
+        for size in FAVICON_PNGS:
+            fit(f"favicon-{size}x{size}.png", size)
+        small = []
+        for size in FAVICON_ICO:
+            path = os.path.join(tmp, f"ico-{size}.png")
+            magick(master, "-resize", f"{size}x{size}", path)
+            small.append(path)
+        # Classic BMP images, which every Windows and browser reads.
+        magick(*small, os.path.join(out, "favicon.ico"))
+        # Windows Start tiles, at Microsoft's recommended image sizes. The icon
+        # sits in the middle with room around it, over the tile colour.
+        for name, width, height in TILES:
+            fit(name, min(width, height), width, height, TILE_ICON_SCALE)
+    write(os.path.join(out, "browserconfig.xml"), BROWSERCONFIG)
+
+
+def artwork():
     icons = os.path.join(ASSETS, "icons")
     for size in ICON_SIZES:
         png(ICON, os.path.join(icons, f"nightcarrier-{size}.png"), size, size)
@@ -210,6 +277,22 @@ def main():
         path = os.path.join(banners, f"{name}.svg")
         write(path, banner(w, h, icon, ns, ts))
         png(path, os.path.join(banners, f"{name}.png"))
+
+
+def magick(*args):
+    subprocess.run(["magick", *args[:-1], "-strip", "-define", "png:exclude-chunks=date,time",
+                    args[-1]], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("what", nargs="?", choices=["favicons", "artwork"], default="favicons")
+    parser.add_argument("--from", dest="source", default=ICON, help="favicons: the icon to use")
+    args = parser.parse_args()
+    if args.what == "artwork":
+        artwork()
+    else:
+        favicons(os.path.abspath(args.source))
 
 
 if __name__ == "__main__":
