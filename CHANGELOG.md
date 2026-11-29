@@ -5,8 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
-- The official logo and icons are in `assets/`: the icon at every size, an
-  ICO, logos for light and dark backgrounds, cover and social banners, and
+- A new icon and logo: a radio tower over a city skyline at sunset. The
+  window and the app menu use the new icon (at every size from 16 to 512
+  pixels), replacing the moon and carrier wave.
+- The official artwork is in `assets/`, with cover and social banners and
   website favicons with Windows tiles.
 
 ## 1.0.0 — 2026-11-29

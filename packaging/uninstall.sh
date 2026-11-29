@@ -13,7 +13,7 @@ DOC="$DATA/doc/nightcarrier"
 echo "Removing NightCarrier from $BIN and $DATA …"
 rm -f "$BIN/nightcarrier"
 rm -f "$APPS/nightcarrier.desktop"
-rm -f "$ICONS/scalable/apps/nightcarrier.svg" "$ICONS/256x256/apps/nightcarrier.png"
+rm -f "$ICONS/scalable/apps/nightcarrier.svg" "$ICONS"/*/apps/nightcarrier.png
 rm -rf "$DOC"
 
 command -v update-desktop-database >/dev/null 2>&1 && \

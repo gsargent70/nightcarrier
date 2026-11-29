@@ -34,13 +34,16 @@ RUSTFLAGS="${RUSTFLAGS:-} -C strip=symbols" cargo build --release --locked -p ni
 
 REL="${CARGO_TARGET_DIR:-target}/release"
 rm -rf "$OUT" "dist/$NAME.tar.gz"
-mkdir -p "$OUT/bin" "$OUT/doc" "$OUT/share/applications" \
-    "$OUT/share/icons/hicolor/scalable/apps" "$OUT/share/icons/hicolor/256x256/apps"
+mkdir -p "$OUT/bin" "$OUT/doc" "$OUT/share/applications"
 
 install -m755 "$REL/nightcarrier" "$OUT/bin/"
 install -m644 packaging/nightcarrier.desktop "$OUT/share/applications/"
-install -m644 assets/nightcarrier.svg "$OUT/share/icons/hicolor/scalable/apps/"
-install -m644 app/assets/icon-256.png "$OUT/share/icons/hicolor/256x256/apps/nightcarrier.png"
+# The app icon at each size, from the artwork in assets/icons (the PNG whose
+# name ends in NxN.png).
+for s in 16 32 48 64 128 256 512; do
+    src=$(ls assets/icons/*"${s}x${s}.png" | head -n 1)
+    install -Dm644 "$src" "$OUT/share/icons/hicolor/${s}x${s}/apps/nightcarrier.png"
+done
 install -m644 README.md LICENSE "$OUT/doc/"
 [ -f CHANGELOG.md ] && install -m644 CHANGELOG.md "$OUT/doc/"
 # The user-facing docs (not the developer notes: testing, fuzzing, plans).

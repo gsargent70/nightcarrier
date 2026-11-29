@@ -15,12 +15,15 @@ ICONS="$DATA/icons/hicolor"
 DOC="$DATA/doc/nightcarrier"
 
 echo "Installing to $BIN …"
-mkdir -p "$BIN" "$APPS" "$ICONS/scalable/apps" "$ICONS/256x256/apps" "$DOC"
+mkdir -p "$BIN" "$APPS" "$DOC"
 install -m755 bin/nightcarrier "$BIN/nightcarrier"
 install -m644 share/applications/nightcarrier.desktop "$APPS/nightcarrier.desktop"
 sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier|" "$APPS/nightcarrier.desktop"
-install -m644 share/icons/hicolor/scalable/apps/nightcarrier.svg "$ICONS/scalable/apps/"
-install -m644 share/icons/hicolor/256x256/apps/nightcarrier.png "$ICONS/256x256/apps/"
+for f in share/icons/hicolor/*/apps/nightcarrier.png; do
+    install -Dm644 "$f" "$ICONS/${f#share/icons/hicolor/}"
+done
+# 1.0.0 installed the original icon as an SVG, which would win over the PNGs.
+rm -f "$ICONS/scalable/apps/nightcarrier.svg"
 for f in doc/*; do
     install -m644 "$f" "$DOC/"
 done
