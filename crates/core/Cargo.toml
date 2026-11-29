@@ -1,0 +1,11 @@
+[package]
+name = "nightcarrier-core"
+description = "Machine-independent screen model and machine-profile trait for NightCarrier"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

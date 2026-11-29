@@ -1,0 +1,373 @@
+//! Machine-profile registry. Adding a platform = one entry in `AVAILABLE`,
+//! one arm in `new_machine` and `find_font`, plus a crate implementing
+//! `nightcarrier_core::Machine`.
+
+use std::path::{Path, PathBuf};
+
+use nightcarrier_book::FontChoice;
+use nightcarrier_core::{BitmapFont, Machine};
+
+/// `(id, display name)` of every available profile.
+pub const AVAILABLE: &[(&str, &str)] = &[
+    ("c64", "Commodore 64"),
+    ("vic20", "Commodore VIC-20"),
+    ("plus4", "Commodore Plus/4"),
+    ("pet", "Commodore PET (40 columns)"),
+    ("pet80", "Commodore PET 8032 (80 columns)"),
+    ("c128", "Commodore 128 (80 columns)"),
+    ("atari", "Atari 8-bit"),
+    ("ansi", "ANSI / PC"),
+    ("amiga", "Amiga ANSI"),
+    ("viewdata", "Viewdata"),
+];
+
+/// The profile id actually used for `id` (unknown ids fall back to the C64).
+pub fn resolve(id: &str) -> &'static str {
+    AVAILABLE
+        .iter()
+        .find(|(known, _)| *known == id)
+        .map_or("c64", |(known, _)| known)
+}
+
+pub fn display_name(id: &str) -> &'static str {
+    AVAILABLE
+        .iter()
+        .find(|(known, _)| *known == resolve(id))
+        .map_or("Commodore 64", |(_, n)| n)
+}
+
+/// Starting text and background colours for a new entry on machine `id`.
+pub fn default_colours(id: &str) -> (u8, u8) {
+    match resolve(id) {
+        "atari" => (0x0A, 0x94),   // the Atari's own blue screen
+        "ansi" => (7, 0),          // light grey on black
+        "amiga" => (7, 0),         // white on black
+        "viewdata" => (7, 0),      // white on black
+        "vic20" => (1, 0),         // white on black (BBSes send white text)
+        "plus4" => (0x71, 0),      // white on black
+        "pet" | "pet80" => (1, 0), // green phosphor
+        "c128" => (15, 0),         // white on black
+        _ => (15, 0),              // C64: light grey on black
+    }
+}
+
+/// Short tag for lists ("C64", "Atari").
+pub fn short_name(id: &str) -> &'static str {
+    match resolve(id) {
+        "atari" => "Atari",
+        "ansi" => "ANSI",
+        "amiga" => "Amiga",
+        "viewdata" => "Viewdata",
+        "vic20" => "VIC-20",
+        "plus4" => "Plus/4",
+        "pet" => "PET",
+        "pet80" => "PET 80",
+        "c128" => "C128",
+        _ => "C64",
+    }
+}
+
+/// A profile with no font loaded (cheap; for palettes and previews).
+pub fn new_machine(id: &str) -> Box<dyn Machine> {
+    match resolve(id) {
+        "atari" => Box::new(nightcarrier_atari::Atari::new()),
+        "ansi" => Box::new(nightcarrier_ansi::Ansi::new()),
+        "amiga" => Box::new(nightcarrier_ansi::Ansi::amiga()),
+        "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
+        "vic20" => Box::new(nightcarrier_c64::C64::vic20()),
+        "plus4" => Box::new(nightcarrier_c64::C64::plus4()),
+        "pet" => Box::new(nightcarrier_c64::C64::pet()),
+        "pet80" => Box::new(nightcarrier_c64::C64::pet80()),
+        "c128" => Box::new(nightcarrier_c64::C64::c128()),
+        _ => Box::new(nightcarrier_c64::C64::new()),
+    }
+}
+
+/// Construct a profile and load its font, as chosen in Settings.
+pub fn create(id: &str, choice: FontChoice) -> (Box<dyn Machine>, FontInfo) {
+    let info = load_font(id, choice);
+    let mut m = new_machine(id);
+    m.set_font(info.font.clone());
+    (m, info)
+}
+
+/// Which font a machine ended up with, and why.
+#[derive(Clone, Debug, Default)]
+pub struct FontInfo {
+    pub font: Option<BitmapFont>,
+    /// The file it came from.
+    pub path: Option<PathBuf>,
+    /// The built-in font's name, if that's what is used.
+    pub builtin: Option<&'static str>,
+    /// Why the configured file couldn't be used (the search was used instead).
+    pub problem: Option<String>,
+    /// What the font is called for this machine ("character ROM", …).
+    pub kind: &'static str,
+}
+
+impl FontInfo {
+    /// Status-bar text: file name only.
+    pub fn short_note(&self) -> String {
+        let mut s = match &self.path {
+            Some(p) => format!(
+                "font: {}",
+                p.file_name()
+                    .map_or(p.to_string_lossy(), |f| f.to_string_lossy())
+            ),
+            None if self.builtin.is_some() => "font: built-in".into(),
+            None => format!("no {} — text fallback", self.kind),
+        };
+        if self.problem.is_some() {
+            s.push_str(" — chosen file failed, see Settings");
+        }
+        s
+    }
+
+    /// Hover text: full path and any problem.
+    pub fn long_note(&self) -> String {
+        let mut s = match (&self.path, self.builtin) {
+            (Some(p), _) => format!("{}: {}", self.kind, p.display()),
+            (None, Some(name)) => format!("Built-in font: {name}"),
+            (None, None) => format!("No {} found; drawing approximate characters.", self.kind),
+        };
+        if let Some(e) = &self.problem {
+            s.push_str(&format!("\nChosen file not used: {e}"));
+        }
+        s
+    }
+}
+
+type LoadFn = fn(&Path) -> std::io::Result<BitmapFont>;
+type FindFn = fn() -> Option<(PathBuf, BitmapFont)>;
+
+/// Load the font for profile `id`. A chosen file comes first; if it fails,
+/// or none is chosen, the machine's well-known locations; then the built-in
+/// font, where there is one.
+pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
+    if let Some(name) = builtin_only(id) {
+        return FontInfo {
+            font: Some(nightcarrier_viewdata::font::build()),
+            builtin: Some(name),
+            kind: "teletext font",
+            ..FontInfo::default()
+        };
+    }
+    let (kind, load, find): (&'static str, LoadFn, FindFn) = match resolve(id) {
+        "atari" => (
+            "Atari character set",
+            nightcarrier_atari::font::load,
+            nightcarrier_atari::font::find,
+        ),
+        "ansi" => (
+            "PC font",
+            nightcarrier_ansi::font::load,
+            nightcarrier_ansi::font::find,
+        ),
+        "amiga" => (
+            "Amiga font",
+            nightcarrier_ansi::amiga::load,
+            nightcarrier_ansi::amiga::find,
+        ),
+        "vic20" => (
+            "VIC-20 character ROM",
+            nightcarrier_c64::chargen::load,
+            nightcarrier_c64::chargen::find_vic20,
+        ),
+        "plus4" => (
+            "Plus/4 KERNAL ROM",
+            nightcarrier_c64::chargen::load_plus4,
+            nightcarrier_c64::chargen::find_plus4,
+        ),
+        "pet" | "pet80" => (
+            "PET character ROM",
+            nightcarrier_c64::chargen::load_pet,
+            nightcarrier_c64::chargen::find_pet,
+        ),
+        "c128" => (
+            "C128 character ROM",
+            nightcarrier_c64::chargen::load_c128,
+            nightcarrier_c64::chargen::find_c128,
+        ),
+        _ => (
+            "C64 character ROM",
+            nightcarrier_c64::chargen::load,
+            nightcarrier_c64::chargen::find,
+        ),
+    };
+    let mut info = FontInfo {
+        kind,
+        ..FontInfo::default()
+    };
+    if let FontChoice::File(p) = choice {
+        match load(p) {
+            Ok(font) => {
+                info.font = Some(font);
+                info.path = Some(p.to_path_buf());
+                return info;
+            }
+            Err(e) => info.problem = Some(e.to_string()),
+        }
+    }
+    let builtin = builtin_font(id);
+    let want_builtin = choice == FontChoice::Builtin && builtin.is_some();
+    if !want_builtin && let Some((path, font)) = find() {
+        info.font = Some(font);
+        info.path = Some(path);
+    } else if let Some((name, font)) = builtin {
+        info.font = Some(font);
+        info.builtin = Some(name);
+    }
+    info
+}
+
+/// The machine whose font setting `id` uses (both PETs share one ROM).
+pub fn font_owner(id: &str) -> &'static str {
+    match resolve(id) {
+        "pet80" => "pet",
+        other => other,
+    }
+}
+
+/// The built-in font machine `id` can use in place of a file, and its name.
+/// They are made from Unscii, which is in the public domain.
+pub fn builtin_font(id: &str) -> Option<(&'static str, BitmapFont)> {
+    use nightcarrier_c64::{Model, chargen::builtin};
+    let commodore = |m| Some(("Commodore (Unscii, public domain)", builtin(m)));
+    match resolve(id) {
+        "c64" => commodore(Model::C64),
+        "vic20" => commodore(Model::Vic20),
+        "plus4" => commodore(Model::Plus4),
+        "pet" => commodore(Model::Pet),
+        "pet80" => commodore(Model::Pet80),
+        "c128" => commodore(Model::C128),
+        "atari" => Some((
+            "Atari (Unscii, public domain)",
+            nightcarrier_atari::font::builtin(),
+        )),
+        "ansi" => Some((
+            "PC CP437 (Unscii, public domain)",
+            nightcarrier_ansi::font::builtin(),
+        )),
+        "amiga" => Some((
+            "Latin-1 (Unscii, public domain)",
+            nightcarrier_ansi::amiga::builtin(),
+        )),
+        _ => None,
+    }
+}
+
+/// The name of machine `id`'s font when it's always the built-in one
+/// (Viewdata's SAA5050 set comes from the CC0 Bedstead font).
+pub fn builtin_only(id: &str) -> Option<&'static str> {
+    (resolve(id) == "viewdata").then_some("built-in SAA5050 (Bedstead, CC0)")
+}
+
+/// Character sets machine `id` offers, as `(id, label)` (empty: no choice).
+pub fn charsets(id: &str) -> &'static [(&'static str, &'static str)] {
+    new_machine(id).charsets()
+}
+
+/// Label for an entry's character set ("" means the machine's default).
+pub fn charset_label(machine: &str, charset: &str) -> &'static str {
+    let sets = charsets(machine);
+    sets.iter()
+        .find(|(id, _)| *id == charset)
+        .or(sets.first())
+        .map_or("", |(_, label)| label)
+}
+
+/// Validate a font file for `id` without changing anything.
+pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
+    match resolve(id) {
+        "atari" => nightcarrier_atari::font::load(path).map(drop),
+        "ansi" => nightcarrier_ansi::font::load(path).map(drop),
+        "amiga" => nightcarrier_ansi::amiga::load(path).map(drop),
+        "viewdata" => return Err("Viewdata uses its built-in font".into()),
+        "plus4" => nightcarrier_c64::chargen::load_plus4(path).map(drop),
+        "pet" | "pet80" => nightcarrier_c64::chargen::load_pet(path).map(drop),
+        "c128" => nightcarrier_c64::chargen::load_c128(path).map(drop),
+        _ => nightcarrier_c64::chargen::load(path).map(drop),
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// Font search locations for `id`, for the Settings hover text.
+pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
+    match resolve(id) {
+        "atari" => nightcarrier_atari::font::search_paths(),
+        "ansi" => nightcarrier_ansi::font::search_paths(),
+        "amiga" => nightcarrier_ansi::amiga::search_paths(),
+        "viewdata" => Vec::new(),
+        "vic20" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Vic20),
+        "plus4" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Plus4),
+        "pet" | "pet80" => {
+            nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Pet)
+        }
+        "c128" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::C128),
+        _ => nightcarrier_c64::chargen::search_paths(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_ids_fall_back_to_the_c64() {
+        assert_eq!(resolve("atari"), "atari");
+        assert_eq!(resolve("ti99"), "c64");
+        assert_eq!(new_machine("ti99").id(), "c64");
+        assert_eq!(new_machine("vic20").id(), "vic20");
+        assert_eq!(new_machine("plus4").id(), "plus4");
+        assert_eq!(new_machine("pet").id(), "pet");
+        assert_eq!(new_machine("pet80").geometry().cols, 80);
+        assert_eq!(font_owner("pet80"), "pet");
+        assert_eq!(new_machine("c128").geometry().cols, 80);
+        assert_eq!(new_machine("amiga").id(), "amiga");
+        assert_eq!(new_machine("atari").id(), "atari");
+        assert_eq!(new_machine("viewdata").id(), "viewdata");
+    }
+
+    #[test]
+    fn viewdata_font_is_built_in() {
+        let info = load_font("viewdata", FontChoice::File(Path::new("/nonexistent")));
+        assert_eq!(info.font.map(|f| (f.width, f.height)), Some((12, 20)));
+        assert!(info.problem.is_none());
+        assert!(check_font("viewdata", Path::new("/x")).is_err());
+    }
+
+    #[test]
+    fn every_machine_has_a_built_in_font() {
+        for id in [
+            "c64", "vic20", "plus4", "pet", "pet80", "c128", "atari", "ansi", "amiga",
+        ] {
+            let info = load_font(id, FontChoice::Builtin);
+            assert!(info.font.is_some() && info.path.is_none(), "{id}");
+            assert_eq!(info.short_note(), "font: built-in");
+            // A bad file still leaves a usable font, and says why.
+            let bad = load_font(id, FontChoice::File(Path::new("/nonexistent")));
+            assert!(bad.font.is_some() && bad.problem.is_some(), "{id}");
+            assert!(load_font(id, FontChoice::Auto).font.is_some(), "{id}");
+        }
+        assert!(builtin_font("viewdata").is_none(), "its own, always");
+    }
+
+    #[test]
+    fn notes() {
+        let info = FontInfo {
+            path: Some("/usr/share/vice/C64/chargen-901225-01.bin".into()),
+            problem: Some("bad".into()),
+            kind: "C64 character ROM",
+            ..FontInfo::default()
+        };
+        assert_eq!(
+            info.short_note(),
+            "font: chargen-901225-01.bin — chosen file failed, see Settings"
+        );
+        let none = FontInfo {
+            kind: "Atari character set",
+            ..FontInfo::default()
+        };
+        assert_eq!(none.short_note(), "no Atari character set — text fallback");
+    }
+}

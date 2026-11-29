@@ -1,0 +1,41 @@
+# The checks every pull request must pass (the same ones CLAUDE.md lists
+# for running before a PR): formatting, clippy with and without the
+# test-control feature, and all tests, including a short fuzzing run.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries for eframe
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev
+      # MSRV: the same Rust the project builds with (see CLAUDE.md).
+      - uses: dtolnay/rust-toolchain@1.90.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Clippy (test-control)
+        run: cargo clippy -p nightcarrier --features test-control --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked

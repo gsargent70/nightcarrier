@@ -1,0 +1,508 @@
+#![forbid(unsafe_code)]
+//! Address book and configuration.
+//!
+//! Address-book entries use the `.ccgbbs` JSON format, so entries can be
+//! exchanged with other C64 terminal programs that read it. NightCarrier's
+//! own fields (`machine`, `telnet`, `charset`) are written only when they
+//! differ from the default, so C64 entries stay byte-compatible.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as B64;
+use serde::{Deserialize, Serialize};
+
+fn v1() -> String {
+    "1".into()
+}
+fn c64() -> String {
+    "c64".into()
+}
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+fn is_c64(m: &str) -> bool {
+    m == "c64"
+}
+fn fg_default() -> u8 {
+    15
+}
+fn cols_default() -> u16 {
+    40
+}
+
+/// One BBS entry (`.ccgbbs` compatible).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    #[serde(default = "v1")]
+    pub address_book_entry: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    pub address: String,
+    pub port: u16,
+    #[serde(default)]
+    pub background: u8,
+    #[serde(default = "fg_default")]
+    pub foreground: u8,
+    #[serde(default)]
+    pub echo: bool,
+    #[serde(default = "cols_default")]
+    pub columns: u16,
+    /// Base64 of a native screen stream (PETSCII for the C64).
+    #[serde(default)]
+    pub screenshot: String,
+    /// Machine profile id. NightCarrier's own field.
+    #[serde(default = "c64", skip_serializing_if = "is_c64")]
+    pub machine: String,
+    /// Speak Telnet (RFC 854) instead of a raw byte stream. NightCarrier's
+    /// own field; written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub telnet: bool,
+    /// Character set for machines that offer a choice (e.g. `"pc"` for an
+    /// Amiga board drawn with IBM PC characters). NightCarrier's own field;
+    /// written only when set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub charset: String,
+}
+
+impl Entry {
+    pub fn new(name: &str, address: &str, port: u16) -> Self {
+        Entry {
+            address_book_entry: v1(),
+            name: name.into(),
+            description: String::new(),
+            address: address.into(),
+            port,
+            background: 0,
+            foreground: fg_default(),
+            echo: false,
+            columns: cols_default(),
+            screenshot: String::new(),
+            machine: c64(),
+            telnet: false,
+            charset: String::new(),
+        }
+    }
+
+    pub fn screenshot_bytes(&self) -> Result<Vec<u8>, base64::DecodeError> {
+        B64.decode(self.screenshot.trim())
+    }
+
+    pub fn set_screenshot(&mut self, native: &[u8]) {
+        self.screenshot = B64.encode(native);
+    }
+
+    /// Parse a `.ccgbbs` file.
+    pub fn from_ccgbbs(json: &str) -> serde_json::Result<Entry> {
+        serde_json::from_str(json)
+    }
+
+    /// Serialise as a `.ccgbbs` file.
+    /// Check the fields a connection needs. Returns a user-facing message.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.name.trim().is_empty() {
+            return Err("Name is required.".into());
+        }
+        if self.address.trim().is_empty() {
+            return Err("Address is required.".into());
+        }
+        if self.address.trim().contains(char::is_whitespace) {
+            return Err("Address can't contain spaces.".into());
+        }
+        if self.port == 0 {
+            return Err("Port must be 1–65535.".into());
+        }
+        Ok(())
+    }
+
+    pub fn to_ccgbbs(&self) -> String {
+        serde_json::to_string(self).expect("entry serialises")
+    }
+}
+
+/// Starter address book: a few public C64 BBSes (no art).
+pub fn default_book() -> Vec<Entry> {
+    vec![
+        Entry::new("Antidote", "antidote.triad.se", 64128),
+        Entry::new("Boar's Head Tavern", "byob.hopto.org", 64128),
+        Entry::new("RetroCampus", "bbs.retrocampus.com", 6510),
+        Entry::new("The Hidden", "the-hidden.hopto.org", 64128),
+    ]
+}
+
+fn yes() -> bool {
+    true
+}
+fn version_default() -> u32 {
+    1
+}
+fn scale_default() -> u8 {
+    2
+}
+
+/// Persistent settings.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Config {
+    #[serde(default = "version_default")]
+    pub version: u32,
+    /// Scale for machines without their own entry in `scales`.
+    #[serde(default = "scale_default")]
+    pub scale: u8,
+    /// Scale per machine profile, e.g. `{"ansi": 1}`.
+    #[serde(default)]
+    pub scales: std::collections::BTreeMap<String, u8>,
+    /// Keymap index per machine profile, e.g. `{"c64": 0}`.
+    #[serde(default)]
+    pub keymaps: std::collections::BTreeMap<String, usize>,
+    /// Fixed-screen mode instead of scrollback.
+    #[serde(default)]
+    pub fixed_screen: bool,
+    #[serde(default)]
+    pub prompt_after_receive: bool,
+    /// Strip trailing XMODEM `$1A` padding from received files.
+    #[serde(default = "yes")]
+    pub strip_xmodem_padding: bool,
+    /// Where ZMODEM downloads are saved (otherwise the desktop's
+    /// Downloads folder).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_dir: Option<PathBuf>,
+    /// Start a ZMODEM download when the BBS begins one, and offer an
+    /// upload when it waits for one.
+    #[serde(default = "yes")]
+    pub zmodem_auto: bool,
+    /// Explicit C64 character ROM path (otherwise searched).
+    #[serde(default)]
+    pub c64_chargen: Option<PathBuf>,
+    /// Explicit Atari font: a 1 KiB `.fnt` or an OS ROM (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atari_font: Option<PathBuf>,
+    /// Explicit PC font for ANSI: a console .psf(.gz) or raw dump.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ansi_font: Option<PathBuf>,
+    /// Explicit Amiga font: a Kickstart ROM (Topaz), an Amiga bitmap font
+    /// file, or a Latin-1 console font.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amiga_font: Option<PathBuf>,
+    /// Explicit VIC-20 character ROM path (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vic20_chargen: Option<PathBuf>,
+    /// Explicit Plus/4 KERNAL ROM (its characters) path (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plus4_font: Option<PathBuf>,
+    /// Explicit PET character ROM path, for both PETs (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pet_chargen: Option<PathBuf>,
+    /// Explicit C128 character ROM path (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub c128_chargen: Option<PathBuf>,
+    /// Machines set to use NightCarrier's built-in font even when a ROM or
+    /// font file could be found.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub builtin_fonts: std::collections::BTreeSet<String>,
+    /// Width of the address book's entry list, as dragged by the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book_list_width: Option<f32>,
+    /// Pause after each pasted character, in milliseconds, so slow BBSes
+    /// and modem bridges don't drop input.
+    #[serde(default = "paste_char_delay_default")]
+    pub paste_char_delay_ms: u32,
+    /// Extra pause after each pasted RETURN, in milliseconds, for line
+    /// editors that redraw a prompt per line.
+    #[serde(default = "paste_line_delay_default")]
+    pub paste_line_delay_ms: u32,
+    /// Interface theme: "dark" or "light" (egui's built-in looks).
+    #[serde(default = "theme_default")]
+    pub theme: String,
+    #[serde(default = "default_book")]
+    pub address_book: Vec<Entry>,
+}
+
+fn theme_default() -> String {
+    "dark".into()
+}
+
+fn paste_char_delay_default() -> u32 {
+    10
+}
+
+fn paste_line_delay_default() -> u32 {
+    250
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            version: version_default(),
+            scale: scale_default(),
+            scales: Default::default(),
+            keymaps: Default::default(),
+            fixed_screen: false,
+            prompt_after_receive: false,
+            strip_xmodem_padding: true,
+            download_dir: None,
+            zmodem_auto: true,
+            c64_chargen: None,
+            atari_font: None,
+            ansi_font: None,
+            amiga_font: None,
+            vic20_chargen: None,
+            plus4_font: None,
+            pet_chargen: None,
+            c128_chargen: None,
+            builtin_fonts: Default::default(),
+            book_list_width: None,
+            paste_char_delay_ms: paste_char_delay_default(),
+            paste_line_delay_ms: paste_line_delay_default(),
+            theme: theme_default(),
+            address_book: default_book(),
+        }
+    }
+}
+
+/// Both PETs share one font setting.
+fn font_key(id: &str) -> &str {
+    if id == "pet80" { "pet" } else { id }
+}
+
+/// Which font a machine should use, as chosen in Settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FontChoice<'a> {
+    /// Search the well-known places; else the built-in font, if any.
+    Auto,
+    /// The built-in font.
+    Builtin,
+    /// This file.
+    File(&'a Path),
+}
+
+impl Config {
+    /// The font chosen in Settings for machine `id`.
+    pub fn font_choice(&self, id: &str) -> FontChoice<'_> {
+        if self.builtin_fonts.contains(font_key(id)) {
+            FontChoice::Builtin
+        } else {
+            self.font_path(id)
+                .map_or(FontChoice::Auto, FontChoice::File)
+        }
+    }
+
+    /// Use machine `id`'s built-in font (forgetting any chosen file).
+    pub fn set_builtin_font(&mut self, id: &str) {
+        self.set_font_path(id, None);
+        self.builtin_fonts.insert(font_key(id).to_string());
+    }
+
+    /// Display scale for machine `id`. 80-column machines and Viewdata
+    /// (whose font is already 12×20) default to 1×, other 40-column ones
+    /// to the general `scale`.
+    pub fn scale_for(&self, id: &str) -> u8 {
+        // 80-column machines with tall cells, and Viewdata's 12 × 20 cells,
+        // start at 1×.
+        let fallback = if matches!(id, "ansi" | "amiga" | "viewdata" | "c128") {
+            1
+        } else {
+            self.scale
+        };
+        self.scales.get(id).copied().unwrap_or(fallback).clamp(1, 4)
+    }
+
+    pub fn set_scale(&mut self, id: &str, scale: u8) {
+        self.scales.insert(id.to_string(), scale.clamp(1, 4));
+    }
+
+    /// The font file chosen in Settings for machine `id`, if any.
+    pub fn font_path(&self, id: &str) -> Option<&std::path::Path> {
+        match id {
+            "atari" => self.atari_font.as_deref(),
+            "ansi" => self.ansi_font.as_deref(),
+            "amiga" => self.amiga_font.as_deref(),
+            "vic20" => self.vic20_chargen.as_deref(),
+            "plus4" => self.plus4_font.as_deref(),
+            "pet" | "pet80" => self.pet_chargen.as_deref(),
+            "c128" => self.c128_chargen.as_deref(),
+            _ => self.c64_chargen.as_deref(),
+        }
+    }
+
+    /// Use this font file for machine `id`, or `None` to search. Either way
+    /// the built-in font is no longer the choice.
+    pub fn set_font_path(&mut self, id: &str, path: Option<PathBuf>) {
+        self.builtin_fonts.remove(font_key(id));
+        match id {
+            "atari" => self.atari_font = path,
+            "ansi" => self.ansi_font = path,
+            "amiga" => self.amiga_font = path,
+            "vic20" => self.vic20_chargen = path,
+            "plus4" => self.plus4_font = path,
+            "pet" | "pet80" => self.pet_chargen = path,
+            "c128" => self.c128_chargen = path,
+            _ => self.c64_chargen = path,
+        }
+    }
+
+    /// Move entry `index` one place up or down. Returns its new index
+    /// (unchanged at either end or when out of range).
+    pub fn move_entry(&mut self, index: usize, up: bool) -> usize {
+        let len = self.address_book.len();
+        if index >= len {
+            return index;
+        }
+        let to = if up {
+            index.saturating_sub(1)
+        } else {
+            (index + 1).min(len - 1)
+        };
+        self.address_book.swap(index, to);
+        to
+    }
+
+    /// Remove entry `index`, returning it.
+    pub fn remove_entry(&mut self, index: usize) -> Option<Entry> {
+        (index < self.address_book.len()).then(|| self.address_book.remove(index))
+    }
+
+    /// `$XDG_CONFIG_HOME/nightcarrier/config.json` (or `~/.config/…`).
+    pub fn default_path() -> Option<PathBuf> {
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+        Some(base.join("nightcarrier").join("config.json"))
+    }
+
+    /// Load from `path`; a missing file yields the defaults.
+    pub fn load(path: &Path) -> io::Result<Config> {
+        match std::fs::read_to_string(path) {
+            Ok(s) => serde_json::from_str(&s).map_err(io::Error::other),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Config::default()),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Write atomically (temp file + rename).
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(
+            &tmp,
+            serde_json::to_string_pretty(self).map_err(io::Error::other)?,
+        )?;
+        std::fs::rename(tmp, path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SAMPLE: &str = r#"{"addressBookEntry":"1","name":"Test","description":"d","address":"bbs.example.org","port":6400,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"DQ0OkpsgIA=="}"#;
+
+    #[test]
+    fn font_choices() {
+        let mut c = Config::default();
+        assert_eq!(c.font_choice("c64"), FontChoice::Auto);
+        assert!(!serde_json::to_string(&c).unwrap().contains("builtinFonts"));
+        c.set_font_path("pet", Some("/rom".into()));
+        assert_eq!(c.font_choice("pet80"), FontChoice::File(Path::new("/rom")));
+        c.set_builtin_font("pet80");
+        assert_eq!(c.font_choice("pet"), FontChoice::Builtin);
+        assert_eq!(c.font_path("pet"), None);
+        let again: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(again.font_choice("pet80"), FontChoice::Builtin);
+        assert_eq!(again.font_choice("c64"), FontChoice::Auto);
+        c.set_font_path("pet", None);
+        assert_eq!(c.font_choice("pet80"), FontChoice::Auto);
+    }
+
+    #[test]
+    fn ccgbbs_round_trip_is_byte_identical() {
+        let e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert_eq!(e.machine, "c64");
+        assert_eq!(
+            e.screenshot_bytes().unwrap(),
+            [0x0D, 0x0D, 0x0E, 0x92, 0x9B, 0x20, 0x20]
+        );
+        assert_eq!(e.to_ccgbbs(), SAMPLE);
+    }
+
+    #[test]
+    fn telnet_flag_only_written_when_on() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert!(!e.telnet);
+        assert!(!e.to_ccgbbs().contains("telnet"));
+        e.telnet = true;
+        let json = e.to_ccgbbs();
+        assert!(json.ends_with(r#","telnet":true}"#));
+        assert!(Entry::from_ccgbbs(&json).unwrap().telnet);
+    }
+
+    #[test]
+    fn charset_only_written_when_set() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert!(e.charset.is_empty());
+        assert!(!e.to_ccgbbs().contains("charset"));
+        e.charset = "pc".into();
+        let json = e.to_ccgbbs();
+        assert!(json.contains(r#""charset":"pc""#));
+        assert_eq!(Entry::from_ccgbbs(&json).unwrap().charset, "pc");
+    }
+
+    #[test]
+    fn non_c64_machine_is_serialised() {
+        let mut e = Entry::new("A", "h", 23);
+        e.machine = "atari".into();
+        assert!(e.to_ccgbbs().contains(r#""machine":"atari""#));
+    }
+
+    #[test]
+    fn validation() {
+        let mut e = Entry::new("Board", "bbs.example.org", 6400);
+        assert!(e.validate().is_ok());
+        e.port = 0;
+        assert!(e.validate().is_err());
+        e.port = 23;
+        e.address = "bad host".into();
+        assert!(e.validate().is_err());
+        e.address = " ".into();
+        assert!(e.validate().is_err());
+        e.address = "h".into();
+        e.name = "".into();
+        assert!(e.validate().is_err());
+    }
+
+    #[test]
+    fn move_and_remove() {
+        let mut c = Config::default();
+        let names = |c: &Config| {
+            c.address_book
+                .iter()
+                .map(|e| e.name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(c.move_entry(0, true), 0, "top stays put");
+        assert_eq!(c.move_entry(0, false), 1);
+        assert_eq!(names(&c)[..2], ["Boar's Head Tavern", "Antidote"]);
+        assert_eq!(c.move_entry(3, false), 3, "bottom stays put");
+        assert_eq!(c.move_entry(9, true), 9, "out of range ignored");
+        assert_eq!(c.remove_entry(1).unwrap().name, "Antidote");
+        assert_eq!(c.address_book.len(), 3);
+        assert!(c.remove_entry(7).is_none());
+    }
+
+    #[test]
+    fn config_defaults_and_save() {
+        let dir = std::env::temp_dir().join(format!("nightcarrier-test-{}", std::process::id()));
+        let path = dir.join("config.json");
+        let cfg = Config::load(&path).unwrap();
+        assert_eq!(cfg.address_book.len(), 4);
+        cfg.save(&path).unwrap();
+        assert_eq!(Config::load(&path).unwrap(), cfg);
+        std::fs::remove_dir_all(dir).ok();
+    }
+}

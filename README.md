@@ -1,0 +1,167 @@
+# NightCarrier
+
+A Linux terminal for the BBSes of classic home computers. Each address-book
+entry picks its machine, and NightCarrier shows the board as that machine
+would: its screen size, colours, character set, control codes and keys.
+
+![A Commodore 64 board in NightCarrier](docs/screenshots/c64.png)
+
+## Machines
+
+- **Commodore 64** (PETSCII), **VIC-20**, **Plus/4 / C16**, **PET** (40 or 80
+  columns) and the **C128**'s 80-column screen
+- **Atari 8-bit** (ATASCII)
+- **ANSI / PC** (CP437) and **Amiga ANSI**
+- **Viewdata / Videotex** (Prestel-style teletext pages)
+
+The Commodore and Atari screens are checked against the machines' real ROMs
+running in emulators; the ANSI screen against tmux.
+
+| ANSI / PC | Viewdata |
+|---|---|
+| ![An ANSI menu](docs/screenshots/ansi.png) | ![A Viewdata page](docs/screenshots/viewdata.png) |
+
+## Features
+
+- **No ROMs needed:** every machine has a built-in font. Your own character
+  ROMs (for example VICE's) or font files can be chosen in Settings for the
+  original look.
+- **File transfers:** XMODEM (CRC, checksum and 1K), Punter for the C64,
+  and ZMODEM, whose batch downloads start by themselves.
+- **Address book** with screenshot previews, one group per machine, a
+  filter, and import/export of `.ccgbbs` entries.
+- **Raw or Telnet** per entry: raw by default, as PETSCII boards expect;
+  Telnet with binary mode, terminal type and window size.
+- **Scrollback** of the last 100,000 rows, mouse selection, **copy** as text
+  or as the machine's own bytes, and paced **Paste to BBS**.
+- **Settings** per machine (scale, keyboard map, font), Dark and Light
+  themes.
+
+![The address book](docs/screenshots/book.png)
+
+## Install
+
+### Download (x86_64 Linux)
+
+Each release on the GitHub **Releases** page has a prebuilt tarball,
+`nightcarrier-<version>-x86_64-linux.tar.gz`, with `SHA256SUMS`. It needs
+glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later) and a
+Wayland or X11 desktop. No ROMs or Rust are needed.
+
+```sh
+tar -xzf nightcarrier-*-x86_64-linux.tar.gz
+cd nightcarrier-*-x86_64-linux
+./bin/nightcarrier          # run it straight away, or
+sh install.sh               # install it for your user (no root); sh uninstall.sh removes it
+```
+
+### From source
+
+```sh
+sh packaging/install.sh      # build and install for your user (no root)
+sh packaging/uninstall.sh    # remove it again
+```
+
+The installer builds a release binary and puts it in `~/.local/bin`. It adds
+**NightCarrier** to your app launcher, with its icon, and copies the docs to
+`~/.local/share/doc/nightcarrier`. It also reports whether a C64 character ROM was
+found or the built-in font will be used. `PREFIX` and `XDG_DATA_HOME` change
+where things go. Neither script touches your settings and address book in
+`~/.config/nightcarrier`.
+
+To update, `git pull` and run the installer again.
+
+## Using it
+
+Start NightCarrier from your app menu (or run `nightcarrier`), open
+**Terminal → Address Book…**, pick a board and **Connect**. From a shell,
+`nightcarrier host:port` connects straight away, and
+`nightcarrier telnet://host:port` uses Telnet. **Help → Keyboard** lists the
+current machine's keys.
+
+The [manual](docs/manual.md) covers everything else: each machine's keys
+and fonts, transfers, copying and pasting, the address book and Settings.
+The machine notes describe each screen in detail:
+[Commodore](docs/commodore-variants.md), [Atari](docs/atari-atascii-spec.md),
+[ANSI / PC](docs/ansi-bbs-spec.md), [Amiga](docs/amiga-ansi-spec.md),
+[Viewdata](docs/viewdata-spec.md).
+
+## Building and developing
+
+
+The quick way is `./run.sh`. It builds the release binary if needed and uses
+the mise-installed Rust 1.90 when present.
+
+```sh
+./run.sh                    # start NightCarrier
+./run.sh host:port          # connect straight to a BBS (raw)
+./run.sh telnet://host:port # … using Telnet
+./run.sh file.seq           # replay a PETSCII .seq file
+./run.sh peer send FILE --punter   # local test BBS (see File transfers)
+```
+
+Or with cargo directly:
+
+```sh
+cargo build --release -p nightcarrier
+./target/release/nightcarrier                 # banner; Terminal → Address Book…
+./target/release/nightcarrier host:port       # connect directly
+./target/release/nightcarrier file.seq        # replay a PETSCII .seq file
+cargo run -p nightcarrier-c64 --example seq2txt -- file.seq   # .seq → text
+cargo run -p nightcarrier-transfer --example transfer_peer -- send FILE [--1k|--punter] [--telnet] [PORT]
+cargo run -p nightcarrier-transfer --example transfer_peer -- recv OUTFILE [--punter] [--telnet] [PORT]
+cargo test --workspace
+```
+
+MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
+
+### Workspace
+
+
+| Crate | Purpose | Deps |
+|---|---|---|
+| `crates/core` (`nightcarrier-core`) | `Screen` scrollback model, `Cell`/`Row`, `Machine` trait, physical `KeyEvent`, `BitmapFont` | none |
+| `crates/c64` (`nightcarrier-c64`) | C64 profile: PETSCII interpreter, Colodore palette, Positional/Hybrid keymaps, PETSCII/text export, char-ROM loading | core |
+| `crates/ansi` (`nightcarrier-ansi`) | ANSI-BBS / PC profile: CP437, VGA palette, ANSI escape parser with cursor reports, keymap, ANSI/text export, PSF console-font loading (`docs/ansi-bbs-spec.md`); and the Amiga ANSI profile: Latin-1, 8 pens, Topaz from a Kickstart ROM (`docs/amiga-ansi-spec.md`) | core, flate2 |
+| `crates/atari` (`nightcarrier-atari`) | Atari 8-bit profile: ATASCII screen-editor interpreter, computed 256-colour palette, keymap, ATASCII/text export, font loading (`docs/atari-atascii-spec.md`) | core |
+| `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
+| `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), Punter and ZMODEM (batch receive, send) | none |
+| `crates/telnet` (`nightcarrier-telnet`) | Sans-IO Telnet client codec: IAC escaping, option negotiation (BINARY, SGA, ECHO, TTYPE, NAWS) | none |
+| `crates/book` (`nightcarrier-book`) | Address book (`.ccgbbs`-compatible), config | serde, base64 |
+| `crates/fuzz` (`nightcarrier-fuzz`) | Fuzzer for everything that reads BBS data or files (`docs/fuzzing.md`) | all of the above |
+| `app` (`nightcarrier`) | egui/eframe GUI: TCP sessions, terminal view, address book, replay | eframe |
+
+### Adding a machine
+
+1. Create `crates/<machine>` implementing `nightcarrier_core::Machine`. That means a
+   byte interpreter, keymap, palette, font and export.
+2. Register it in `app/src/machines.rs` (`AVAILABLE`, `new_machine`,
+   `load_font`) and give it a font path in `Config::font_path`.
+3. Address-book entries select it with `"machine": "<id>"`.
+
+Every change runs `cargo fmt`, `cargo clippy` and the tests on GitHub,
+including a short [fuzzing](docs/fuzzing.md) run. The machine screens are
+checked against real ROMs in emulators: see
+[testing with VICE](docs/testing-with-vice.md) and
+[testing with atari800](docs/testing-with-atari800.md).
+
+## What's done and what's coming
+
+See [docs/FEATURES.md](docs/FEATURES.md) for every feature, built or
+planned, and [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
+## Credits
+
+- Built-in fonts: [Unscii](http://viznut.fi/unscii/) by Viznut (public
+  domain) and [Bedstead](https://bjh21.me.uk/bedstead/) by Ben Harris and
+  others (CC0), with a few glyphs of NightCarrier's own.
+- Colours: the Colodore palette by Philip "Pepto" Timmermann for the
+  Commodores, and the PET, TED and VDC palettes from the
+  [VICE](https://vice-emu.sourceforge.io/) emulator project.
+- The interface is built with [egui](https://github.com/emilk/egui).
+- Machine behaviour was checked against the real ROMs in VICE and atari800,
+  and transfers against CCGMS 2017 and lrzsz.
+
+## License
+
+Apache-2.0: see [LICENSE](LICENSE).

@@ -1,0 +1,20 @@
+[package]
+name = "nightcarrier-fuzz"
+description = "Fuzzing for NightCarrier's parsers of BBS data and user files (stable Rust, no extra crates)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+nightcarrier-core.workspace = true
+nightcarrier-c64.workspace = true
+nightcarrier-atari.workspace = true
+nightcarrier-viewdata.workspace = true
+nightcarrier-ansi.workspace = true
+nightcarrier-transfer.workspace = true
+nightcarrier-book.workspace = true
+nightcarrier-telnet = { path = "../telnet" }
+serde_json = "1.0.154"

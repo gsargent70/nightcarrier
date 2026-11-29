@@ -1,0 +1,571 @@
+//! Fuzzing for everything in NightCarrier that reads data it didn't make:
+//! bytes from a BBS (each machine's interpreter, Telnet, the transfer
+//! protocols) and files a user might be handed (fonts, ROMs, address-book
+//! entries).
+//!
+//! It runs on stable Rust with no extra crates. Inputs are random bytes,
+//! random sequences of each target's own tokens (escape codes, Telnet
+//! commands, protocol packets), and mutations of real transcripts, such as
+//! a complete ZMODEM transfer. Each input must not panic and must leave
+//! the screen or transfer in a sane state ([`check`]).
+//!
+//! `cargo test -p nightcarrier-fuzz` runs a short, fixed set of inputs;
+//! `cargo run --release -p nightcarrier-fuzz -- [TARGET] [SECONDS]` runs
+//! for longer with fresh seeds (see `src/main.rs`).
+
+use std::time::{Duration, Instant};
+
+use nightcarrier_core::{Machine, Screen};
+use nightcarrier_transfer::{MAX_FILE, Transfer};
+
+/// A small, fast, seedable random number generator (xorshift64*).
+pub struct Rng(u64);
+
+impl Rng {
+    pub fn new(seed: u64) -> Rng {
+        Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+
+    pub fn next_u64(&mut self) -> u64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    /// A number below `n` (`n` > 0).
+    pub fn below(&mut self, n: usize) -> usize {
+        (self.next_u64() % n as u64) as usize
+    }
+
+    pub fn byte(&mut self) -> u8 {
+        self.next_u64() as u8
+    }
+
+    pub fn chance(&mut self, one_in: usize) -> bool {
+        self.below(one_in) == 0
+    }
+}
+
+/// Everything that can be fuzzed, by name.
+pub const TARGETS: &[&str] = &[
+    "c64",
+    "vic20",
+    "plus4",
+    "pet",
+    "pet80",
+    "c128",
+    "atari",
+    "ansi",
+    "amiga",
+    "amiga-pc",
+    "viewdata",
+    "telnet",
+    "xmodem-rx",
+    "xmodem-tx",
+    "punter-rx",
+    "punter-tx",
+    "zmodem-rx",
+    "zmodem-tx",
+    "fonts",
+    "book",
+];
+
+/// Tokens that mean something to each kind of input.
+fn dictionary(target: &str) -> Vec<Vec<u8>> {
+    let mut d: Vec<Vec<u8>> = Vec::new();
+    let mut add = |items: &[&[u8]]| d.extend(items.iter().map(|t| t.to_vec()));
+    match target {
+        "c64" | "vic20" | "plus4" | "pet" | "pet80" | "c128" => {
+            add(&[
+                b"\x93", b"\x13", b"\x0d", b"\x8d", b"\x0e", b"\x8e", b"\x12", b"\x92", b"\x14",
+                b"\x94", b"\x11", b"\x91", b"\x1d", b"\x9d", b"\x09", b"\x89", b"\x18", b"\x0a",
+                b"\x02", b"\x82", b"\x0f", b"\x8f", b"\x84", b"\x15", b"\x16", b"\x19", b"\x95",
+                b"\x96", b"\x99", b"\x05", b"\x1c", b"\x9f", b"\xa0", b"\xff", b"\x22",
+            ]);
+            for l in b'@'..=b'Z' {
+                d.push(vec![0x1B, l]);
+            }
+        }
+        "atari" => add(&[
+            b"\x1b", b"\x1c", b"\x1d", b"\x1e", b"\x1f", b"\x7d", b"\x7e", b"\x7f", b"\x9b",
+            b"\x9c", b"\x9d", b"\x9e", b"\x9f", b"\xfd", b"\xfe", b"\xff", b"\x8b", b"\x8c",
+        ]),
+        "ansi" | "amiga" | "amiga-pc" => {
+            add(&[
+                b"\x1b[",
+                b"\x9b",
+                b"\x1b",
+                b";",
+                b"?",
+                b"0",
+                b"1",
+                b"7",
+                b"25",
+                b"80",
+                b"65535",
+                b"99999999999",
+                b"\x0c",
+                b"\x08",
+                b"\x0d",
+                b"\x0a",
+                b"\x09",
+                b"\x07",
+                b"\x1b[6n",
+                b"\x1b[s",
+                b"\x1b[u",
+                b"\x1b[2J",
+                b"\x1b[r",
+                b"\x1b[5;20r",
+                b"\x1b[?6h",
+                b"\x1b[0c",
+                b" p",
+                b"\x0e",
+                b"\x0f",
+                b"\x1b7",
+                b"\x1b8",
+                b"\x1bD",
+                b"\x1bM",
+            ]);
+            for l in b'@'..=b'~' {
+                d.push(vec![l]);
+            }
+        }
+        "viewdata" => {
+            add(&[
+                b"\x08", b"\x09", b"\x0a", b"\x0b", b"\x0c", b"\x0d", b"\x11", b"\x14", b"\x1e",
+                b"\x1b", b"\x7f",
+            ]);
+            for a in 0x40..=0x5Fu8 {
+                d.push(vec![0x1B, a]);
+                d.push(vec![a + 0x40]);
+            }
+        }
+        "telnet" => add(&[
+            b"\xff",
+            b"\xff\xff",
+            b"\xff\xfa",
+            b"\xff\xf0",
+            b"\xff\xfb\x00",
+            b"\xff\xfd\x00",
+            b"\xff\xfb\x01",
+            b"\xff\xfd\x03",
+            b"\xff\xfd\x18",
+            b"\xff\xfd\x1f",
+            b"\xff\xfe\x01",
+            b"\xff\xfc\x03",
+            b"\xff\xfa\x18\x01\xff\xf0",
+            b"\xff\xf1",
+            b"\xff\xf4",
+            b"\r\0",
+        ]),
+        _ => {}
+    }
+    d
+}
+
+/// A random input for `target`, built from `seeds` (real transcripts) and
+/// the target's dictionary.
+pub fn input(rng: &mut Rng, target: &str, seeds: &[Vec<u8>]) -> Vec<u8> {
+    let dict = dictionary(target);
+    let mut out = match rng.below(4) {
+        // Plain random bytes.
+        0 => (0..rng.below(4096)).map(|_| rng.byte()).collect(),
+        // Tokens, with some random bytes between.
+        1 if !dict.is_empty() => {
+            let mut v = Vec::new();
+            for _ in 0..rng.below(2000) {
+                if rng.chance(4) {
+                    v.push(rng.byte());
+                } else {
+                    v.extend_from_slice(&dict[rng.below(dict.len())]);
+                }
+            }
+            v
+        }
+        // A real transcript (or nothing), mutated.
+        _ => seeds
+            .get(rng.below(seeds.len().max(1)))
+            .cloned()
+            .unwrap_or_default(),
+    };
+    for _ in 0..rng.below(16) {
+        mutate(rng, &mut out, &dict, seeds);
+    }
+    out
+}
+
+fn mutate(rng: &mut Rng, v: &mut Vec<u8>, dict: &[Vec<u8>], seeds: &[Vec<u8>]) {
+    let at = |rng: &mut Rng, v: &Vec<u8>| rng.below(v.len() + 1);
+    match rng.below(8) {
+        0 if !v.is_empty() => {
+            let i = rng.below(v.len());
+            v[i] ^= 1 << rng.below(8);
+        }
+        1 if !v.is_empty() => {
+            let i = rng.below(v.len());
+            v[i] = rng.byte();
+        }
+        2 if !dict.is_empty() => {
+            let i = at(rng, v);
+            let t = dict[rng.below(dict.len())].clone();
+            v.splice(i..i, t);
+        }
+        3 if !v.is_empty() => {
+            let i = rng.below(v.len());
+            let n = rng.below(v.len() - i + 1);
+            v.drain(i..i + n);
+        }
+        4 if !v.is_empty() => {
+            // Repeat a slice, sometimes many times (floods, long params).
+            let i = rng.below(v.len());
+            let n = 1 + rng.below((v.len() - i).min(64));
+            let times = if rng.chance(8) {
+                2000
+            } else {
+                1 + rng.below(8)
+            };
+            let piece: Vec<u8> = v[i..i + n].to_vec();
+            let j = at(rng, v);
+            v.splice(j..j, piece.iter().copied().cycle().take(n * times));
+        }
+        5 if !seeds.is_empty() => {
+            let s = &seeds[rng.below(seeds.len())];
+            if !s.is_empty() {
+                let i = rng.below(s.len());
+                let n = rng.below(s.len() - i + 1);
+                let j = at(rng, v);
+                v.splice(j..j, s[i..i + n].iter().copied());
+            }
+        }
+        6 => v.truncate(rng.below(v.len() + 1)),
+        _ => {
+            let i = at(rng, v);
+            v.insert(i, rng.byte());
+        }
+    }
+}
+
+/// What a run found wrong, other than a panic.
+pub type Problem = String;
+
+/// Run `data` through `target`. Panics propagate to the caller.
+pub fn run(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
+    match target {
+        "telnet" => telnet(data, rng),
+        "xmodem-rx" | "xmodem-tx" | "punter-rx" | "punter-tx" | "zmodem-rx" | "zmodem-tx" => {
+            transfer(target, data, rng)
+        }
+        "fonts" => {
+            fonts(data);
+            Ok(())
+        }
+        "book" => {
+            book(data);
+            Ok(())
+        }
+        _ => machine(target, data, rng),
+    }
+}
+
+fn new_machine(target: &str) -> Box<dyn Machine> {
+    use nightcarrier_c64::C64;
+    match target {
+        "c64" => Box::new(C64::new()),
+        "vic20" => Box::new(C64::vic20()),
+        "plus4" => Box::new(C64::plus4()),
+        "pet" => Box::new(C64::pet()),
+        "pet80" => Box::new(C64::pet80()),
+        "c128" => Box::new(C64::c128()),
+        "atari" => Box::new(nightcarrier_atari::Atari::new()),
+        "ansi" => Box::new(nightcarrier_ansi::Ansi::new()),
+        "amiga" | "amiga-pc" => {
+            let mut m = nightcarrier_ansi::Ansi::amiga();
+            if target == "amiga-pc" {
+                m.set_charset("pc", None);
+            }
+            Box::new(m)
+        }
+        "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
+        other => panic!("unknown target {other}"),
+    }
+}
+
+/// Feed the input in random pieces to a fresh machine, on a fixed and a
+/// scrollback screen, then export what's on screen and feed that back.
+fn machine(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
+    for fixed in [false, true] {
+        let mut m = new_machine(target);
+        let mut s = m.new_screen(fixed);
+        let mut rest = data;
+        while !rest.is_empty() {
+            let n = 1 + rng.below(rest.len().min(512));
+            m.feed(&rest[..n], &mut s);
+            rest = &rest[n..];
+            if m.take_reply().len() > 4096 {
+                return Err("reply larger than 4 KiB for one batch".into());
+            }
+            check(&s)?;
+        }
+        for format in [
+            nightcarrier_core::ExportFormat::Native,
+            nightcarrier_core::ExportFormat::Text,
+        ] {
+            let bytes = m.export(&s.viewport_rows(), format);
+            let mut again = m.new_screen(fixed);
+            m.reset();
+            m.feed(&bytes, &mut again);
+            check(&again)?;
+        }
+        for row in s.rows() {
+            for cell in &row.cells {
+                m.glyph(cell);
+                m.fallback_char(cell);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The screen's invariants: the cursor is in the viewport, no row is wider
+/// than the screen, and the history is within its limit.
+pub fn check(s: &Screen) -> Result<(), Problem> {
+    let (row, col) = s.cursor();
+    if row < s.top() || row >= s.top() + s.height() || col >= s.cols() {
+        return Err(format!(
+            "cursor ({row}, {col}) outside the viewport (top {}, {}×{})",
+            s.top(),
+            s.cols(),
+            s.height()
+        ));
+    }
+    if let Some(r) = s.rows().iter().position(|r| r.cells.len() > s.cols()) {
+        return Err(format!(
+            "row {r} has {} cells on a {}-column screen",
+            s.rows()[r].cells.len(),
+            s.cols()
+        ));
+    }
+    let limit = Screen::MAX_HISTORY + Screen::DROP_STEP + s.height();
+    if s.rows().len() > limit {
+        return Err(format!("{} rows kept (limit {limit})", s.rows().len()));
+    }
+    Ok(())
+}
+
+fn telnet(data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
+    let mut t = nightcarrier_telnet::Telnet::new("PETSCII", 40, 25);
+    t.start();
+    let mut rest = data;
+    let mut total_data = 0;
+    while !rest.is_empty() {
+        let n = 1 + rng.below(rest.len().min(512));
+        let d = t.decode(&rest[..n]);
+        total_data += d.data.len();
+        if d.reply.len() > 64 * n + 64 {
+            return Err(format!("{} reply bytes for {n} input bytes", d.reply.len()));
+        }
+        rest = &rest[n..];
+    }
+    if total_data > data.len() {
+        return Err("more data out than in".into());
+    }
+    let encoded = t.encode(data);
+    if encoded.len() > data.len() * 2 + 8 {
+        return Err("encoding more than doubled the data".into());
+    }
+    Ok(())
+}
+
+/// A transfer in progress against `data` as everything the other end
+/// sends, delivered in random pieces with time passing.
+fn transfer(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
+    let mut now = Instant::now();
+    let file: Vec<u8> = (0..rng.below(3000)).map(|_| rng.byte()).collect();
+    let (mut t, _) = start_transfer(target, file, now);
+    let mut rest = data;
+    while !rest.is_empty() {
+        let n = 1 + rng.below(rest.len().min(1500));
+        t.on_bytes(&rest[..n], now);
+        rest = &rest[n..];
+        if rng.chance(8) {
+            now += Duration::from_millis(rng.below(5000) as u64);
+            t.poll(now);
+        }
+        t.progress_text();
+    }
+    for _ in 0..rng.below(4) {
+        now += Duration::from_secs(3);
+        t.poll(now);
+    }
+    if let Some(r) = t.received()
+        && r.len() > MAX_FILE
+    {
+        return Err("received more than MAX_FILE".into());
+    }
+    let files = t.take_files();
+    if files
+        .iter()
+        .any(|f| f.data.len() > MAX_FILE || f.name.contains('/'))
+    {
+        return Err("a ZMODEM file is too large or its name has a '/'".into());
+    }
+    if rng.chance(2) {
+        t.cancel();
+    }
+    let _ = t.into_received(true);
+    Ok(())
+}
+
+fn start_transfer(target: &str, file: Vec<u8>, now: Instant) -> (Transfer, Vec<u8>) {
+    match target {
+        "xmodem-rx" => Transfer::xmodem_receive(now),
+        "xmodem-tx" => (Transfer::xmodem_send(file, false, now), Vec::new()),
+        "punter-rx" => Transfer::punter_receive(now),
+        "punter-tx" => (Transfer::punter_send(&file, 1, now), Vec::new()),
+        "zmodem-rx" => Transfer::zmodem_receive(now),
+        _ => Transfer::zmodem_send("FILE.ZIP", file, now),
+    }
+}
+
+/// Real conversations between NightCarrier's own senders and receivers, for
+/// each protocol: what each side sent, to seed the transfer targets.
+pub fn transcripts(target: &str) -> Vec<Vec<u8>> {
+    let protocol = target.split('-').next().unwrap_or(target);
+    let rx_side = target.ends_with("-rx");
+    let mut out = Vec::new();
+    for size in [0usize, 1, 127, 1000, 5000] {
+        let file: Vec<u8> = (0..size).map(|i| (i * 7 + i / 13) as u8).collect();
+        let now = Instant::now();
+        let (mut tx, mut to_rx) = start_transfer(&format!("{protocol}-tx"), file, now);
+        let (mut rx, mut to_tx) = start_transfer(&format!("{protocol}-rx"), Vec::new(), now);
+        let (mut sent_by_tx, mut sent_by_rx) = (to_rx.clone(), to_tx.clone());
+        let mut clock = now;
+        for _ in 0..3000 {
+            let a = tx.on_bytes(&to_tx, clock);
+            let b = rx.on_bytes(&to_rx, clock);
+            sent_by_tx.extend_from_slice(&a);
+            sent_by_rx.extend_from_slice(&b);
+            (to_rx, to_tx) = (a, b);
+            if to_rx.is_empty() && to_tx.is_empty() {
+                clock += Duration::from_secs(3);
+                to_rx = tx.poll(clock);
+                to_tx = rx.poll(clock);
+                sent_by_tx.extend_from_slice(&to_rx);
+                sent_by_rx.extend_from_slice(&to_tx);
+            }
+            if tx.is_finished() && rx.is_finished() {
+                break;
+            }
+        }
+        out.push(if rx_side { sent_by_tx } else { sent_by_rx });
+    }
+    out
+}
+
+/// Seeds for each target.
+pub fn seeds(target: &str) -> Vec<Vec<u8>> {
+    match target {
+        t if t.contains("modem") || t.starts_with("punter") => transcripts(t),
+        "fonts" => font_seeds(),
+        "book" => vec![
+            br#"{"addressBookEntry":"1","name":"X","description":"","address":"h","port":23,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"AAEC"}"#.to_vec(),
+            br#"{"addressBook":[{"name":"A","address":"b","port":6400}]}"#.to_vec(),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+fn font_seeds() -> Vec<Vec<u8>> {
+    let mut psf1 = vec![0x36, 0x04, 0x02, 8];
+    psf1.extend(std::iter::repeat_n(0x3C, 512 * 8));
+    psf1.extend_from_slice(&[0x41, 0x00, 0xFF, 0xFF]);
+    let mut psf2 = vec![0x72, 0xB5, 0x4A, 0x86, 0, 0, 0, 0, 32, 0, 0, 0, 1, 0, 0, 0];
+    psf2.extend_from_slice(&[2, 0, 0, 0, 16, 0, 0, 0, 16, 0, 0, 0, 8, 0, 0, 0]);
+    psf2.extend(std::iter::repeat_n(0x18, 32));
+    psf2.extend_from_slice(b"A\xff\xff");
+    let mut hunk = vec![
+        0, 0, 0x03, 0xF3, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    hunk.extend_from_slice(&[
+        0, 0, 0, 0x40, 0, 0, 0x03, 0xE9, 0, 0, 0, 0x40, 0x70, 0xFF, 0x4E, 0x75,
+    ]);
+    hunk.extend(std::iter::repeat_n(0, 240));
+    let mut rom = vec![0x11, 0x14];
+    rom.extend_from_slice(b"\0\0topaz.font\0");
+    rom.extend(std::iter::repeat_n(0, 1000));
+    vec![
+        psf1,
+        psf2,
+        hunk,
+        rom,
+        vec![0; 1024],
+        vec![0; 2048],
+        vec![0; 4096],
+    ]
+}
+
+/// Font and ROM parsers, as used for files chosen in Settings.
+fn fonts(data: &[u8]) {
+    let _ = nightcarrier_ansi::font::from_bytes(data);
+    let _ = nightcarrier_ansi::font::from_bytes_in(data, &nightcarrier_ansi::amiga::latin1_table());
+    let _ = nightcarrier_ansi::amiga::diskfont(data);
+    let _ = nightcarrier_ansi::amiga::topaz_from_rom(data);
+    let _ = nightcarrier_atari::font::from_bytes(data);
+    let _ = nightcarrier_c64::chargen::from_bytes(data);
+    let _ = nightcarrier_c64::chargen::plus4_from_bytes(data);
+    let _ = nightcarrier_c64::chargen::c128_from_bytes(data);
+}
+
+/// Address-book entries, as imported, and NightCarrier's config.
+fn book(data: &[u8]) {
+    let text = String::from_utf8_lossy(data);
+    if let Ok(e) = nightcarrier_book::Entry::from_ccgbbs(&text) {
+        let _ = e.validate();
+        let _ = e.screenshot_bytes();
+        let _ = e.to_ccgbbs();
+    }
+    let _ = serde_json::from_str::<nightcarrier_book::Config>(&text);
+}
+
+/// A failing input: its bytes, what went wrong, and the seed that replays
+/// it with [`run_one`].
+pub struct Failure {
+    pub data: Vec<u8>,
+    pub why: Problem,
+    pub seed: u64,
+}
+
+/// Run `count` inputs for `target` from `seed`, catching panics. Returns
+/// the first failure.
+pub fn campaign(target: &str, seed: u64, count: usize) -> Option<Failure> {
+    let seeds = seeds(target);
+    let mut rng = Rng::new(seed);
+    for _ in 0..count {
+        let data = input(&mut rng, target, &seeds);
+        let run_seed = rng.next_u64();
+        if let Err(why) = run_one(target, &data, run_seed) {
+            return Some(Failure {
+                data,
+                why,
+                seed: run_seed,
+            });
+        }
+    }
+    None
+}
+
+/// Run one input; a panic becomes an error message.
+pub fn run_one(target: &str, data: &[u8], seed: u64) -> Result<(), Problem> {
+    let mut rng = Rng::new(seed);
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(target, data, &mut rng))) {
+        Ok(result) => result,
+        Err(e) => Err(format!(
+            "panic: {}",
+            e.downcast_ref::<String>()
+                .map(String::as_str)
+                .or(e.downcast_ref::<&str>().copied())
+                .unwrap_or("?")
+        )),
+    }
+}

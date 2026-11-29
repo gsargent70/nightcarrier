@@ -1,0 +1,299 @@
+# NightCarrier manual
+
+How to use NightCarrier: connecting, the address book, each machine's
+screen and keys, fonts, file transfers, copying and pasting, and Settings.
+For what each machine's screen does in detail, see the machine notes:
+[Commodore variants](commodore-variants.md), [Atari 8-bit](atari-atascii-spec.md),
+[ANSI / PC](ansi-bbs-spec.md), [Amiga ANSI](amiga-ansi-spec.md),
+[Viewdata](viewdata-spec.md) and [ZMODEM](zmodem.md).
+
+## Getting started
+
+- Start NightCarrier from your app menu, or run `nightcarrier`.
+- **Terminal → Address Book…** lists your BBSes. Pick one and **Connect**
+  (or double-click it). **Quick connect** dials a host and port without
+  saving an entry.
+- From the command line: `nightcarrier host:port` connects straight away
+  (raw), `nightcarrier telnet://host:port` uses Telnet, and
+  `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
+  entry has the same host and port, its machine and colours are used.
+- Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
+  80 columns), C128 (80 columns), Atari 8-bit, ANSI / PC, Amiga ANSI or
+  Viewdata. The menus, keys, colours and fonts follow the machine.
+- **Help → Keyboard** lists the current machine's keys.
+
+## Fonts
+
+Every machine works without ROMs or font files: NightCarrier has built-in
+fonts, made from [Unscii](http://viznut.fi/unscii/) (public domain), with a
+few glyphs of its own. Each machine's font in **Terminal → Settings…** can be
+**Find automatically** (the default: a ROM or font file if one is found,
+else the built-in font), **Built-in**, or a **Specific file**.
+
+### Commodore fonts
+
+The Commodore machines (C64, VIC-20, Plus/4, PET, C128) work without any
+ROMs. NightCarrier has a **built-in font** with every PETSCII character, based
+on [Unscii](http://viznut.fi/unscii/) (public domain). For a machine's
+authentic look it can use your own character ROM instead; those are
+copyrighted, so they are **not bundled**. **Terminal → Settings…** offers, for
+each machine:
+
+- **Find automatically** (the default): a ROM if one is found, else the
+  built-in font.
+- **Built-in**: always the built-in font.
+- **Specific file**: a ROM you choose.
+
+For the C64, the search looks in this order:
+
+1. `$NIGHTCARRIER_C64_CHARGEN`
+2. `~/.local/share/nightcarrier/c64/chargen`
+3. VICE's copy (`/usr/share/vice/C64/chargen-901225-01.bin`, or
+   `~/.local/share/vice/C64/chargen`)
+
+A file chosen in Settings must be a 4 KiB C64 character ROM; anything else is
+refused. If a chosen file later stops loading, NightCarrier falls back to the
+automatic search and Settings says why.
+
+## Atari 8-bit
+
+Pick **Atari 8-bit** as an entry's machine. NightCarrier then behaves like
+the Atari's screen editor in graphics mode 0 (details and sources in
+[docs/atari-atascii-spec.md](atari-atascii-spec.md)):
+
+- 40×24 screen; bytes `$80`–`$FF` show in inverse video; the control-key
+  graphics, card suits and ESC-printed control characters display.
+- Cursor keys wrap round the screen; EOL, clear, backspace, tabs, insert/delete
+  line and character, and set/clear tab work as on the Atari.
+- Text takes the background's hue with the foreground's luminance, like
+  graphics mode 0. The colour pickers show the 16 × 8 Atari palette; try
+  background `$94` and text `$0A` for the classic blue screen.
+- **Logical lines:** like the real screen editor, up to three rows wrap
+  into one line that scrolls, deletes and inserts as a unit.
+- **Checked against the real Atari OS:** 35 test streams match the Atari
+  XL OS's screen cell for cell in atari800 (see
+  [docs/testing-with-atari800.md](testing-with-atari800.md)).
+- **Font:** a built-in font (from Unscii, public domain) works out of the
+  box. The Atari's own font is in its copyrighted OS ROM, so it isn't
+  bundled; for the authentic look, choose a 1 KiB `.fnt` font or an OS ROM
+  image (`ATARIXL.ROM`) in **Terminal → Settings…**, or let NightCarrier
+  find atari800's.
+
+**Help → Keyboard** lists each machine's keys. Atari keys: Enter = EOL, Backspace = backspace (Shift: delete line, Ctrl: delete
+character), Delete/Insert = delete/insert character (Shift: line), Tab = tab
+(Shift: set, Ctrl: clear), Home = clear screen, arrows = cursor, Ctrl+letter =
+graphics, **F1 = Inverse** (typed characters in inverse video).
+
+## ANSI / PC
+
+Pick **ANSI / PC** as an entry's machine for PC-style BBSes (Synchronet,
+Mystic, Renegade, …). NightCarrier then shows an 80×25 screen in the PC's
+CP437 character set with the 16 VGA colours. It handles the ANSI escape
+sequences BBSes use (colours, cursor movement, erasing, insert/delete,
+blink or iCE colours, scroll regions) and answers the cursor-position
+queries many BBSes use to detect ANSI. ZMODEM downloads start by themselves
+(see File transfers). It has been tested by hand on about six live ANSI
+BBSes. Details are in
+[docs/ansi-bbs-spec.md](ansi-bbs-spec.md).
+
+- **Font.** The PC font comes from your system's console font
+  (`default8x16` from kbd) when it's installed, else a built-in 8×16 font
+  (from Unscii, public domain). Settings can pick either, or any
+  8-pixel-wide PSF font.
+- **Scale.** The display scale is per machine (View or Settings); ANSI
+  starts at 1× so 80 columns fit.
+- **Keys.** Arrows, Home/End, Page Up/Down and Insert send the usual ANSI
+  key codes. Ctrl+letters send control codes (Ctrl+C included). See
+  **Help → Keyboard**.
+
+## Keyboard (C64)
+
+| Host | C64 |
+|---|---|
+| Shift | SHIFT |
+| **Left Ctrl** | **C=** |
+| **Tab (held)** | **CTRL** |
+| Ctrl+Shift | SHIFT+C= (toggle character set) |
+| Esc | RUN/STOP |
+| F1–F8 | F1–F8 (F2/F4/F6/F8 = shifted) |
+| Home | CLR/HOME |
+
+There are two keymaps (Terminal → Keyboard):
+
+- **Positional** maps by physical key position, like VICE.
+- **Hybrid** maps by the character you type, so it works with any keyboard
+  layout. C= and CTRL combinations still map by position.
+
+Alt is reserved for application shortcuts.
+
+## Amiga ANSI
+
+Pick **Amiga ANSI** for Amiga BBSes (AmiExpress, /X, …). It's the ANSI
+screen with the Amiga console's rules:
+
+- **Latin-1** text, and the single-byte CSI (`$9B`).
+- **8 pens.** Bold is a heavier font, not a brighter colour.
+- **Real styles:** italic and underline.
+- **Form Feed** clears the screen.
+- **Cursor control:** the Amiga's cursor on/off codes work.
+
+- **Font.** **Topaz** comes from your own Kickstart ROM and is never
+  bundled. NightCarrier looks in the usual WinUAE, FS-UAE and Amiberry
+  Kickstart folders. Without one it uses a built-in Latin-1 font (from
+  Unscii, public domain). Settings can also take an Amiga bitmap font file
+  (e.g. `MicroKnight/8`) or a Latin-1 console font.
+- **Shape.** Topaz rows are doubled, because Amiga pixels are tall.
+- **IBM PC characters.** Some Amiga boards draw their menus with PC box
+  lines. If one shows É Í º » instead of ╔ ═ ║ ╗, set the entry's
+  **Characters** to **IBM PC (CP437)** in the address book.
+
+Details are in [docs/amiga-ansi-spec.md](amiga-ansi-spec.md).
+
+## File transfers
+
+Use the **Transfer** menu, or these shortcuts:
+
+| Shortcut | Action |
+|---|---|
+| Alt+R | Xmodem Receive (tries CRC, falls back to checksum; accepts 1K blocks) |
+| Alt+P | Punter Receive (C64 only) |
+| Alt+S | Xmodem Send… |
+| Alt+K | Xmodem-1k Send… |
+| Alt+U | Punter Send… (C64 only; `.seq` files are sent as SEQ, everything else as PRG) |
+| Alt+Z | Zmodem Receive (usually starts by itself; see below) |
+| Alt+Y | Zmodem Send… |
+| Alt+X or Esc | Cancel transfer |
+| Alt+W | Save received file… |
+
+A received file can be up to 256 MiB; a larger one stops the transfer.
+
+While a transfer runs, the connection belongs to the protocol. Keystrokes
+aren't sent and nothing is drawn on screen. After a cancelled or failed
+transfer, input is discarded for two seconds so packets still in flight don't
+appear as garbage. A received file stays in memory until you save it. Turn on
+**Prompt after receive** to open the save dialog automatically. Trailing
+`$1A` padding is stripped from received files unless you turn that off.
+Punter keeps exact file lengths, and its PRG/SEQ type sets the suggested
+extension when you save.
+
+**ZMODEM**, used by PC BBSes, starts by itself. When the BBS begins a
+download, NightCarrier receives it. Every file in a batch goes straight into
+your Downloads folder (or another folder chosen in Settings → Transfers), and
+existing files are never overwritten. When the BBS waits for an upload, the
+file chooser opens. Turn this off in Settings → Transfers if you prefer
+Alt+Z / Alt+Y. ZMODEM has been checked against `lrzsz` (`sz`/`rz`) in both
+directions; see [docs/zmodem.md](zmodem.md).
+
+All transfer directions (Punter and XMODEM, both ways) have been verified
+against CCGMS 2017 running in VICE. See
+[docs/testing-with-vice.md](testing-with-vice.md).
+
+To test locally, `transfer_peer` (see above) acts as a minimal BBS that sends
+or receives one file over XMODEM or Punter on `127.0.0.1:6465`.
+
+## Raw or Telnet
+
+Connections are **raw** by default: bytes pass through untouched. That's
+what C64 BBSes behind tcpser and most PETSCII boards expect, and PETSCII uses
+`$FF` (π), which Telnet treats as a command byte. Tick **Telnet** on an
+address-book entry or in Quick connect, or use `telnet://host:port`, for
+boards that speak Telnet. NightCarrier then:
+
+- negotiates **8-bit binary mode** both ways, so PETSCII and XMODEM/Punter
+  transfers pass through intact (`$FF` is escaped on the wire);
+- reports its terminal type (`PETSCII` for the C64, `ATASCII` for the Atari)
+  and window size (40×25 or 40×24);
+- lets the server echo, and refuses options it doesn't support.
+
+The status bar shows the line mode: `raw`, `telnet`, or `telnet 8-bit` once
+binary mode is agreed.
+
+## Selecting and copying
+
+- **Drag** across the terminal to select. It works across rows and in the
+  scrollback history, and snaps at character centres.
+- **Double-click** selects a word; a plain click clears the selection.
+- **Right-click**, or use the **Edit** menu:
+  - **Copy as text** (Alt+C)
+  - **Copy as PETSCII (base64)**: the same encoding as `.ccgbbs` screenshots
+  - **Save selection as SEQ…**: the raw PETSCII bytes
+  - **Select screen** (Alt+A)
+  - **Clear selection**
+
+## Pasting to the BBS
+
+**Edit → Paste to BBS** (Alt+V) types the clipboard into the connection:
+
+- Text is converted to PETSCII. Letter case follows the character set on
+  screen, line breaks become RETURN, typographic quotes and dashes are
+  simplified, and box-drawing characters from **Copy as text** become the
+  matching PETSCII graphics. Characters with no PETSCII equivalent are left
+  out, and the status bar says how many.
+- It's paced like fast typing (10 ms per character, plus 250 ms after each
+  RETURN), so slow boards and modem bridges don't drop input. Change this in
+  **Terminal → Settings…**.
+- The status bar shows progress; **Esc** stops the paste. Keystrokes are
+  ignored while it runs, and transfers can't start.
+
+Ctrl+V doesn't paste: Ctrl is the C= key, so Ctrl+V sends C=+V like on a
+C64 (as do Ctrl+C and Ctrl+X).
+
+## Address book
+
+Terminal → Address Book… lists your BBSes:
+- **New / Edit / Delete** manage entries.
+- **Up / Down** reorder them.
+- **Connect** (or double-click) dials.
+
+The editor covers:
+- name, address, port and description
+- machine (switching it resets the colours to that machine's defaults)
+- background and text colour, with a preview. The C64 shows its 16
+  colours; the Atari's background opens a 16 hue × 8 luminance grid, and its
+  text colour offers the 8 luminances shown in the background's hue, because
+  that's how the Atari draws text.
+
+The list is grouped by machine (Commodore 64, Atari 8-bit, …) under
+collapsible headings with a count; **Up / Down** move an entry within its
+group. Type in **Filter…** to narrow it by name, address or description;
+groups with matches open automatically. Quick connect has its own machine choice.
+- local echo
+- a **screenshot**: *Use current screen* stores the terminal's visible 40×25
+  screen in the entry, shown as its preview.
+
+Changes apply on **Save** (or **Save & Connect**). Closing the window with
+unsaved edits asks Save / Discard / Cancel. Entries are checked before
+saving: a name, an address without spaces, and a port of 1–65535.
+
+## Buffer and address book files
+
+- **Buffer → Load… / Save…** loads a PETSCII `.seq` file into the Buffer (then
+  *Replay* it), or saves the Buffer, e.g. after *Stash*, to a file.
+- **Address Book → Import / Export** reads or writes a single entry as a
+  `.ccgbbs` file, a format other C64 terminal programs use too. Imported
+  C64 entries are written back out byte for byte.
+
+## Settings
+
+**Terminal → Settings…** holds everything apart from the address book:
+the theme and fixed screen, each machine's scale, keyboard map and font, the
+received-file options, and the paste speed. The **Machine** section shows one
+machine at a time, starting with the one in use; pick another from **Settings
+for**. Changes apply and save immediately; **Reset to defaults** keeps the
+address book and keyboard choices.
+
+**Theme** switches the interface between egui's Dark (the default) and
+Light looks. The terminal itself always uses the machine's own colours.
+
+Everything is stored in
+`$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`).
+Address-book entries use the `.ccgbbs` format, so entries can be shared with
+other C64 terminal programs. Entries for machines other than the C64 add a
+`machine` field.
+
+## Known limitations
+
+- egui doesn't tell Left from Right Ctrl, so either Ctrl acts as the C64's
+  C= key.
+- For the same reason, copy and paste use Alt+C / Alt+V rather than Ctrl+C /
+  Ctrl+V.

@@ -1,0 +1,7 @@
+/target
+*.seq
+*.prg
+__pycache__/
+/fuzz-failures
+/CLAUDE.local.md
+/dist/

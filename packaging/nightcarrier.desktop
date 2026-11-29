@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NightCarrier
+GenericName=BBS Terminal
+Comment=Connect to retro-computer BBSes (Commodore 64 PETSCII and more)
+Exec=nightcarrier
+Icon=nightcarrier
+Terminal=false
+StartupWMClass=nightcarrier
+Categories=Network;Dialup;
+Keywords=BBS;C64;Commodore;PETSCII;telnet;XMODEM;Punter;retro;terminal;

@@ -1,0 +1,860 @@
+//! Address Book window: list, details, editor, and screenshot preview.
+
+use super::*;
+use nightcarrier_core::{ColourRole, Rgb};
+
+/// Default, minimum and maximum width of the address book's entry list.
+const BOOK_LIST_WIDTH: f32 = 230.0;
+const BOOK_LIST_MIN: f32 = 180.0;
+const BOOK_LIST_MAX: f32 = 520.0;
+
+/// An entry being edited (a copy; the book changes only on Save).
+pub(super) struct EditState {
+    /// `None` = a new entry.
+    pub index: Option<usize>,
+    pub entry: Entry,
+    /// Port as typed, validated on save.
+    pub port: String,
+    pub error: Option<String>,
+}
+
+/// A question waiting for the user's answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Confirm {
+    /// Delete entry n?
+    Delete(usize),
+    /// The window was closed with unsaved edits.
+    UnsavedEdits,
+}
+
+/// Cached render of an entry's screenshot, keyed by its content.
+pub(super) struct Preview {
+    key: (String, u8, u8),
+    screen: Screen,
+}
+
+impl App {
+    // ------------------------------------------------- editing operations
+    // Shared by the UI and the test-control socket.
+
+    /// Start editing entry `index`, or a new entry when `None`.
+    pub(super) fn begin_edit(&mut self, index: Option<usize>) {
+        let entry = match index.and_then(|i| self.config.address_book.get(i)) {
+            Some(e) => e.clone(),
+            None => {
+                let mut e = Entry::new("New BBS", "", 6400);
+                e.machine = self.machine_id.clone();
+                (e.foreground, e.background) = machines::default_colours(&e.machine);
+                e
+            }
+        };
+        self.edit = Some(EditState {
+            index: index.filter(|&i| i < self.config.address_book.len()),
+            port: entry.port.to_string(),
+            entry,
+            error: None,
+        });
+    }
+
+    /// Set one field of the entry being edited (the form edits fields
+    /// directly; this is the scripted equivalent).
+    #[cfg(feature = "test-control")]
+    pub(super) fn draft_set(&mut self, field: &str, value: &str) -> Result<(), String> {
+        let edit = self.edit.as_mut().ok_or("not editing")?;
+        let e = &mut edit.entry;
+        let colour = |v: &str| {
+            v.parse::<u8>()
+                .ok()
+                .filter(|c| *c < 16)
+                .ok_or(format!("bad colour {v:?}"))
+        };
+        match field {
+            "name" => e.name = value.into(),
+            "address" => e.address = value.into(),
+            "port" => edit.port = value.into(),
+            "description" => e.description = value.into(),
+            "foreground" => e.foreground = colour(value)?,
+            "background" => e.background = colour(value)?,
+            "echo" => e.echo = value == "true" || value == "1",
+            "telnet" => e.telnet = value == "true" || value == "1",
+            "machine" => e.machine = value.into(),
+            "charset" => e.charset = value.into(),
+            _ => return Err(format!("unknown field {field:?}")),
+        }
+        Ok(())
+    }
+
+    /// Use the terminal's current viewport as the entry's screenshot.
+    pub(super) fn draft_use_screen(&mut self) {
+        let rows = self.screen.viewport_rows();
+        let native = self.machine.export(&rows, ExportFormat::Native);
+        if let Some(edit) = &mut self.edit {
+            edit.entry.set_screenshot(&native);
+        }
+    }
+
+    /// Validate and store the edited entry. Returns its index.
+    pub(super) fn save_draft(&mut self) -> Result<usize, String> {
+        let edit = self.edit.as_mut().ok_or("not editing")?;
+        let port: u16 = match edit.port.trim().parse() {
+            Ok(p) => p,
+            Err(_) => {
+                let msg = "Port must be a number 1–65535.".to_string();
+                edit.error = Some(msg.clone());
+                return Err(msg);
+            }
+        };
+        edit.entry.port = port;
+        edit.entry.name = edit.entry.name.trim().to_string();
+        edit.entry.address = edit.entry.address.trim().to_string();
+        if let Err(msg) = edit.entry.validate() {
+            edit.error = Some(msg.clone());
+            return Err(msg);
+        }
+        let edit = self.edit.take().expect("editing");
+        let book = &mut self.config.address_book;
+        let index = match edit.index {
+            Some(i) if i < book.len() => {
+                book[i] = edit.entry;
+                i
+            }
+            _ => {
+                book.push(edit.entry);
+                book.len() - 1
+            }
+        };
+        self.selected = index;
+        self.status = format!("Saved \"{}\"", self.config.address_book[index].name);
+        self.save_config();
+        Ok(index)
+    }
+
+    pub(super) fn delete_entry(&mut self, index: usize) {
+        if let Some(e) = self.config.remove_entry(index) {
+            self.status = format!("Deleted \"{}\"", e.name);
+            let len = self.config.address_book.len();
+            self.selected = self.selected.min(len.saturating_sub(1));
+            self.save_config();
+        }
+    }
+
+    /// Move an entry up or down within its machine's group (the list is
+    /// grouped by machine, so neighbours in other groups don't count).
+    pub(super) fn move_entry(&mut self, index: usize, up: bool) {
+        if let Some(to) = group_neighbour(&self.config.address_book, index, up) {
+            self.config.address_book.swap(index, to);
+            self.selected = to;
+            self.save_config();
+        }
+    }
+
+    // ------------------------------------------------------------- UI
+
+    pub(super) fn address_book(&mut self, ctx: &egui::Context, texture: Option<&TextureHandle>) {
+        let mut open = self.show_book;
+        let mut connect_to = None;
+        let mut book_dialog = None;
+        let editing = self.edit.is_some();
+        egui::Window::new("Address Book")
+            .open(&mut open)
+            .resizable(true)
+            .default_size([780.0, 560.0])
+            .min_width(640.0)
+            .min_height(360.0)
+            .show(ctx, |ui| {
+                // Claim the whole window first: panels inside a window don't
+                // grow its frame on their own.
+                ui.set_min_size(ui.available_size());
+                // The entry list is a side panel whose right edge can be
+                // dragged; its width is remembered in the config.
+                let panel = egui::SidePanel::left("book-list-panel")
+                    .resizable(true)
+                    .default_width(self.config.book_list_width.unwrap_or(BOOK_LIST_WIDTH))
+                    .width_range(BOOK_LIST_MIN..=BOOK_LIST_MAX)
+                    .show_inside(ui, |ui| {
+                        ui.add_enabled_ui(!editing && self.confirm.is_none(), |ui| {
+                            self.book_list(ui, &mut connect_to, &mut book_dialog);
+                        });
+                    });
+                let width = panel.response.rect.width().round();
+                let saved = self.config.book_list_width.unwrap_or(BOOK_LIST_WIDTH);
+                if (width - saved).abs() >= 1.0 && !ui.input(|i| i.pointer.any_down()) {
+                    self.config.book_list_width = Some(width);
+                    self.save_config();
+                }
+                egui::CentralPanel::default().show_inside(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("book-right")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            if self.edit.is_some() {
+                                self.book_editor(ui, texture, &mut connect_to);
+                            } else {
+                                self.book_details(ui, texture, &mut connect_to);
+                            }
+                        });
+                });
+            });
+        // Closing with unsaved edits: keep the window and ask.
+        if !open && self.edit.is_some() {
+            open = true;
+            self.confirm = Some(Confirm::UnsavedEdits);
+        }
+        self.show_book = open;
+        self.confirm_dialog(ctx);
+        if let Some(purpose) = book_dialog {
+            self.open_dialog(ctx, purpose);
+        }
+        if let Some(e) = connect_to {
+            self.show_book = false;
+            self.connect(ctx, e);
+        }
+    }
+
+    fn book_list(
+        &mut self,
+        ui: &mut egui::Ui,
+        connect_to: &mut Option<Entry>,
+        book_dialog: &mut Option<Purpose>,
+    ) {
+        ui.vertical(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.book_filter)
+                    .hint_text("Filter…")
+                    .desired_width(f32::INFINITY),
+            );
+            let filter = self.book_filter.trim().to_lowercase();
+            let shown: Vec<usize> = (0..self.config.address_book.len())
+                .filter(|&i| entry_matches(&self.config.address_book[i], &filter))
+                .collect();
+            if !filter.is_empty() {
+                ui.weak(format!(
+                    "{} of {}",
+                    shown.len(),
+                    self.config.address_book.len()
+                ));
+            }
+            // Leave room for the buttons below the list.
+            let list_height = (ui.available_height() - 80.0).max(120.0);
+            egui::ScrollArea::vertical()
+                .id_salt("book-list")
+                .max_height(list_height)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    // One collapsible group per machine, in registry order.
+                    for &(mid, name) in machines::AVAILABLE {
+                        let group: Vec<usize> = shown
+                            .iter()
+                            .copied()
+                            .filter(|&i| {
+                                machines::resolve(&self.config.address_book[i].machine) == mid
+                            })
+                            .collect();
+                        if group.is_empty() {
+                            continue;
+                        }
+                        egui::CollapsingHeader::new(
+                            egui::RichText::new(format!("{name} ({})", group.len())).strong(),
+                        )
+                        .id_salt(("book-group", mid))
+                        .default_open(true)
+                        // A filter shows every match, even in a closed group.
+                        .open((!filter.is_empty()).then_some(true))
+                        .show(ui, |ui| {
+                            for i in group {
+                                let e = &self.config.address_book[i];
+                                let resp = ui
+                                    .horizontal(|ui| {
+                                        // Long names are cut short with "…" so
+                                        // the machine tags stay in a column.
+                                        let tag = machines::short_name(&e.machine);
+                                        let tag_w = 8.0 * tag.chars().count() as f32 + 12.0;
+                                        let max_w = (ui.available_width() - tag_w).max(40.0);
+                                        let resp = ui
+                                            .scope(|ui| {
+                                                ui.set_max_width(max_w);
+                                                ui.add(
+                                                    egui::Button::selectable(
+                                                        self.selected == i,
+                                                        &e.name,
+                                                    )
+                                                    .truncate(),
+                                                )
+                                            })
+                                            .inner;
+                                        let resp = if resp.rect.width() >= max_w - 1.0 {
+                                            resp.on_hover_text(&e.name)
+                                        } else {
+                                            resp
+                                        };
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| ui.weak(tag),
+                                        );
+                                        resp
+                                    })
+                                    .inner;
+                                if resp.clicked() {
+                                    self.selected = i;
+                                }
+                                if resp.double_clicked() {
+                                    *connect_to = Some(e.clone());
+                                }
+                            }
+                        });
+                    }
+                });
+            ui.separator();
+            ui.add_space(4.0);
+            ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+            let has = self.selected < self.config.address_book.len();
+            ui.horizontal(|ui| {
+                if ui.button("New").clicked() {
+                    self.begin_edit(None);
+                }
+                if ui
+                    .add_enabled(has, egui::Button::new("Up"))
+                    .on_hover_text("Move up")
+                    .clicked()
+                {
+                    self.move_entry(self.selected, true);
+                }
+                if ui
+                    .add_enabled(has, egui::Button::new("Down"))
+                    .on_hover_text("Move down")
+                    .clicked()
+                {
+                    self.move_entry(self.selected, false);
+                }
+            });
+            ui.horizontal(|ui| {
+                let free = self.dialog.is_none();
+                if ui.add_enabled(free, egui::Button::new("Import")).clicked() {
+                    *book_dialog = Some(Purpose::ImportEntry);
+                }
+                if ui
+                    .add_enabled(free && has, egui::Button::new("Export"))
+                    .clicked()
+                {
+                    *book_dialog = Some(Purpose::ExportEntry(self.selected));
+                }
+            });
+        });
+    }
+
+    fn book_details(
+        &mut self,
+        ui: &mut egui::Ui,
+        texture: Option<&TextureHandle>,
+        connect_to: &mut Option<Entry>,
+    ) {
+        ui.spacing_mut().item_spacing = vec2(10.0, 8.0);
+        if let Some(e) = self.config.address_book.get(self.selected).cloned() {
+            ui.heading(&e.name);
+            ui.add_space(4.0);
+            egui::Grid::new("entry-details")
+                .num_columns(2)
+                .spacing([16.0, 8.0])
+                .min_col_width(90.0)
+                .show(ui, |ui| {
+                    ui.weak("Address");
+                    ui.label(format!("{}:{}", e.address, e.port));
+                    ui.end_row();
+                    ui.weak("Machine");
+                    ui.label(machines::display_name(&e.machine));
+                    ui.end_row();
+                    let charset = machines::charset_label(&e.machine, &e.charset);
+                    if !charset.is_empty() {
+                        ui.weak("Characters");
+                        ui.label(charset);
+                        ui.end_row();
+                    }
+                    ui.weak("Protocol");
+                    ui.label(if e.telnet { "Telnet" } else { "Raw" });
+                    ui.end_row();
+                    if !e.description.is_empty() {
+                        ui.weak("Description");
+                        ui.add(egui::Label::new(&e.description).wrap());
+                        ui.end_row();
+                    }
+                });
+            if !e.screenshot.is_empty() {
+                ui.add_space(4.0);
+                self.screenshot_preview(ui, &e, texture);
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if ui.button("Connect").clicked() {
+                    *connect_to = Some(e.clone());
+                }
+                if ui.button("Edit").clicked() {
+                    self.begin_edit(Some(self.selected));
+                }
+                if ui.button("Delete").clicked() {
+                    self.confirm = Some(Confirm::Delete(self.selected));
+                }
+            });
+        } else {
+            ui.label("The address book is empty. Use New or Import.");
+        }
+        ui.add_space(10.0);
+        ui.separator();
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("Quick connect").strong());
+        ui.add_space(2.0);
+        egui::Grid::new("quick-connect")
+            .num_columns(2)
+            .spacing([16.0, 8.0])
+            .min_col_width(90.0)
+            .show(ui, |ui| {
+                ui.weak("Host");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.manual_host)
+                        .hint_text("bbs.example.org")
+                        .desired_width(220.0),
+                );
+                ui.end_row();
+                ui.weak("Port");
+                ui.add(egui::TextEdit::singleline(&mut self.manual_port).desired_width(70.0));
+                ui.end_row();
+                ui.weak("Machine");
+                machine_combo(ui, "quick-machine", &mut self.manual_machine);
+                ui.end_row();
+                if machines::charsets(&self.manual_machine).len() > 1 {
+                    ui.weak("Characters");
+                }
+                if charset_combo(
+                    ui,
+                    "quick-charset",
+                    &self.manual_machine,
+                    &mut self.manual_charset,
+                ) {
+                    ui.end_row();
+                }
+                ui.weak("Protocol");
+                ui.checkbox(&mut self.manual_telnet, "Telnet");
+                ui.end_row();
+            });
+        ui.add_space(6.0);
+        if ui.button("Connect").clicked()
+            && let Ok(port) = self.manual_port.trim().parse()
+        {
+            let host = self.manual_host.trim().to_string();
+            let mut entry = Entry::new(&host, &host, port);
+            entry.telnet = self.manual_telnet;
+            entry.machine = self.manual_machine.clone();
+            entry.charset = self.manual_charset.clone();
+            (entry.foreground, entry.background) = machines::default_colours(&entry.machine);
+            *connect_to = Some(entry);
+        }
+    }
+
+    fn book_editor(
+        &mut self,
+        ui: &mut egui::Ui,
+        texture: Option<&TextureHandle>,
+        connect_to: &mut Option<Entry>,
+    ) {
+        let machine = machines::new_machine(&self.edit.as_ref().expect("editing").entry.machine);
+        let palette: Vec<Rgb> = machine.palette().to_vec();
+        let is_new = self.edit.as_ref().is_some_and(|e| e.index.is_none());
+        ui.heading(if is_new { "New entry" } else { "Edit entry" });
+        let mut use_screen = false;
+        let mut save = false;
+        let mut save_connect = false;
+        let mut cancel = false;
+        {
+            let edit = self.edit.as_mut().expect("editing");
+            egui::Grid::new("entry-form")
+                .num_columns(2)
+                .spacing([8.0, 6.0])
+                .show(ui, |ui| {
+                    ui.label("Name");
+                    ui.add(egui::TextEdit::singleline(&mut edit.entry.name).desired_width(260.0));
+                    ui.end_row();
+                    ui.label("Address");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut edit.entry.address)
+                            .hint_text("host.example.org")
+                            .desired_width(260.0),
+                    );
+                    ui.end_row();
+                    ui.label("Port");
+                    ui.add(egui::TextEdit::singleline(&mut edit.port).desired_width(70.0));
+                    ui.end_row();
+                    ui.label("Description");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut edit.entry.description)
+                            .desired_rows(3)
+                            .desired_width(260.0),
+                    );
+                    ui.end_row();
+                    ui.label("Machine");
+                    let before = edit.entry.machine.clone();
+                    machine_combo(ui, "entry-machine", &mut edit.entry.machine);
+                    if edit.entry.machine != before {
+                        // Palettes differ, so start from the machine's defaults.
+                        let (fg, bg) = machines::default_colours(&edit.entry.machine);
+                        edit.entry.foreground = fg;
+                        edit.entry.background = bg;
+                        edit.entry.charset.clear();
+                    }
+                    ui.end_row();
+                    let shown = machines::charsets(&edit.entry.machine).len() > 1;
+                    if shown {
+                        ui.label("Characters");
+                    }
+                    if charset_combo(
+                        ui,
+                        "entry-charset",
+                        &edit.entry.machine,
+                        &mut edit.entry.charset,
+                    ) {
+                        ui.end_row();
+                    }
+                    let bg = edit.entry.background;
+                    ui.label("Background");
+                    let choices = machine.colour_choices(ColourRole::Background, bg);
+                    colour_picker(ui, "bg", &palette, &choices, &mut edit.entry.background);
+                    ui.end_row();
+                    ui.label("Text colour");
+                    let bg = edit.entry.background;
+                    let choices = machine.colour_choices(ColourRole::Text, bg);
+                    colour_picker(ui, "fg", &palette, &choices, &mut edit.entry.foreground);
+                    ui.end_row();
+                    ui.label("Preview");
+                    let shown = machine.text_display_colour(bg, edit.entry.foreground);
+                    colour_preview(ui, &palette, bg, shown);
+                    ui.end_row();
+                    ui.label("Local echo");
+                    ui.checkbox(&mut edit.entry.echo, "Show what I type");
+                    ui.end_row();
+                    ui.label("Protocol");
+                    ui.checkbox(&mut edit.entry.telnet, "Telnet").on_hover_text(
+                        "Negotiate Telnet (8-bit binary mode). Leave off for raw \
+                         BBSes, e.g. behind tcpser.",
+                    );
+                    ui.end_row();
+                });
+        }
+        ui.add_space(4.0);
+        ui.label("Screenshot");
+        let entry = self.edit.as_ref().expect("editing").entry.clone();
+        if entry.screenshot.is_empty() {
+            ui.weak("(none)");
+        } else {
+            self.screenshot_preview(ui, &entry, texture);
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .button("Use current screen")
+                .on_hover_text("Copy the terminal's visible screen into this entry")
+                .clicked()
+            {
+                use_screen = true;
+            }
+            if ui
+                .add_enabled(!entry.screenshot.is_empty(), egui::Button::new("Clear"))
+                .clicked()
+                && let Some(edit) = &mut self.edit
+            {
+                edit.entry.screenshot.clear();
+            }
+        });
+        ui.separator();
+        if let Some(err) = self.edit.as_ref().and_then(|e| e.error.clone()) {
+            ui.colored_label(Color32::from_rgb(0xE0, 0x60, 0x60), err);
+        }
+        ui.horizontal(|ui| {
+            save = ui.button("Save").clicked();
+            save_connect = ui.button("Save & Connect").clicked();
+            cancel = ui.button("Cancel").clicked();
+        });
+        if use_screen {
+            self.draft_use_screen();
+        }
+        if (save || save_connect)
+            && let Ok(i) = self.save_draft()
+            && save_connect
+        {
+            *connect_to = self.config.address_book.get(i).cloned();
+        }
+        if cancel {
+            self.edit = None;
+        }
+    }
+
+    fn confirm_dialog(&mut self, ctx: &egui::Context) {
+        let Some(question) = self.confirm else { return };
+        let (title, text) = match question {
+            Confirm::Delete(i) => (
+                "Delete entry",
+                format!(
+                    "Delete \"{}\" from the address book?",
+                    self.config
+                        .address_book
+                        .get(i)
+                        .map_or("", |e| e.name.as_str())
+                ),
+            ),
+            Confirm::UnsavedEdits => ("Unsaved changes", "Save changes before closing?".into()),
+        };
+        egui::Window::new(title)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.label(text);
+                let choices: &[&str] = match question {
+                    Confirm::Delete(_) => &["Delete", "Cancel"],
+                    Confirm::UnsavedEdits => &["Save", "Discard", "Cancel"],
+                };
+                ui.horizontal(|ui| {
+                    for choice in choices {
+                        if ui.button(*choice).clicked() {
+                            self.answer_confirm(choice);
+                        }
+                    }
+                });
+            });
+    }
+
+    /// Resolve the pending question with one of its button labels.
+    pub(super) fn answer_confirm(&mut self, choice: &str) {
+        let Some(question) = self.confirm.take() else {
+            return;
+        };
+        match (question, choice) {
+            (Confirm::Delete(i), "Delete") => self.delete_entry(i),
+            (Confirm::UnsavedEdits, "Save") => {
+                if self.save_draft().is_ok() {
+                    self.show_book = false;
+                }
+            }
+            (Confirm::UnsavedEdits, "Discard") => {
+                self.edit = None;
+                self.show_book = false;
+            }
+            _ => {} // Cancel
+        }
+    }
+
+    /// Render an entry's screenshot (base64 native stream) at 1×.
+    fn screenshot_preview(
+        &mut self,
+        ui: &mut egui::Ui,
+        e: &Entry,
+        texture: Option<&TextureHandle>,
+    ) {
+        let Ok(bytes) = e.screenshot_bytes() else {
+            return;
+        };
+        if bytes.is_empty() || e.machine != self.machine_id {
+            return;
+        }
+        let key = (e.screenshot.clone(), e.foreground, e.background);
+        if self.preview.as_ref().is_none_or(|p| p.key != key) {
+            let mut m = machines::new_machine(&e.machine);
+            m.set_default_background(e.background);
+            m.set_default_foreground(e.foreground);
+            m.reset();
+            let mut s = m.new_screen(true);
+            s.set_background(e.background);
+            m.feed(&bytes, &mut s);
+            self.preview = Some(Preview { key, screen: s });
+        }
+        let Some(p) = &self.preview else { return };
+        let (gw, gh) = render::glyph_size(self.machine.as_ref());
+        let renderer = Renderer {
+            machine: self.machine.as_ref(),
+            texture,
+            cell: vec2(gw, gh),
+            cols: p.screen.cols(),
+            blink_on: true,
+        };
+        let size = vec2(gw * p.screen.cols() as f32, gh * p.screen.height() as f32);
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        renderer.draw_viewport(&ui.painter_at(rect), rect, &p.screen);
+    }
+}
+
+/// A row of colour swatches; click to choose.
+/// Pick from `choices` (`(stored value, palette index shown)`): a row of
+/// swatches for small palettes, or a button opening a 16-wide grid.
+fn colour_picker(
+    ui: &mut egui::Ui,
+    id: &str,
+    palette: &[Rgb],
+    choices: &[(u8, u8)],
+    value: &mut u8,
+) {
+    let rgb = |i: u8| {
+        let [r, g, b] = palette.get(i as usize).copied().unwrap_or([0, 0, 0]);
+        Color32::from_rgb(r, g, b)
+    };
+    // Atari colours ignore bit 0, so compare on the even value.
+    let wide = palette.len() > 16;
+    let same = |a: u8, b: u8| if wide { a & !1 == b & !1 } else { a == b };
+    let swatch = |ui: &mut egui::Ui, &(v, shown): &(u8, u8), size: f32, value: &mut u8| {
+        let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+        let painter = ui.painter_at(rect.expand(2.0));
+        painter.rect_filled(rect, 2.0, rgb(shown));
+        let stroke = if same(*value, v) {
+            egui::Stroke::new(2.0, ui.visuals().selection.stroke.color)
+        } else {
+            egui::Stroke::new(1.0, Color32::from_gray(90))
+        };
+        painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Outside);
+        let label = if wide {
+            format!("${v:02X}")
+        } else {
+            format!("colour {v}")
+        };
+        let clicked = resp.on_hover_text(label).clicked();
+        if clicked {
+            *value = v;
+        }
+        clicked
+    };
+    ui.push_id(id, |ui| {
+        if choices.len() <= 16 {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for c in choices {
+                    swatch(ui, c, 16.0, value);
+                }
+            });
+            return;
+        }
+        let current = choices
+            .iter()
+            .find(|&&(v, _)| same(v, *value))
+            .map_or(*value, |&(_, shown)| shown);
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+            ui.painter().rect_filled(rect, 2.0, rgb(current));
+            ui.menu_button(format!("${:02X}…", *value), |ui| {
+                ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+                for row in choices.chunks(16) {
+                    ui.horizontal(|ui| {
+                        for c in row {
+                            if swatch(ui, c, 14.0, value) {
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+            });
+        });
+    });
+}
+
+/// A sample of text in `text` on `background` (palette indices).
+fn colour_preview(ui: &mut egui::Ui, palette: &[Rgb], background: u8, text: u8) {
+    let rgb = |i: u8| {
+        let [r, g, b] = palette.get(i as usize).copied().unwrap_or([0, 0, 0]);
+        Color32::from_rgb(r, g, b)
+    };
+    let (rect, _) = ui.allocate_exact_size(vec2(200.0, 22.0), Sense::hover());
+    ui.painter().rect_filled(rect, 2.0, rgb(background));
+    ui.painter().text(
+        rect.left_center() + vec2(8.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        "READY.  Sample text",
+        egui::FontId::monospace(14.0),
+        rgb(text),
+    );
+}
+
+/// A combo box over the available machines.
+pub(super) fn machine_combo(ui: &mut egui::Ui, id: &str, machine: &mut String) {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(machines::display_name(machine))
+        .show_ui(ui, |ui| {
+            for (mid, name) in machines::AVAILABLE {
+                ui.selectable_value(machine, mid.to_string(), *name);
+            }
+        });
+}
+
+/// Character-set picker for machines that offer one. Returns whether it
+/// was shown. The default set is stored as "".
+fn charset_combo(ui: &mut egui::Ui, id: &str, machine: &str, charset: &mut String) -> bool {
+    let sets = machines::charsets(machine);
+    if sets.len() < 2 {
+        return false;
+    }
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(machines::charset_label(machine, charset))
+        .show_ui(ui, |ui| {
+            for (i, (sid, label)) in sets.iter().enumerate() {
+                let value = if i == 0 {
+                    String::new()
+                } else {
+                    sid.to_string()
+                };
+                ui.selectable_value(charset, value, *label);
+            }
+        })
+        .response
+        .on_hover_text(
+            "Some Amiga boards draw their screens with IBM PC characters \
+             (CP437 box lines). Pick IBM PC for those.",
+        );
+    true
+}
+
+/// The nearest entry above (`up`) or below `index` on the same machine.
+fn group_neighbour(book: &[Entry], index: usize, up: bool) -> Option<usize> {
+    let machine = machines::resolve(&book.get(index)?.machine);
+    let same = |&j: &usize| machines::resolve(&book[j].machine) == machine;
+    if up {
+        (0..index).rev().find(same)
+    } else {
+        (index + 1..book.len()).find(same)
+    }
+}
+
+/// Does `e` match a lower-case filter (name, address or description)?
+fn entry_matches(e: &Entry, filter: &str) -> bool {
+    filter.is_empty()
+        || [&e.name, &e.address, &e.description]
+            .iter()
+            .any(|f| f.to_lowercase().contains(filter))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn moving_skips_entries_of_other_machines() {
+        let mk = |name: &str, machine: &str| {
+            let mut e = Entry::new(name, "h", 1);
+            e.machine = machine.into();
+            e
+        };
+        let book = vec![
+            mk("a1", "atari"),
+            mk("c1", "c64"),
+            mk("a2", "atari"),
+            mk("c2", "c64"),
+        ];
+        assert_eq!(group_neighbour(&book, 2, true), Some(0));
+        assert_eq!(group_neighbour(&book, 0, false), Some(2));
+        assert_eq!(group_neighbour(&book, 1, false), Some(3));
+        assert_eq!(group_neighbour(&book, 0, true), None);
+        assert_eq!(group_neighbour(&book, 3, false), None);
+    }
+
+    #[test]
+    fn filter_matches_name_address_or_description() {
+        let mut e = Entry::new("Boar's Head", "byob.hopto.org", 64128);
+        e.description = "C*Base".into();
+        assert!(entry_matches(&e, ""));
+        assert!(entry_matches(&e, "boar"));
+        assert!(entry_matches(&e, "hopto"));
+        assert!(entry_matches(&e, "c*base"));
+        assert!(!entry_matches(&e, "atari"));
+    }
+}

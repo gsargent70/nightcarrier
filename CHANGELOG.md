@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to NightCarrier. Versions follow
+[Semantic Versioning](https://semver.org/).
+
+## 1.0.0 — 2026-11-29
+
+The first public release.
+
+### Machines
+
+- **Commodore 64** (PETSCII): 40×25, the Colodore palette, scrollback with
+  a separator at each clear-screen, Positional and Hybrid keyboard maps.
+- **Commodore VIC-20** (22×23), **Plus/4 / C16** (121 colours, flashing, ESC
+  sequences), **PET** (40 or 80 columns, green, white or amber) and
+  **C128** 80-column (RGBI colours, underline, flashing), each checked
+  against its real ROMs in VICE.
+- **Atari 8-bit** (ATASCII): the screen editor's logical lines, tabs and
+  insert/delete, checked against the Atari OS in atari800.
+- **ANSI / PC** (CP437): colours, iCE colours, cursor reports, scroll
+  regions, checked against tmux.
+- **Amiga ANSI**: Latin-1, 8 pens, real bold, italic and underline, Topaz
+  from your Kickstart ROM, and an IBM PC character option.
+- **Viewdata / Videotex**: 40×24 teletext pages, mosaics, double height,
+  hold, flash and Reveal.
+
+### Connecting and transfers
+
+- Raw TCP by default, opt-in Telnet (binary mode, terminal type, window
+  size).
+- XMODEM (CRC, checksum, 1K), Punter (C64) and ZMODEM (batch downloads that
+  start by themselves, uploads), checked against CCGMS 2017 in VICE and
+  against lrzsz.
+- Received files up to 256 MiB; ZMODEM file names are made safe.
+
+### The terminal
+
+- Address book in the `.ccgbbs` format, with screenshot previews, groups
+  per machine, a filter and import/export.
+- Mouse selection; copy as text or as the machine's own bytes; save as a
+  file; paced Paste to BBS.
+- Built-in fonts for every machine (from Unscii and Bedstead), so no ROMs
+  are needed; your own ROMs and fonts can be chosen in Settings.
+- Settings per machine (scale, keyboard, font), Dark and Light themes, a
+  fixed-screen option, and scrollback of the last 100,000 rows.
+
+### Packaging and quality
+
+- A prebuilt x86_64 Linux tarball with install and uninstall scripts,
+  checked on clean Ubuntu, Debian, Fedora and Arch; or build from source.
+- Tests on every change, including a fuzzer for everything that reads BBS
+  data or files.

@@ -1,0 +1,458 @@
+//! Settings window: everything in `config.json` apart from the address book.
+//!
+//! Changes apply at once and are saved straight away, like the menu
+//! toggles. Font files are checked before they are accepted.
+
+use nightcarrier_book::FontChoice;
+
+use super::*;
+
+/// Paste pacing limits offered in the window (milliseconds).
+const MAX_CHAR_DELAY: u32 = 200;
+const MAX_LINE_DELAY: u32 = 3000;
+
+impl App {
+    pub(super) fn settings(&mut self, ctx: &egui::Context) {
+        let mut open = self.show_settings;
+        let mut changed = false;
+        let mut pick_font = None;
+        let mut pick_dir = false;
+        egui::Window::new("Settings")
+            .open(&mut open)
+            .min_width(480.0)
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                section(ui, "Display", |ui| changed |= self.display_settings(ui));
+                section(ui, "Machine", |ui| {
+                    pick_font = self.machine_settings(ui, &mut changed)
+                });
+                section(ui, "Transfers", |ui| {
+                    changed |= self.transfer_settings(ui, &mut pick_dir)
+                });
+                section(ui, "Paste to BBS", |ui| changed |= self.paste_settings(ui));
+                ui.add_space(6.0);
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui
+                        .button("Reset to defaults")
+                        .on_hover_text("Keeps the address book and keyboard choices")
+                        .clicked()
+                    {
+                        self.reset_settings();
+                        changed = true;
+                    }
+                    ui.weak("Changes are saved immediately.");
+                });
+            });
+        if changed {
+            self.save_config();
+        }
+        if let Some(id) = pick_font {
+            self.open_dialog(ctx, Purpose::PickFont(id));
+        }
+        if pick_dir {
+            self.open_dialog(ctx, Purpose::PickDownloadDir);
+        }
+        self.show_settings = open;
+        if !open {
+            self.settings_machine = None; // next time, start at the current one
+        }
+    }
+
+    fn display_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut changed = false;
+        ui.label("Theme");
+        ui.horizontal(|ui| {
+            for (value, label) in [("dark", "Dark"), ("light", "Light")] {
+                changed |= ui
+                    .radio_value(&mut self.config.theme, value.to_string(), label)
+                    .changed();
+            }
+        });
+        ui.end_row();
+        ui.label("Screen");
+        let g = self.machine.geometry();
+        if ui
+            .checkbox(
+                &mut self.config.fixed_screen,
+                format!("Fixed {}×{} screen (no scrollback)", g.cols, g.rows),
+            )
+            .changed()
+        {
+            self.rerender_active();
+            changed = true;
+        }
+        ui.end_row();
+        changed
+    }
+
+    /// The machine whose settings are shown: the one in use, unless
+    /// another was picked.
+    fn shown_machine(&self) -> &'static str {
+        self.settings_machine
+            .unwrap_or_else(|| machines::resolve(&self.machine_id))
+    }
+
+    /// One machine's scale, keyboard map and font, with a menu to pick the
+    /// machine. Returns the machine whose "Choose…" font was clicked.
+    fn machine_settings(&mut self, ui: &mut egui::Ui, changed: &mut bool) -> Option<&'static str> {
+        let id = self.shown_machine();
+        ui.label("Settings for");
+        egui::ComboBox::from_id_salt("settings-machine")
+            .selected_text(machines::display_name(id))
+            .width(260.0)
+            .show_ui(ui, |ui| {
+                for &(m, name) in machines::AVAILABLE {
+                    let label = if m == machines::resolve(&self.machine_id) {
+                        format!("{name} (in use)")
+                    } else {
+                        name.to_string()
+                    };
+                    if ui.selectable_label(m == id, label).clicked() {
+                        self.settings_machine = Some(m);
+                    }
+                }
+            });
+        ui.end_row();
+        let id = self.shown_machine();
+
+        ui.label("Scale");
+        ui.horizontal(|ui| {
+            let mut scale = self.config.scale_for(id);
+            for s in [1u8, 2, 3, 4] {
+                if ui.radio_value(&mut scale, s, format!("{s}×")).clicked() {
+                    self.config.set_scale(id, s);
+                    *changed = true;
+                }
+            }
+        });
+        ui.end_row();
+
+        ui.label("Keyboard");
+        let maps = machines::new_machine(id).keymaps();
+        if maps.len() > 1 {
+            ui.horizontal(|ui| {
+                let mut current = self.config.keymaps.get(id).copied().unwrap_or(0);
+                for (i, map) in maps.iter().enumerate() {
+                    if ui.radio_value(&mut current, i, *map).clicked() {
+                        self.config.keymaps.insert(id.to_string(), i);
+                        if id == self.machine_id {
+                            self.machine.set_keymap(i);
+                        }
+                        *changed = true;
+                    }
+                }
+            });
+        } else {
+            ui.weak("One layout (see Help > Keyboard)");
+        }
+        ui.end_row();
+
+        self.font_row(ui, id, changed)
+    }
+
+    /// Radio buttons for the current machine's keymaps (also in the
+    /// Terminal menu). Returns whether the choice changed.
+    pub(super) fn keymap_radios(&mut self, ui: &mut egui::Ui) -> bool {
+        let maps = self.machine.keymaps();
+        let mut current = self
+            .config
+            .keymaps
+            .get(&self.machine_id)
+            .copied()
+            .unwrap_or(0);
+        let mut changed = false;
+        for (i, name) in maps.iter().enumerate() {
+            if ui.radio_value(&mut current, i, *name).clicked() {
+                self.machine.set_keymap(i);
+                self.config.keymaps.insert(self.machine_id.clone(), i);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Machine `id`'s font choice (both PETs share one). Returns `id` if its
+    /// "Choose…" was clicked.
+    fn font_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        id: &'static str,
+        changed: &mut bool,
+    ) -> Option<&'static str> {
+        let mut pick = None;
+        if let Some(name) = machines::builtin_only(id) {
+            ui.label("Font");
+            ui.weak(format!("Viewdata uses its {name}"));
+            ui.end_row();
+            return None;
+        }
+        // Both PETs share one font setting.
+        let owner = machines::font_owner(id);
+        let shared = (owner != id).then(|| machines::display_name(owner));
+        let id = owner;
+        {
+            let info = self.font_info_for(id);
+            ui.label(capitalise(info.kind));
+            ui.vertical(|ui| {
+                if let Some(name) = shared {
+                    ui.weak(format!("Shared with {name}"));
+                }
+                let choice = self.config.font_choice(id);
+                let custom = matches!(choice, FontChoice::File(_));
+                let auto = choice == FontChoice::Auto;
+                let builtin = choice == FontChoice::Builtin;
+                ui.horizontal(|ui| {
+                    if ui
+                        .radio(auto, "Find automatically")
+                        .on_hover_text(search_list(id))
+                        .clicked()
+                        && !auto
+                    {
+                        self.use_font_search(id);
+                        *changed = true;
+                    }
+                    if machines::builtin_font(id).is_some()
+                        && ui
+                            .radio(builtin, "Built-in")
+                            .on_hover_text("NightCarrier's own font; no ROM or font file needed")
+                            .clicked()
+                        && !builtin
+                    {
+                        self.use_builtin_font(id);
+                        *changed = true;
+                    }
+                    if ui.radio(custom, "Specific file").clicked() && !custom {
+                        pick = Some(id);
+                    }
+                    if ui
+                        .add_enabled(self.dialog.is_none(), egui::Button::new("Choose…"))
+                        .clicked()
+                    {
+                        pick = Some(id);
+                    }
+                });
+                match (&info.path, info.builtin) {
+                    (Some(path), _) => {
+                        ui.horizontal(|ui| {
+                            ui.label("Using");
+                            ui.monospace(path.display().to_string());
+                        });
+                    }
+                    (None, Some(name)) => {
+                        let why = if builtin { "" } else { " (no font file found)" };
+                        ui.weak(format!("Using the built-in font: {name}{why}"));
+                    }
+                    (None, None) => {
+                        ui.colored_label(ui.visuals().warn_fg_color, missing_font_help(id));
+                    }
+                }
+                if let Some(why) = &info.problem {
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        format!("Can't use the chosen file: {why}"),
+                    );
+                }
+                if let Some(e) = self.font_errors.get(id) {
+                    ui.colored_label(ui.visuals().error_fg_color, e);
+                }
+            });
+            ui.end_row();
+        }
+        pick
+    }
+
+    /// The font machine `id` would use (cached for machines not loaded).
+    fn font_info_for(&mut self, id: &'static str) -> machines::FontInfo {
+        if id == self.machine_id {
+            return self.font_info.clone();
+        }
+        let choice = self.config.font_choice(id);
+        self.font_cache
+            .entry(id.to_string())
+            .or_insert_with(|| machines::load_font(id, choice))
+            .clone()
+    }
+
+    fn transfer_settings(&mut self, ui: &mut egui::Ui, pick_dir: &mut bool) -> bool {
+        let mut changed = false;
+        ui.label("Zmodem");
+        changed |= ui
+            .checkbox(
+                &mut self.config.zmodem_auto,
+                "Start automatically when the BBS sends or asks for a file",
+            )
+            .changed();
+        ui.end_row();
+        ui.label("Download folder");
+        ui.horizontal(|ui| {
+            let dir = self.download_dir();
+            ui.label(dir.display().to_string())
+                .on_hover_text("Zmodem downloads are saved here, never overwriting a file");
+            if ui.button("Choose").clicked() {
+                *pick_dir = true;
+            }
+            if self.config.download_dir.is_some() && ui.button("Use Downloads").clicked() {
+                self.config.download_dir = None;
+                changed = true;
+            }
+        });
+        ui.end_row();
+        ui.label("Xmodem / Punter");
+        let changed_rx = ui
+            .vertical(|ui| {
+                let a = ui
+                    .checkbox(
+                        &mut self.config.prompt_after_receive,
+                        "Ask where to save after a download",
+                    )
+                    .changed();
+                let b = ui
+                    .checkbox(
+                        &mut self.config.strip_xmodem_padding,
+                        "Strip XMODEM $1A padding",
+                    )
+                    .changed();
+                a || b
+            })
+            .inner;
+        ui.end_row();
+        changed || changed_rx
+    }
+
+    pub(super) fn choose_download_dir(&mut self, path: &std::path::Path) {
+        self.config.download_dir = Some(path.to_path_buf());
+        self.save_config();
+        self.status = format!("Downloads will be saved in {}", path.display());
+    }
+
+    fn paste_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut changed = false;
+        ui.label("Per character");
+        changed |= delay(ui, &mut self.config.paste_char_delay_ms, MAX_CHAR_DELAY);
+        ui.end_row();
+        ui.label("After each RETURN");
+        changed |= delay(ui, &mut self.config.paste_line_delay_ms, MAX_LINE_DELAY);
+        ui.end_row();
+        changed
+    }
+
+    fn reset_settings(&mut self) {
+        let d = Config::default();
+        let fixed_changed = self.config.fixed_screen != d.fixed_screen;
+        self.config.scale = d.scale;
+        self.config.scales = d.scales;
+        self.config.fixed_screen = d.fixed_screen;
+        self.config.prompt_after_receive = d.prompt_after_receive;
+        self.config.strip_xmodem_padding = d.strip_xmodem_padding;
+        self.config.zmodem_auto = d.zmodem_auto;
+        self.config.download_dir = d.download_dir;
+        self.config.paste_char_delay_ms = d.paste_char_delay_ms;
+        self.config.paste_line_delay_ms = d.paste_line_delay_ms;
+        self.config.theme = d.theme;
+        for &(id, _) in machines::AVAILABLE {
+            if self.config.font_choice(id) != FontChoice::Auto {
+                self.use_font_search(id);
+            }
+        }
+        if fixed_changed {
+            self.rerender_active();
+        }
+    }
+
+    /// Go back to searching for machine `id`'s font.
+    pub(super) fn use_font_search(&mut self, id: &'static str) {
+        self.config.set_font_path(id, None);
+        self.font_errors.remove(id);
+        self.save_config();
+        self.reload_font(id);
+    }
+
+    /// Use machine `id`'s built-in font.
+    pub(super) fn use_builtin_font(&mut self, id: &'static str) {
+        self.config.set_builtin_font(id);
+        self.font_errors.remove(id);
+        self.save_config();
+        self.reload_font(id);
+    }
+
+    /// Use the font file chosen in the file dialog, if it is a valid one.
+    pub(super) fn choose_font(&mut self, id: &'static str, path: &std::path::Path) {
+        match machines::check_font(id, path) {
+            Ok(()) => {
+                self.config.set_font_path(id, Some(path.to_path_buf()));
+                self.font_errors.remove(id);
+                self.save_config();
+                self.reload_font(id);
+                self.status = format!("{}: {}", machines::display_name(id), path.display());
+            }
+            Err(e) => {
+                self.status = format!("Font not changed: {e}");
+                self.font_errors.insert(id.to_string(), e);
+            }
+        }
+    }
+
+    /// Reload machine `id`'s font after its setting changed.
+    /// Machines sharing the font (both PETs) are reloaded too.
+    pub(super) fn reload_font(&mut self, id: &str) {
+        let owner = machines::font_owner(id);
+        for &(m, _) in machines::AVAILABLE {
+            if machines::font_owner(m) != owner {
+                continue;
+            }
+            self.font_cache.remove(m);
+            self.textures.remove(m);
+            if m == self.machine_id {
+                let info = machines::load_font(m, self.config.font_choice(m));
+                self.machine.set_font(info.font.clone());
+                self.font_info = info;
+            }
+        }
+    }
+}
+
+/// A millisecond delay field. Returns whether the value changed.
+fn delay(ui: &mut egui::Ui, value: &mut u32, max: u32) -> bool {
+    ui.add(
+        egui::DragValue::new(value)
+            .range(0..=max)
+            .suffix(" ms")
+            .speed(1.0),
+    )
+    .changed()
+}
+
+fn search_list(id: &str) -> String {
+    let mut s = String::from("Looks in, in order:");
+    for p in machines::font_search_paths(id) {
+        s.push_str("\n  ");
+        s.push_str(&p.display().to_string());
+    }
+    s
+}
+
+fn missing_font_help(_id: &str) -> &'static str {
+    // Every machine has a built-in font, so this shows only if that fails.
+    "No font found, so text is drawn with approximate characters."
+}
+
+fn capitalise(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
+/// A titled settings section: heading, rule, and a two-column grid whose
+/// label column lines up across sections.
+fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(title).strong().size(15.0));
+    ui.separator();
+    egui::Grid::new(("settings", title))
+        .num_columns(2)
+        .min_col_width(150.0)
+        .spacing([16.0, 8.0])
+        .show(ui, add);
+}

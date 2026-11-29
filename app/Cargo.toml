@@ -1,0 +1,26 @@
+[package]
+name = "nightcarrier"
+description = "Multi-machine retro BBS terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+nightcarrier-core.workspace = true
+nightcarrier-c64.workspace = true
+nightcarrier-atari.workspace = true
+nightcarrier-viewdata.workspace = true
+nightcarrier-ansi.workspace = true
+nightcarrier-transfer.workspace = true
+nightcarrier-book.workspace = true
+eframe = "0.33.3"
+rfd = "0.17"
+base64 = "0.23"
+nightcarrier-telnet = { path = "../crates/telnet" }
+
+[features]
+# Local UNIX-socket control for automated GUI tests (see src/control.rs).
+test-control = []

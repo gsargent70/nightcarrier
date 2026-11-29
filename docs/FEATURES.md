@@ -1,0 +1,203 @@
+# NightCarrier feature list
+
+NightCarrier is a Linux-native terminal for retro-computer BBSes. Each
+address-book entry picks a machine profile (C64, Atari 8-bit, ANSI / PC,
+Amiga, Viewdata and more). This is the project's single list of features:
+what's built, what's planned, and ideas for later.
+
+## How to use this list
+
+- Pick features by ID (e.g. `MACH-10`). Each ID is one implementable,
+  testable unit, and IDs never change.
+- New ideas go in the **Ideas inbox** as soon as they come up, then move
+  into a section once discussed.
+- A feature's row is updated in the same change that builds it.
+
+**Status:** `Idea` (captured) · `Planned` (wanted) · `Doing` (on a branch,
+PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #PR)` until the
+release) · `Dropped` (reason in Notes)
+
+**Size:** `S` an afternoon · `M` a day or two · `L` several PRs
+
+Released: 1.0.0 (2026-11-29), the first public release. Its features were
+built before this repository was published, so they have no PR number.
+
+---
+
+## Ideas inbox
+
+| ID | Idea | Notes |
+|---|---|---|
+
+Empty: every idea so far has been sorted into its section below.
+
+---
+
+## 1. Machine profiles (MACH)
+
+One profile per machine: its interpreter, screen, palette, font and keys.
+Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| MACH-01 | Commodore 64: PETSCII, 40×25, Colodore palette, character ROM from VICE or Settings | L | Done v1.0.0 | Start in the lower/upper-case set; live-tested 2026-11-15 |
+| MACH-02 | Atari 8-bit: ATASCII screen editor, 40×24, 16×8 palette, logical lines, font from an OS ROM or `.fnt` | L | Done v1.0.0 | Matches the Atari OS in atari800 (35 streams); live-tested |
+| MACH-03 | ANSI / PC: CP437, 80×25, VGA colours, cursor reports, iCE colours, console font | L | Done v1.0.0 | Live-tested on about six boards |
+| MACH-04 | ANSI scroll regions and origin mode | M | Done v1.0.0 | Checked against tmux |
+| MACH-05 | Amiga ANSI: Latin-1, 8 pens, `$9B` CSI, real bold/italic/underline, Topaz from a Kickstart ROM | M | Done v1.0.0 | IBM PC (CP437) character option per entry; live-tested |
+| MACH-06 | Viewdata / Videotex: 40×24 teletext pages, mosaics, double height, hold, flash, Reveal | L | Done v1.0.0 | Built-in SAA5050 font from Bedstead (CC0); live-tested |
+| MACH-07 | Commodore VIC-20: 22×23, 8 text colours on 16 backgrounds, its own character ROM | M | Done v1.0.0 | Matches the KERNAL in xvic; live-tested |
+| MACH-08 | Commodore Plus/4 / C16: TED's 121 colours, flash, ESC sequences, characters from the KERNAL ROM | M | Done v1.0.0 | Matches the KERNAL in xplus4 (one known logical-line difference); live-tested on Particles! |
+| MACH-09 | Commodore PET, 40 columns (4032) and 80 columns (8032): monochrome green, white or amber, tabs, 8032 line codes | M | Done v1.0.0 | Reads C64 PETSCII as C64-style boards send it (see MACH-20); tested by hand on Magnum BBS's PETSCII ports, 40 and 80 columns (2026-11-28); recheck Genetic-PET (g-point.tunk.org:1025), which didn't answer on 2026-11-16 (was IDEA-02) |
+| MACH-10 | Commodore C128 80-column: 80×25 PETSCII, the VDC's 16 RGBI colours, underline, flash, tabs, ESC sequences | M | Done v1.0.0 | Tested by hand on Magnum BBS's 80-column PETSCII port (2026-11-28) |
+| MACH-11 | Apple II: 40/80 columns, high-bit text, inverse and MouseText, character ROM | M | Planned | GBBS Pro, Warp Six, ProLine; about 10 boards |
+| MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Planned | |
+| MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Planned | Needs MACH-12; about 5 boards |
+| MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Planned | Needs MACH-12; about 5 boards |
+| MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Planned | Needs MACH-12 |
+| MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | First check what Spectrum boards actually send |
+| MACH-17 | TI-99/4A | S | Idea | Mostly ASCII |
+| MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
+| MACH-19 | RIPscrip: vector graphics on top of ANSI | L | Idea | About 1 board |
+| MACH-20 | An option to read the PET editor's own codes (`$60`–`$7F` as `$20`–`$3F`; `$95`/`$96`/`$99` as insert line, erase to start, scroll down) | S | Idea | Was IDEA-01. Only worth it if a board written for a real PET turns up. The PET profiles read C64 PETSCII instead. |
+| MACH-21 | ANSI music: play the tunes some PC boards and doors send | M | Idea | Was IDEA-27. |
+
+## 2. Connections (CONN)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| CONN-01 | Raw TCP sessions (the default, for PETSCII boards) | M | Done v1.0.0 | |
+| CONN-02 | Connect from the command line: `host:port` or `telnet://host:port` | S | Done v1.0.0 | A matching book entry's machine is used (added with the later profiles) |
+| CONN-03 | Opt-in Telnet: binary mode, TTYPE, NAWS, server echo | M | Done v1.0.0 | Terminal type per machine; transfers verified over Telnet |
+| CONN-04 | Local echo per entry | S | Done v1.0.0 | |
+| CONN-05 | Macros and auto-login | M | Idea | README nice-to-have |
+| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Idea | Was IDEA-20. |
+| CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
+| CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Idea | Was IDEA-24. Goes with CONN-05. |
+
+## 3. Address book (BOOK)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| BOOK-01 | Address book in the `.ccgbbs` format, with screenshot previews | M | Done v1.0.0 | Byte-identical round trip |
+| BOOK-02 | Import another terminal program's config file | S | Dropped | Never used by the app; removed in the public-release clean-up |
+| BOOK-03 | Edit entries: new, edit, delete, reorder, checks before saving | M | Done v1.0.0 | Save / Discard / Cancel on close |
+| BOOK-04 | Per-machine colour pickers with a preview | S | Done v1.0.0 | |
+| BOOK-05 | Use the current screen as an entry's screenshot | S | Done v1.0.0 | |
+| BOOK-06 | Import / export one entry as `.ccgbbs` | S | Done v1.0.0 | A C64 format: other machines' entries get an extra `machine` field that only NightCarrier understands (see BOOK-10) |
+| BOOK-07 | List grouped by machine, with a filter | S | Done v1.0.0 | |
+| BOOK-08 | Resizable entry list, long names truncated | S | Done v1.0.0 | |
+| BOOK-09 | Quick connect with its own machine choice | S | Done v1.0.0 | |
+| BOOK-10 | Import / export entries for every machine (Atari, ANSI / PC, Amiga, Viewdata and the Commodores) in NightCarrier's own address-book file format; `.ccgbbs` stays for exchanging C64 entries with other C64 terminal programs | M | Planned | Requested 2026-11-27 |
+| BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Planned | Uses BOOK-10's format. Requested 2026-11-27 |
+| BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Idea | Was IDEA-22. |
+| BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Idea | Was IDEA-23. |
+
+## 4. Terminal display (TERM)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| TERM-01 | Infinite-scrollback screen, with the cursor confined to the bottom screen | M | Done v1.0.0 | |
+| TERM-02 | Clear screen leaves a separator line in the history | S | Done v1.0.0 | |
+| TERM-03 | Fixed-screen option | S | Done v1.0.0 | |
+| TERM-04 | Display scale, per machine | S | Done v1.0.0 | |
+| TERM-05 | Fonts from the user's ROMs (never bundled), with approximate characters as a fallback | M | Done v1.0.0 | Search paths per machine; a warning in Settings when none is found |
+| TERM-06 | Cursor shape per machine (a light purple bar for the C64, a block elsewhere) | S | Done v1.0.0 | |
+| TERM-07 | Menus that follow the current machine | S | Done v1.0.0 | |
+| TERM-08 | Dark / Light theme | S | Done v1.0.0 | |
+| TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have |
+| TERM-10 | 5× and 8× scaling | S | Idea | README nice-to-have |
+| TERM-11 | Cursor blink | S | Idea | README nice-to-have |
+| TERM-12 | Bell | S | Idea | README nice-to-have |
+| TERM-13 | Remember the window size | S | Idea | README nice-to-have |
+| TERM-14 | Built-in font for the Commodore machines (Unscii, public domain), so no ROMs are needed; a Built-in choice in Settings | M | Done v1.0.0 | Was IDEA-05. Found ROMs stay the default. Line art and shades adjusted for PETSCII |
+| TERM-15 | Built-in fonts for the Atari, ANSI / PC and Amiga | M | Done v1.0.0 | Was IDEA-05. From Unscii; our own ATASCII ESC symbol and four CP437 glyphs (☼ ⌂ ∙ ⌐) |
+| TERM-16 | Scrollback keeps the most recent 100,000 rows, so a long or flooding session can't use unbounded memory | S | Done v1.0.0 | A selection moves with its text |
+| TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Idea | Was IDEA-15. |
+| TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Idea | Was IDEA-16. |
+| TERM-19 | Several sessions at once, in tabs | L | Idea | Was IDEA-25. |
+| TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Idea | Was IDEA-26. |
+
+## 5. Selection, clipboard and buffer (EDIT)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| EDIT-01 | Mouse selection, across rows and into the history; double-click selects a word | M | Done v1.0.0 | |
+| EDIT-02 | Copy as text, or as the machine's own bytes (PETSCII base64, ANSI, …) | S | Done v1.0.0 | |
+| EDIT-03 | Save the selection as SEQ (or the machine's format) | S | Done v1.0.0 | |
+| EDIT-04 | Paste to BBS: converted to the machine's characters, paced, cancellable | M | Done v1.0.0 | Speed in Settings |
+| EDIT-05 | Buffer stash and replay | S | Done v1.0.0 | |
+| EDIT-06 | Buffer load / save as `.seq` | S | Done v1.0.0 | |
+| EDIT-07 | Replay a `.seq` file from the command line | S | Done v1.0.0 | |
+| EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Idea | Was IDEA-11. |
+| EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Idea | Was IDEA-12. |
+| EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Idea | Was IDEA-13. |
+| EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Idea | Was IDEA-14. |
+
+## 6. File transfers (XFER)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| XFER-01 | XMODEM receive (CRC with checksum fallback, 1K blocks) | M | Done v1.0.0 | |
+| XFER-02 | XMODEM and XMODEM-1K send | S | Done v1.0.0 | |
+| XFER-03 | Punter receive (C64) | M | Done v1.0.0 | |
+| XFER-04 | Punter send (C64) | M | Done v1.0.0 | |
+| XFER-05 | ZMODEM batch download into the Downloads folder, auto-start, no overwriting | M | Done v1.0.0 | Checked against lrzsz |
+| XFER-06 | ZMODEM upload | M | Done v1.0.0 | |
+| XFER-07 | Save the received file; prompt after receive; strip `$1A` padding | S | Done v1.0.0 | |
+| XFER-08 | Cancel, then discard input for two seconds | S | Done v1.0.0 | |
+| XFER-09 | Received files are limited to 256 MiB; a larger one fails and cancels the transfer | S | Done v1.0.0 | XMODEM, Punter and ZMODEM |
+| XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Idea | Was IDEA-17. |
+| XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Idea | Was IDEA-18. |
+| XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Idea | Was IDEA-19. |
+
+## 7. Keyboard (KEY)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| KEY-01 | C64 Positional and Hybrid keymaps (Left Ctrl = C=, Tab = CTRL) | M | Done v1.0.0 | egui can't tell Left from Right Ctrl |
+| KEY-02 | Keys per machine (Atari, ANSI, Amiga, Viewdata, …) | M | Done v1.0.0 | Added with each profile |
+| KEY-03 | Help → Keyboard lists each machine's keys | S | Done v1.0.0 | |
+
+## 8. Settings and packaging (SET)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| SET-01 | Settings window: fonts per machine, transfers, paste speed, scale, theme, reset to defaults | M | Done v1.0.0 | |
+| SET-02 | Per-user install script, desktop entry and icon | M | Done v1.0.0 | Builds with `--locked` |
+| SET-03 | `run.sh` to build and launch | S | Done v1.0.0 | |
+| SET-04 | Settings shows one machine's scale, keyboard and font at a time, picked from a menu (starting with the one in use) | S | Done v1.0.0 | Was IDEA-10 |
+| SET-05 | Prebuilt x86_64 Linux tarball with install/uninstall scripts, built and checked on clean Ubuntu, Debian, Fedora and Arch by the release workflow | M | Done v1.0.0 | Was IDEA-04 |
+| SET-06 | AppImage | M | Idea | |
+| SET-07 | AUR package (`nightcarrier-bin` from the release tarball) | S | Idea | Needs the repository to be public |
+| SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
+| SET-09 | Windows and macOS builds, as Sector64 has | L | Idea | Was IDEA-28. |
+| SET-10 | Flatpak / Flathub package | M | Idea | Was IDEA-29. |
+
+## 9. Test tools (TEST)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| TEST-01 | Test-control socket (feature `test-control`) for GUI tests without keystrokes | M | Done v1.0.0 | |
+| TEST-02 | Transfers checked against CCGMS 2017 in VICE | M | Done v1.0.0 | `docs/testing-with-vice.md` |
+| TEST-03 | Black-box screen comparisons against another C64 terminal program | M | Dropped | Kept privately; not part of the public repository |
+| TEST-04 | Atari screen-editor oracle (atari800) | M | Done v1.0.0 | |
+| TEST-05 | ANSI oracle against tmux | S | Done v1.0.0 | |
+| TEST-06 | Commodore KERNAL oracle (VIC-20, Plus/4, PET, C128 80 columns) in VICE | M | Done v1.0.0 | |
+| TEST-07 | `transfer_peer`, a local test BBS | S | Done v1.0.0 | |
+| TEST-08 | Fuzzer for the interpreters, Telnet, transfers, font parsers and address book (`crates/fuzz`) | M | Done v1.0.0 | Was IDEA-06. Stable Rust, no extra crates; a short run is in `cargo test`. Found a PSF font crash |
+| TEST-09 | CI on GitHub: fmt, both clippy runs (warnings as errors) and all tests on every PR and on `main` | S | Done v1.0.0 | Was IDEA-03. Rust 1.90, Ubuntu 24.04 |
+
+---
+
+## Suggested order (a design choice; the user decides)
+
+1. **Next:** MACH-11 (Apple II), which has the most reachable boards.
+   Then MACH-12 (VT52), which unlocks MACH-13 (Atari ST), MACH-14 (CP/M)
+   and MACH-15 (MSX).
+2. **Any time:** the small TERM ideas (TERM-10 to TERM-13) and CONN-05.
+
+## Done by release
+
+- **v1.0.0 (2026-11-29):** MACH-01–10, CONN-01–04, BOOK-01–09, TERM-01–08, TERM-14–16,
+  EDIT-01–07, XFER-01–09, KEY-01–03, SET-01–05, SET-08, TEST-01–09.

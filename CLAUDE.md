@@ -1,0 +1,130 @@
+# NightCarrier — notes for Claude
+
+Multi-machine retro BBS terminal (Rust/egui). The C64 (PETSCII) is the
+first machine profile. Private notes that must stay out of the repo are in
+`CLAUDE.local.md` (git-ignored).
+
+## Build / run / test
+
+- Rust is **1.90** via mise (not activated globally). Use `./run.sh` to run,
+  or for cargo:
+  `C=$(mise where rust@1.90.0); env -u CARGO_HOME -u RUSTUP_HOME PATH="$C:$PATH" CARGO_TARGET_DIR=target cargo <cmd>`
+  (keep `$PATH` so `gh` stays reachable).
+- Before every PR, run all of:
+  - `cargo fmt --all --check`
+  - `cargo clippy --workspace --all-targets`
+  - `cargo clippy -p nightcarrier --features test-control --all-targets`
+  - `cargo test --workspace`
+- GitHub Actions (`.github/workflows/ci.yml`) runs the same checks, with
+  clippy warnings as errors, on every PR and on `main`. Check it's green
+  before asking for a merge (`gh pr checks N`).
+- MSRV is 1.90, so newer crates are held back: **eframe 0.33**, **rfd 0.17**.
+  `cargo add` warns when it skips a version; keep `rust-version` as is unless
+  the user wants to move to a newer Rust.
+- `Cargo.lock` is committed and the installer builds with `--locked`. Commit
+  lock-file changes together with the dependency change that caused them.
+- `cargo clippy` and `cargo test` don't rebuild the binary you launch. Run
+  `cargo build -p nightcarrier [--features test-control]` before GUI tests.
+
+## Packaging
+
+- **Releases:** `packaging/build-linux.sh` makes
+  `dist/nightcarrier-<ver>-x86_64-linux.tar.gz`. `.github/workflows/release.yml`
+  builds it on Ubuntu 22.04 (glibc 2.35), starts it on clean Ubuntu, Debian,
+  Fedora and Arch containers (`packaging/check-linux.sh`, Xvfb + Mesa,
+  screenshots as artifacts), and on a `vX.Y.Z` tag publishes it with
+  `SHA256SUMS`. To release: a PR bumping `version` in `Cargo.toml` (and the
+  changelog), merge, then tag `main` with `vX.Y.Z` and push the tag. The tag
+  must match the version.
+
+- `packaging/install.sh` / `uninstall.sh`: per-user install to `~/.local`.
+  Test with `PREFIX` and `XDG_DATA_HOME` pointing at a scratch directory,
+  never the user's real `~/.local`.
+- The icon source is `packaging/nightcarrier.svg` (original artwork). After
+  changing it, regenerate the window icon with
+  `rsvg-convert -w 256 -h 256 packaging/nightcarrier.svg -o app/assets/icon-256.png`.
+- The window's Wayland app id `nightcarrier` must match the `.desktop` file
+  name and `StartupWMClass`.
+
+## Layout
+
+- `crates/core`: `Screen` (scrollback model), `Machine` trait, `KeyEvent`. No deps.
+- `crates/c64`: PETSCII interpreter, keymaps, export, chargen loading; one
+  `Model` per Commodore machine (C64, VIC-20, Plus/4, PET 40 / 80 columns,
+  C128 80 columns).
+- `crates/transfer`: sans-IO XMODEM, Punter and ZMODEM, plus the `Transfer` session
+  (time injected); `examples/transfer_peer.rs` is the local test BBS;
+  `examples/zmodem_lrzsz.rs` checks ZMODEM against lrzsz (`docs/zmodem.md`).
+- `crates/telnet`: sans-IO Telnet client codec. It's opt-in per entry; raw is
+  the default because PETSCII uses `$FF`.
+- `crates/ansi`: ANSI / PC and, as a flavour of the same interpreter,
+  Amiga ANSI (`src/amiga.rs`: Latin-1, Topaz from a Kickstart ROM).
+- `crates/viewdata`: Viewdata / Videotex (teletext pages, mosaics, double
+  height); the SAA5050 font is built in from Bedstead (CC0) via
+  `tools/viewdata-font/extract_bedstead.py` (`docs/viewdata-spec.md`).
+- `crates/book`: `.ccgbbs`-compatible address book and config (serde).
+- `crates/fuzz`: stable-Rust fuzzer for everything that reads BBS data or
+  user files (`docs/fuzzing.md`); a short run is part of `cargo test`.
+- `app`: egui GUI. `machines.rs` is the profile registry; `control.rs` is
+  the test-control socket (feature `test-control`).
+
+## Rules
+
+- **Never bundle copyrighted assets.** The C64 char ROM loads at runtime
+  (VICE's copy); no other program's art, logos or default screenshots. Public
+  domain (CC0) data such as Bedstead's or Unscii's glyphs may be built in
+  (never `unscii-16-full`, which is GPL). Don't trace ROM glyphs.
+- The built-in fonts (`unscii.rs` in `crates/c64`, `crates/atari` and
+  `crates/ansi`) are generated: change `tools/unscii-fonts/extract_unscii.py`,
+  not the tables.
+- `.ccgbbs` output must stay byte-compatible with the format. NightCarrier-only
+  fields (`machine`, `telnet`, `charset`) are written only when they differ
+  from the default.
+- **Public-repo hygiene:** the docs, code and commit messages never name the
+  terminal program whose behaviour the C64 profile was originally modelled on
+  (see `CLAUDE.local.md`), and its spec isn't published. Commits use the
+  GitHub noreply address (set in this clone's git config), never a personal
+  email.
+- **GUI testing:** follow the `desktop-gui-testing` skill. The user often
+  has their own NightCarrier running: stop test copies by saved PID, never
+  `pkill nightcarrier`. Drive the app via
+  `NIGHTCARRIER_CONTROL` + `tools/vice-test/ncctl.py`, never synthetic
+  keystrokes. Use a throwaway `XDG_CONFIG_HOME`.
+- **Real-C64 checks:** use the `c64-emulator-testing` skill;
+  `docs/testing-with-vice.md` has the NightCarrier specifics.
+- **Atari checks:** `tools/atari-test/e_oracle.py` compares the ATASCII
+  interpreter with the real Atari screen editor in atari800
+  (`docs/testing-with-atari800.md`). ROMs live in git-excluded
+  `local/atari-roms`. Never run atari800 with an empty config: it downloads
+  ROMs from the internet. Run all cases after any interpreter change.
+- **Commodore variant checks:** `tools/commodore-test/kernal_oracle.py
+  --model vic20|plus4|pet|pet80|c128` compares the PETSCII interpreter with
+  the real KERNAL in `xvic` / `xplus4` / `xpet` / `x128`
+  (`docs/commodore-variants.md`). Run all five models, with cargo on PATH,
+  after interpreter or model changes.
+- **ANSI checks:** `tools/ansi-test/tmux_oracle.py` compares the ANSI
+  interpreter with tmux (VT100 rules) on a private tmux server (`-L`), never
+  the user's. Run it after interpreter changes.
+- **Fuzzing:** after changing an interpreter, protocol or file parser, run
+  `cargo run --release -p nightcarrier-fuzz -- TARGET 300` for the targets it
+  touches. Every crash it finds gets a unit test in the crate it was in.
+
+## Workflow
+
+- One branch and one PR per change. The user approves with "merge", then
+  squash-merge and delete the branch, always with
+  `gh pr merge N --squash --delete-branch --author-email 11890383+gsargent70@users.noreply.github.com`
+  (otherwise GitHub signs the merge with the account's default email).
+  Check with `git log --format=%ae -1` after pulling. Stacked PRs merge in order. **Before**
+  merging the lower PR, retarget the upper one to `main`
+  (`gh pr edit N --base main`). Deleting the lower branch on merge otherwise
+  auto-closes the upper PR, and it can't be reopened after a force-push.
+  Then rebase the upper branch onto the new `main`.
+- Commit messages end with the Co-Authored-By line from the system prompt.
+  PR bodies end with the Claude Code line.
+- At the end of each task, show the open items from `docs/FEATURES.md` (the
+  README has no to-do list; it links there). User-facing how-to lives in
+  `docs/manual.md`; notable changes go in `CHANGELOG.md`.
+- `docs/FEATURES.md` is the feature list (the `feature-list` skill): add
+  ideas the moment they come up, mark a row `Doing` when its branch starts
+  and `Done (unreleased, #PR)` in the PR that ships it.

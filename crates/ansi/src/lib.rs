@@ -1,0 +1,288 @@
+#![forbid(unsafe_code)]
+//! ANSI-BBS machine profiles for NightCarrier.
+//!
+//! - **ANSI / PC:** an 80×25 IBM PC text screen: CP437 characters, the 16
+//!   VGA colours, and the ANSI escape sequences BBSes use
+//!   (docs/ansi-bbs-spec.md).
+//! - **Amiga ANSI:** the same screen with the Amiga console's rules:
+//!   Latin-1, 8 pens, Topaz, real bold/italic/underline
+//!   (docs/amiga-ansi-spec.md).
+
+pub mod amiga;
+pub mod colors;
+pub mod cp437;
+pub mod export;
+pub mod font;
+pub mod interp;
+pub mod keymap;
+pub mod paste;
+mod unscii;
+
+use nightcarrier_core::{
+    BitmapFont, Cell, ColourRole, Cursor, CursorColour, CursorShape, ExportFormat, Geometry,
+    KeyEvent, Machine, NativeFormat, Rgb, Row, Screen,
+};
+
+use interp::Interpreter;
+
+pub const COLS: usize = 80;
+pub const ROWS: usize = 25;
+
+pub struct Ansi {
+    /// The Amiga flavour instead of the PC one.
+    amiga: bool,
+    /// Amiga showing IBM PC (CP437) characters, with this styled PC font.
+    pc_charset: bool,
+    pc_font: Option<BitmapFont>,
+    interp: Interpreter,
+    default_fg: u8,
+    default_bg: u8,
+    font: Option<BitmapFont>,
+}
+
+impl Default for Ansi {
+    fn default() -> Self {
+        Ansi::new()
+    }
+}
+
+impl Ansi {
+    pub fn new() -> Self {
+        Ansi {
+            amiga: false,
+            pc_charset: false,
+            pc_font: None,
+            interp: Interpreter::new(colors::DEFAULT_FG, 0),
+            default_fg: colors::DEFAULT_FG,
+            default_bg: 0,
+            font: None,
+        }
+    }
+
+    /// The Amiga ANSI profile.
+    pub fn amiga() -> Self {
+        Ansi {
+            amiga: true,
+            interp: Interpreter::new_amiga(colors::DEFAULT_FG, 0),
+            ..Ansi::new()
+        }
+    }
+
+    /// Latin-1 text (the Amiga set), as opposed to CP437.
+    fn latin1(&self) -> bool {
+        self.amiga && !self.pc_charset
+    }
+
+    /// Colour indices this flavour has (16 VGA colours or 8 Amiga pens).
+    fn pens(&self) -> u8 {
+        if self.amiga { 8 } else { 16 }
+    }
+}
+
+impl Machine for Ansi {
+    fn id(&self) -> &'static str {
+        if self.amiga { "amiga" } else { "ansi" }
+    }
+    fn name(&self) -> &'static str {
+        if self.amiga {
+            "Amiga ANSI"
+        } else {
+            "ANSI / PC"
+        }
+    }
+    fn geometry(&self) -> Geometry {
+        Geometry {
+            cols: COLS,
+            rows: ROWS,
+        }
+    }
+    fn palette(&self) -> &[Rgb] {
+        if self.amiga {
+            &amiga::PALETTE
+        } else {
+            &colors::PALETTE
+        }
+    }
+
+    fn feed(&mut self, bytes: &[u8], screen: &mut Screen) {
+        self.interp.feed(bytes, screen);
+    }
+
+    fn take_reply(&mut self) -> Vec<u8> {
+        self.interp.take_reply()
+    }
+
+    fn key(&mut self, ev: &KeyEvent, _screen: &mut Screen) -> Option<Vec<u8>> {
+        keymap::translate(ev)
+    }
+
+    fn charsets(&self) -> &'static [(&'static str, &'static str)] {
+        if self.amiga {
+            &[("amiga", "Amiga (Latin-1)"), ("pc", "IBM PC (CP437)")]
+        } else {
+            &[]
+        }
+    }
+
+    fn set_charset(&mut self, id: &str, font: Option<BitmapFont>) {
+        if !self.amiga {
+            return;
+        }
+        self.pc_charset = id == "pc";
+        self.interp.pc_charset = self.pc_charset;
+        self.pc_font = if self.pc_charset {
+            font.map(|f| amiga::with_styles(&f))
+        } else {
+            None
+        };
+    }
+
+    fn charset_font_source(&self, id: &str) -> Option<&'static str> {
+        (self.amiga && id == "pc").then_some("ansi")
+    }
+
+    fn text_input(&mut self, ch: char, _screen: &mut Screen) -> Option<Vec<u8>> {
+        if self.latin1() {
+            return Some(amiga::latin1_byte(ch).into_iter().collect());
+        }
+        Some(keymap::translate_text(ch).into_iter().collect())
+    }
+
+    fn native_format(&self) -> NativeFormat {
+        NativeFormat {
+            name: "ANSI",
+            file_kind: "ANSI file",
+            extensions: &["ans"],
+        }
+    }
+
+    fn key_help(&self) -> &'static [(&'static str, &'static str)] {
+        &[
+            ("Enter", "CR"),
+            ("Backspace / Delete", "BS ($08) / DEL ($7F)"),
+            ("Arrows", "ESC [ A/B/C/D"),
+            ("Home / End", "ESC [ H / ESC [ K"),
+            ("Page Up / Page Down", "ESC [ V / ESC [ U"),
+            ("Insert", "ESC [ @"),
+            ("F1–F4", "ESC O P … ESC O S"),
+            ("Ctrl+A … Ctrl+Z", "Control codes ($01–$1A)"),
+            ("Alt+C / Alt+V", "Copy selection / Paste to BBS"),
+        ]
+    }
+
+    fn telnet_terminal_type(&self) -> &'static str {
+        "ANSI"
+    }
+
+    fn encode_paste(&self, text: &str) -> (Vec<u8>, usize) {
+        if self.latin1() {
+            amiga::to_latin1(text)
+        } else {
+            paste::to_cp437(text)
+        }
+    }
+
+    fn set_default_foreground(&mut self, fg: u8) {
+        self.default_fg = fg % self.pens();
+        self.interp.default_fg = self.default_fg;
+    }
+
+    fn set_default_background(&mut self, bg: u8) {
+        self.default_bg = bg % self.pens();
+        self.interp.default_bg = self.default_bg;
+    }
+
+    fn colour_choices(&self, _role: ColourRole, _background: u8) -> Vec<(u8, u8)> {
+        (0..self.pens()).map(|i| (i, i)).collect()
+    }
+
+    fn cursor(&self) -> Cursor {
+        Cursor {
+            shape: if !self.interp.cursor_visible {
+                CursorShape::Hidden
+            } else if self.amiga {
+                CursorShape::Block // the Amiga console's inverse block
+            } else {
+                CursorShape::Underline
+            },
+            colour: CursorColour::Palette(self.interp.fg()),
+        }
+    }
+
+    fn cell_size(&self) -> (u8, u8) {
+        (8, 16)
+    }
+
+    fn font(&self) -> Option<&BitmapFont> {
+        if self.pc_charset {
+            self.pc_font.as_ref()
+        } else {
+            self.font.as_ref()
+        }
+    }
+    fn set_font(&mut self, font: Option<BitmapFont>) {
+        self.font = font;
+    }
+    fn glyph(&self, cell: &Cell) -> Option<u16> {
+        if self.amiga {
+            amiga::glyph_index(cell)
+        } else {
+            font::glyph_index(cell)
+        }
+    }
+    fn fallback_char(&self, cell: &Cell) -> char {
+        if self.latin1() {
+            amiga::cell_char(cell)
+        } else {
+            export::cell_char(cell)
+        }
+    }
+
+    fn export(&self, rows: &[Row], format: ExportFormat) -> Vec<u8> {
+        match format {
+            ExportFormat::Native => export::to_ansi(rows, self.default_fg),
+            ExportFormat::Text if self.latin1() => {
+                export::to_text_with(rows, amiga::cell_char).into_bytes()
+            }
+            ExportFormat::Text => export::to_text(rows).into_bytes(),
+        }
+    }
+
+    fn reset(&mut self) {
+        self.interp = if self.amiga {
+            Interpreter::new_amiga(self.default_fg, self.default_bg)
+        } else {
+            Interpreter::new(self.default_fg, self.default_bg)
+        };
+        self.interp.pc_charset = self.pc_charset;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn amiga_charset_choice() {
+        let mut a = Ansi::amiga();
+        assert_eq!(a.charsets().len(), 2);
+        assert_eq!(a.charset_font_source("pc"), Some("ansi"));
+        assert!(Ansi::new().charsets().is_empty());
+        let pc = BitmapFont::new(8, 16, vec![0xAA; 256 * 16]);
+        a.set_charset("pc", Some(pc));
+        assert_eq!(
+            a.font().map(BitmapFont::glyph_count),
+            Some(2048),
+            "styled PC font"
+        );
+        let cell = Cell {
+            code: interp::WRITTEN | 0xC9,
+            ..Cell::EMPTY
+        };
+        assert_eq!(a.fallback_char(&cell), '╔');
+        assert_eq!(a.encode_paste("╔é").0, vec![0xC9, 0x82]);
+        a.set_charset("", None);
+        assert_eq!(a.fallback_char(&cell), 'É');
+        assert!(a.font().is_none(), "back to its own (unloaded) font");
+    }
+}

@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/c64",
+    "crates/atari",
+    "crates/viewdata",
+    "crates/ansi",
+    "crates/transfer",
+    "crates/book",
+    "crates/telnet",
+    "crates/fuzz",
+    "app",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+license = "Apache-2.0"
+repository = "https://github.com/gsargent70/nightcarrier"
+
+[workspace.dependencies]
+nightcarrier-core = { path = "crates/core" }
+nightcarrier-c64 = { path = "crates/c64" }
+nightcarrier-atari = { path = "crates/atari" }
+nightcarrier-viewdata = { path = "crates/viewdata" }
+nightcarrier-ansi = { path = "crates/ansi" }
+nightcarrier-transfer = { path = "crates/transfer" }
+nightcarrier-book = { path = "crates/book" }
