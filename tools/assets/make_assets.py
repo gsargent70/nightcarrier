@@ -1,47 +1,47 @@
 #!/usr/bin/env python3
-"""Generate NightCarrier's website favicons, and placeholder artwork.
+"""Generate NightCarrier's favicons, window icon and banners from the artwork.
 
-    python3 -I tools/assets/make_assets.py [favicons] [--from IMAGE]
+    python3 -I tools/assets/make_assets.py
 
-makes `assets/favicons/` (the ICO, PNGs, Windows tiles and
-`browserconfig.xml`) from the icon: `assets/nightcarrier.svg` by default, or
-any square SVG or PNG given with `--from` (use 512 pixels or more).
+The official artwork is in `assets/icons/` (the icon, as square PNGs) and
+`assets/logo/` (the logo). This script only reads those; it makes:
 
-    python3 -I tools/assets/make_assets.py artwork
+- `assets/favicons/`: the website favicons, with the Windows Start tiles and
+  `browserconfig.xml`;
+- `app/assets/icon-256.png`: the icon the program shows on its window;
+- `assets/banners/`: a 630 x 500 cover (itch.io) and a 1280 x 640 social
+  preview (GitHub), the logo over a tagline on black.
 
-rebuilds the placeholder icons, logos and banners in `assets/icons`,
-`assets/logo` and `assets/banners`, and the window icon
-`app/assets/icon-256.png`, from `assets/nightcarrier.svg`. It overwrites
-those files, so don't run it once official artwork is in place. Its lettering
-is drawn as pixels from Unscii's 8 x 16 font (public domain), read from
-`crates/ansi/src/unscii.rs`, so the SVGs need no installed font.
-
-Needs `rsvg-convert` and ImageMagick (`magick`).
+Where `assets/icons/` has a PNG at exactly the size needed (its name ends in
+`16x16.png`, say), that one is used as drawn; other sizes are scaled down from
+the largest icon. The tagline is drawn as pixels from Unscii's 8 x 16 font
+(public domain), read from `crates/ansi/src/unscii.rs`, so no installed font
+is needed. Needs ImageMagick (`magick`) and `rsvg-convert`.
 """
 
+import glob
 import os
-import argparse
 import re
-import struct
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASSETS = os.path.join(ROOT, "assets")
-ICON = os.path.join(ASSETS, "nightcarrier.svg")
 
-ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
-ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+TAGLINE = "A terminal for retro-computer BBSes"
 
-# Favicons.
+# Colours from the logo.
+BLACK, MINT, MAGENTA = "#010101", "#a8fad6", "#f044e6"
+
 FAVICON_PNGS = [16, 32, 48, 96, 192]
 FAVICON_ICO = [16, 32, 48]
+# Windows Start tiles at Microsoft's recommended image sizes; the icon sits in
+# the middle with room around it, over the tile colour.
 TILES = [("mstile-70x70.png", 128, 128), ("mstile-144x144.png", 144, 144),
          ("mstile-150x150.png", 270, 270), ("mstile-310x150.png", 558, 270),
          ("mstile-310x310.png", 558, 558)]
-TILE_ICON_SCALE = 0.6
-TILE_COLOUR = "#101a3c"
+TILE_ICON_SCALE = 0.7
 BROWSERCONFIG = f"""<?xml version="1.0" encoding="utf-8"?>
 <browserconfig>
   <msapplication>
@@ -50,21 +50,53 @@ BROWSERCONFIG = f"""<?xml version="1.0" encoding="utf-8"?>
       <square150x150logo src="/mstile-150x150.png"/>
       <wide310x150logo src="/mstile-310x150.png"/>
       <square310x310logo src="/mstile-310x310.png"/>
-      <TileColor>{TILE_COLOUR}</TileColor>
+      <TileColor>{BLACK}</TileColor>
     </tile>
   </msapplication>
 </browserconfig>
 """
 
-NAME = "NightCarrier"
-TAGLINE = "A terminal for retro-computer BBSes"
+# (file, width, height, logo width, tagline pixel scale)
+BANNERS = [("nightcarrier-cover-630x500.png", 630, 500, 570, 2),
+           ("nightcarrier-social-1280x640.png", 1280, 640, 1000, 3)]
 
-# Colours from the icon.
-SKY_TOP, SKY_BOTTOM = "#101a3c", "#232f6b"
-STAR, GREEN = "#e8ecff", "#5cf07a"
-# For light backgrounds: the sky's navy and a darker green that reads on white.
-INK, INK_GREEN = "#101a3c", "#16803a"
 
+def magick(*args):
+    """Run ImageMagick; the last argument is the output, written reproducibly."""
+    subprocess.run(["magick", *args[:-1], "-strip", "-define", "png:exclude-chunks=date,time",
+                    args[-1]], check=True)
+
+
+def size_of(path):
+    out = subprocess.run(["magick", "identify", "-format", "%w %h", path + "[0]"],
+                         check=True, capture_output=True, text=True).stdout
+    w, h = map(int, out.split())
+    return w, h
+
+
+def largest(folder):
+    pngs = glob.glob(os.path.join(ASSETS, folder, "*.png"))
+    if not pngs:
+        sys.exit(f"no PNGs in assets/{folder}")
+    return max(pngs, key=lambda p: size_of(p)[0] * size_of(p)[1])
+
+
+def drawn_sizes():
+    """The icon PNGs drawn at a particular size, by size."""
+    sizes = {}
+    for path in glob.glob(os.path.join(ASSETS, "icons", "*.png")):
+        m = re.search(r"(\d+)x(\d+)\.png$", path)
+        if m and m.group(1) == m.group(2) and size_of(path) == (int(m.group(1)),) * 2:
+            sizes[int(m.group(1))] = path
+    return sizes
+
+
+def icon_at(size, dst, drawn, master):
+    """The icon at `size`: as drawn if there is one, else scaled from `master`."""
+    magick(drawn.get(size, master), "-resize", f"{size}x{size}", dst)
+
+
+# --- Pixel lettering from Unscii -------------------------------------------
 
 def load_font():
     path = os.path.join(ROOT, "crates", "ansi", "src", "unscii.rs")
@@ -81,218 +113,84 @@ def load_font():
     return glyphs
 
 
-FONT = load_font()
-
-
-def text_path(text, x, y, scale):
-    """SVG path data for `text` in 8 x 16 cells; runs of pixels become rects."""
+def text_svg(text, scale, colour):
+    """`text` in Unscii's 8 x 16 cells, as an SVG of pixel rectangles."""
+    font = load_font()
     d = []
     for i, ch in enumerate(text):
-        code = ord(ch)
-        assert 0x20 <= code < 0x7F, ch
-        for r, bits in enumerate(FONT[code]):
+        assert 0x20 <= ord(ch) < 0x7F, ch
+        for r, bits in enumerate(font[ord(ch)]):
             c = 0
             while c < 8:
                 if bits & (0x80 >> c):
                     start = c
                     while c < 8 and bits & (0x80 >> c):
                         c += 1
-                    px, py = x + (i * 8 + start) * scale, y + r * scale
                     w = (c - start) * scale
-                    d.append(f"M{fmt(px)} {fmt(py)}h{fmt(w)}v{fmt(scale)}h{fmt(-w)}z")
+                    d.append(f"M{(i * 8 + start) * scale} {r * scale}h{w}v{scale}h{-w}z")
                 else:
                     c += 1
-    return "".join(d)
+    width, height = len(text) * 8 * scale, 16 * scale
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
+            f'<path fill="{colour}" d="{"".join(d)}"/></svg>\n')
 
 
-def fmt(v):
-    return f"{v:g}"
+# --- Outputs ---------------------------------------------------------------
 
-
-def wordmark(x, y, scale, night, carrier):
-    """'Night' and 'Carrier' in two colours."""
-    split = len("Night")
-    return (
-        f'  <path fill="{night}" d="{text_path(NAME[:split], x, y, scale)}"/>\n'
-        f'  <path fill="{carrier}" d="{text_path(NAME[split:], x + split * 8 * scale, y, scale)}"/>\n'
-    )
-
-
-def text_width(text, scale):
-    return len(text) * 8 * scale
-
-
-def icon_inner():
-    with open(ICON, encoding="utf-8") as f:
-        s = f.read()
-    m = re.search(r"<svg[^>]*>(.*)</svg>", s, re.S)
-    return m.group(1).strip("\n")
-
-
-def nested_icon(x, y, size):
-    return (
-        f'  <svg x="{fmt(x)}" y="{fmt(y)}" width="{fmt(size)}" height="{fmt(size)}" viewBox="0 0 64 64">\n'
-        f"{icon_inner()}\n  </svg>\n"
-    )
-
-
-def svg(width, height, body, comment):
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}">\n'
-        f"  <!-- {comment} Generated by tools/assets/make_assets.py. -->\n"
-        f"{body}</svg>\n"
-    )
-
-
-def logo(night, carrier):
-    """The icon with the name beside it, on a transparent background."""
-    icon, gap, scale = 128, 28, 6
-    # Unscii's letters sit in rows 2-12 of the 16 (14 for descenders), so
-    # centre rows 2-12 on the icon.
-    text_y = icon / 2 - 7 * scale
-    width = icon + gap + text_width(NAME, scale)
-    body = nested_icon(0, 0, icon) + wordmark(icon + gap, text_y, scale, night, carrier)
-    return svg(width, icon, body, "NightCarrier logo.")
-
-
-def banner(width, height, icon, name_scale, tag_scale):
-    """The icon, name and tagline centred on the night sky."""
-    name_h, tag_h = 16 * name_scale, 16 * tag_scale
-    gap1, gap2 = icon * 0.16, name_h * 0.25
-    total = icon + gap1 + name_h + gap2 + tag_h
-    top = (height - total) / 2
-    name_y = top + icon + gap1
-    tag_y = name_y + name_h + gap2
-    stars = [(0.08, 0.12, 2.2), (0.18, 0.30, 1.4), (0.85, 0.10, 1.8), (0.93, 0.34, 1.2),
-             (0.12, 0.78, 1.5), (0.90, 0.90, 2.0), (0.30, 0.07, 1.0), (0.68, 0.18, 1.1),
-             (0.95, 0.66, 1.3), (0.05, 0.50, 1.0)]
-    k = width / 630
-    body = (
-        "  <defs>\n"
-        '    <linearGradient id="banner-sky" x1="0" y1="0" x2="0" y2="1">\n'
-        f'      <stop offset="0" stop-color="{SKY_TOP}"/>\n'
-        f'      <stop offset="1" stop-color="{SKY_BOTTOM}"/>\n'
-        "    </linearGradient>\n"
-        "  </defs>\n"
-        f'  <rect width="{width}" height="{height}" fill="url(#banner-sky)"/>\n'
-        f'  <g fill="{STAR}" opacity="0.8">\n'
-        + "".join(f'    <circle cx="{fmt(round(sx * width, 1))}" cy="{fmt(round(sy * height, 1))}" r="{fmt(round(r * k, 2))}"/>\n'
-                  for sx, sy, r in stars)
-        + "  </g>\n"
-        + nested_icon((width - icon) / 2, top, icon)
-        + wordmark((width - text_width(NAME, name_scale)) / 2, name_y, name_scale, STAR, GREEN)
-        + f'  <path fill="{STAR}" opacity="0.85" d="{text_path(TAGLINE, (width - text_width(TAGLINE, tag_scale)) / 2, tag_y, tag_scale)}"/>\n'
-    )
-    return svg(width, height, body, f"NightCarrier banner, {width} x {height}.")
-
-
-def write(path, text):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-
-
-def png(src, dst, width=None, height=None):
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    cmd = ["rsvg-convert", src, "-o", dst]
-    if width:
-        cmd += ["-w", str(width)]
-    if height:
-        cmd += ["-h", str(height)]
-    subprocess.run(cmd, check=True)
-
-
-def write_ico(dst, pngs):
-    """An ICO whose images are PNGs (read by Windows Vista and later)."""
-    images = []
-    for size, path in pngs:
-        with open(path, "rb") as f:
-            images.append((size, f.read()))
-    out = struct.pack("<HHH", 0, 1, len(images))
-    offset = 6 + 16 * len(images)
-    for size, data in images:
-        dim = 0 if size >= 256 else size
-        out += struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset)
-        offset += len(data)
-    with open(dst, "wb") as f:
-        f.write(out + b"".join(data for _, data in images))
-
-
-def favicons(source):
-    """Website favicons, with the tiles and config Windows uses for pinned sites."""
+def favicons(tmp, drawn, master):
     out = os.path.join(ASSETS, "favicons")
     os.makedirs(out, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        master = os.path.join(tmp, "master.png")
-        if source.lower().endswith(".svg"):
-            png(source, master, 1024, 1024)
-        else:
-            magick(source, "-background", "none", "-gravity", "center",
-                   "-resize", "1024x1024", "-extent", "1024x1024", master)
-
-        def fit(dst, size, width=None, height=None, scale=1.0):
-            """The icon at `size`, centred on a transparent width x height canvas."""
-            width, height = width or size, height or size
-            icon = round(size * scale)
-            magick(master, "-resize", f"{icon}x{icon}", "-background", "none",
-                   "-gravity", "center", "-extent", f"{width}x{height}",
-                   os.path.join(out, dst))
-
-        for size in FAVICON_PNGS:
-            fit(f"favicon-{size}x{size}.png", size)
-        small = []
-        for size in FAVICON_ICO:
-            path = os.path.join(tmp, f"ico-{size}.png")
-            magick(master, "-resize", f"{size}x{size}", path)
-            small.append(path)
-        # Classic BMP images, which every Windows and browser reads.
-        magick(*small, os.path.join(out, "favicon.ico"))
-        # Windows Start tiles, at Microsoft's recommended image sizes. The icon
-        # sits in the middle with room around it, over the tile colour.
-        for name, width, height in TILES:
-            fit(name, min(width, height), width, height, TILE_ICON_SCALE)
-    write(os.path.join(out, "browserconfig.xml"), BROWSERCONFIG)
+    for size in FAVICON_PNGS:
+        icon_at(size, os.path.join(out, f"favicon-{size}x{size}.png"), drawn, master)
+    small = []
+    for size in FAVICON_ICO:
+        path = os.path.join(tmp, f"ico-{size}.png")
+        icon_at(size, path, drawn, master)
+        small.append(path)
+    # Classic BMP images, which every Windows and browser reads.
+    magick(*small, os.path.join(out, "favicon.ico"))
+    for name, width, height in TILES:
+        icon = round(min(width, height) * TILE_ICON_SCALE)
+        magick(drawn.get(icon, master), "-resize", f"{icon}x{icon}", "-background", "none",
+               "-gravity", "center", "-extent", f"{width}x{height}", os.path.join(out, name))
+    with open(os.path.join(out, "browserconfig.xml"), "w", encoding="utf-8") as f:
+        f.write(BROWSERCONFIG)
 
 
-def artwork():
-    icons = os.path.join(ASSETS, "icons")
-    for size in ICON_SIZES:
-        png(ICON, os.path.join(icons, f"nightcarrier-{size}.png"), size, size)
-    write_ico(os.path.join(icons, "nightcarrier.ico"),
-              [(s, os.path.join(icons, f"nightcarrier-{s}.png")) for s in ICO_SIZES])
-    png(ICON, os.path.join(ROOT, "app", "assets", "icon-256.png"), 256, 256)
-
-    logos = os.path.join(ASSETS, "logo")
-    for name, night, carrier in [("nightcarrier-logo", INK, INK_GREEN),
-                                 ("nightcarrier-logo-on-dark", STAR, GREEN)]:
-        path = os.path.join(logos, f"{name}.svg")
-        write(path, logo(night, carrier))
-        png(path, os.path.join(logos, f"{name}.png"), height=256)
-
-    banners = os.path.join(ASSETS, "banners")
-    for name, w, h, icon, ns, ts in [("nightcarrier-cover-630x500", 630, 500, 176, 4, 2),
-                                     ("nightcarrier-social-1280x640", 1280, 640, 224, 8, 3)]:
-        path = os.path.join(banners, f"{name}.svg")
-        write(path, banner(w, h, icon, ns, ts))
-        png(path, os.path.join(banners, f"{name}.png"))
+def window_icon(drawn, master):
+    icon_at(256, os.path.join(ROOT, "app", "assets", "icon-256.png"), drawn, master)
 
 
-def magick(*args):
-    subprocess.run(["magick", *args[:-1], "-strip", "-define", "png:exclude-chunks=date,time",
-                    args[-1]], check=True)
+def banners(tmp, logo):
+    out = os.path.join(ASSETS, "banners")
+    os.makedirs(out, exist_ok=True)
+    lw, lh = size_of(logo)
+    for name, width, height, logo_w, scale in BANNERS:
+        logo_h = round(lh * logo_w / lw)
+        tag_svg = os.path.join(tmp, f"tag-{scale}.svg")
+        with open(tag_svg, "w", encoding="utf-8") as f:
+            f.write(text_svg(TAGLINE, scale, MINT))
+        tag_png = os.path.join(tmp, f"tag-{scale}.png")
+        subprocess.run(["rsvg-convert", tag_svg, "-o", tag_png], check=True)
+        tag_h, gap = 16 * scale, round(height * 0.06)
+        top = (height - (logo_h + gap + tag_h)) // 2
+        magick("-size", f"{width}x{height}", f"xc:{BLACK}",
+               "(", logo, "-resize", f"{logo_w}x{logo_h}", ")",
+               "-gravity", "north", "-geometry", f"+0+{top}", "-composite",
+               tag_png, "-gravity", "north", "-geometry", f"+0+{top + logo_h + gap}", "-composite",
+               os.path.join(out, name))
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("what", nargs="?", choices=["favicons", "artwork"], default="favicons")
-    parser.add_argument("--from", dest="source", default=ICON, help="favicons: the icon to use")
-    args = parser.parse_args()
-    if args.what == "artwork":
-        artwork()
-    else:
-        favicons(os.path.abspath(args.source))
+    drawn = drawn_sizes()
+    master = largest("icons")
+    logo = largest("logo")
+    with tempfile.TemporaryDirectory() as tmp:
+        favicons(tmp, drawn, master)
+        window_icon(drawn, master)
+        banners(tmp, logo)
+    print(f"icon: {os.path.relpath(master, ROOT)}; drawn sizes: {sorted(drawn)}")
+    print(f"logo: {os.path.relpath(logo, ROOT)}")
 
 
 if __name__ == "__main__":

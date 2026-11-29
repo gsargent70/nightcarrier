@@ -40,7 +40,7 @@ fn main() -> eframe::Result {
     )
 }
 
-/// The app icon (rendered from `assets/nightcarrier.svg`).
+/// The app icon (from `assets/icons`, via `tools/assets/make_assets.py`).
 fn window_icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")).unwrap_or_default()
 }

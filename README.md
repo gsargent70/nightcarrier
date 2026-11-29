@@ -1,8 +1,5 @@
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/nightcarrier-logo-on-dark.svg">
-    <img src="assets/logo/nightcarrier-logo.svg" alt="NightCarrier" height="64">
-  </picture>
+<h1 align="center">
+  <img src="assets/logo/night%20carrier%20logo%20final.png" alt="NightCarrier" width="520">
 </h1>
 
 A Linux terminal for the BBSes of classic home computers. Each address-book
