@@ -22,6 +22,7 @@ mod keys;
 mod machines;
 mod net;
 mod paste;
+mod probe;
 mod render;
 
 fn main() -> eframe::Result {

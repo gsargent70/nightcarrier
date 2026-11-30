@@ -219,6 +219,49 @@ pub struct Config {
     pub theme: String,
     #[serde(default = "default_book")]
     pub address_book: Vec<Entry>,
+    /// When each board was last called, in seconds since 1970 (UTC), keyed
+    /// by [`board_key`]. Kept beside the entries so `.ccgbbs` entries stay
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub last_called: std::collections::BTreeMap<String, u64>,
+}
+
+/// The key that identifies a board: `host:port`, the host in lower case.
+pub fn board_key(address: &str, port: u16) -> String {
+    format!("{}:{port}", address.trim().to_lowercase())
+}
+
+/// How long ago `then` was, at `now` (both seconds since 1970, UTC):
+/// "just now", "5 minutes ago", "3 hours ago", "yesterday", "4 days ago",
+/// then the date (`2026-11-30`).
+pub fn describe_age(then: u64, now: u64) -> String {
+    let secs = now.saturating_sub(then);
+    let plural = |n: u64, unit: &str| format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" });
+    match secs {
+        0..60 => "just now".into(),
+        60..3600 => plural(secs / 60, "minute"),
+        3600..86_400 => plural(secs / 3600, "hour"),
+        86_400..172_800 => "yesterday".into(),
+        _ if secs < 30 * 86_400 => plural(secs / 86_400, "day"),
+        _ => {
+            let (y, m, d) = civil_from_days((then / 86_400) as i64);
+            format!("{y:04}-{m:02}-{d:02}")
+        }
+    }
+}
+
+/// The calendar date of a day number (days since 1970-01-01).
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    // Howard Hinnant's algorithm.
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
 fn theme_default() -> String {
@@ -259,6 +302,7 @@ impl Default for Config {
             paste_line_delay_ms: paste_line_delay_default(),
             theme: theme_default(),
             address_book: default_book(),
+            last_called: Default::default(),
         }
     }
 }
@@ -363,6 +407,17 @@ impl Config {
     /// Remove entry `index`, returning it.
     pub fn remove_entry(&mut self, index: usize) -> Option<Entry> {
         (index < self.address_book.len()).then(|| self.address_book.remove(index))
+    }
+
+    /// Note that the board at `address:port` was called at `now` (seconds
+    /// since 1970).
+    pub fn record_call(&mut self, address: &str, port: u16, now: u64) {
+        self.last_called.insert(board_key(address, port), now);
+    }
+
+    /// When the board at `address:port` was last called, if ever.
+    pub fn last_called(&self, address: &str, port: u16) -> Option<u64> {
+        self.last_called.get(&board_key(address, port)).copied()
     }
 
     /// `config.json` in NightCarrier's settings folder:
@@ -491,6 +546,33 @@ mod tests {
         assert_eq!(c.remove_entry(1).unwrap().name, "Antidote");
         assert_eq!(c.address_book.len(), 3);
         assert!(c.remove_entry(7).is_none());
+    }
+
+    #[test]
+    fn last_called_is_kept_per_board() {
+        let mut c = Config::default();
+        assert!(!serde_json::to_string(&c).unwrap().contains("lastCalled"));
+        c.record_call("BBS.Example.org ", 6400, 1000);
+        assert_eq!(c.last_called("bbs.example.org", 6400), Some(1000));
+        assert_eq!(c.last_called("bbs.example.org", 23), None);
+        let again: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(again.last_called("bbs.example.org", 6400), Some(1000));
+        // Entries themselves don't change.
+        let e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert_eq!(e.to_ccgbbs(), SAMPLE);
+    }
+
+    #[test]
+    fn ages() {
+        let now = 1_764_460_800; // 2025-11-30 00:00 UTC
+        assert_eq!(describe_age(now - 5, now), "just now");
+        assert_eq!(describe_age(now - 60, now), "1 minute ago");
+        assert_eq!(describe_age(now - 7200, now), "2 hours ago");
+        assert_eq!(describe_age(now - 90_000, now), "yesterday");
+        assert_eq!(describe_age(now - 4 * 86_400, now), "4 days ago");
+        assert_eq!(describe_age(now - 40 * 86_400, now), "2025-10-21");
+        assert_eq!(describe_age(951_782_400, now), "2000-02-29");
+        assert_eq!(describe_age(now + 50, now), "just now", "clock went back");
     }
 
     #[test]

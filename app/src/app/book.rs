@@ -1,12 +1,17 @@
 //! Address Book window: list, details, editor, and screenshot preview.
 
 use super::*;
+use crate::probe::BoardStatus;
 use nightcarrier_core::{ColourRole, Rgb};
 
 /// Default, minimum and maximum width of the address book's entry list.
 const BOOK_LIST_WIDTH: f32 = 230.0;
 const BOOK_LIST_MIN: f32 = 180.0;
 const BOOK_LIST_MAX: f32 = 520.0;
+
+/// Status-dot colours: the board answers, or doesn't.
+const STATUS_UP: Color32 = Color32::from_rgb(0x50, 0xC8, 0x78);
+const STATUS_DOWN: Color32 = Color32::from_rgb(0xE0, 0x60, 0x60);
 
 /// An entry being edited (a copy; the book changes only on Save).
 pub(super) struct EditState {
@@ -148,12 +153,36 @@ impl App {
         }
     }
 
+    /// Check whether the boards answer: all of them, or one.
+    pub(super) fn check_boards(&mut self, only: Option<usize>) {
+        let boards: Vec<(String, u16)> = self
+            .config
+            .address_book
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| only.is_none_or(|o| o == *i))
+            .map(|(_, e)| (e.address.clone(), e.port))
+            .collect();
+        let ctx = self.ctx.clone();
+        self.probe.start(boards, move || ctx.request_repaint());
+    }
+
+    /// One board's status, as `(colour, text)` for the list and details.
+    fn status_text(&self, e: &Entry) -> Option<(Color32, String)> {
+        Some(match self.probe.status(&e.address, e.port)? {
+            BoardStatus::Checking => (Color32::GRAY, "Checking…".into()),
+            BoardStatus::Answers(ms) => (STATUS_UP, format!("Answers ({ms} ms)")),
+            BoardStatus::NoAnswer(why) => (STATUS_DOWN, format!("No answer ({why})")),
+        })
+    }
+
     // ------------------------------------------------------------- UI
 
     pub(super) fn address_book(&mut self, ctx: &egui::Context, texture: Option<&TextureHandle>) {
         let mut open = self.show_book;
         let mut connect_to = None;
         let mut book_dialog = None;
+        let mut check = None;
         let editing = self.edit.is_some();
         egui::Window::new("Address Book")
             .open(&mut open)
@@ -173,7 +202,7 @@ impl App {
                     .width_range(BOOK_LIST_MIN..=BOOK_LIST_MAX)
                     .show_inside(ui, |ui| {
                         ui.add_enabled_ui(!editing && self.confirm.is_none(), |ui| {
-                            self.book_list(ui, &mut connect_to, &mut book_dialog);
+                            self.book_list(ui, &mut connect_to, &mut book_dialog, &mut check);
                         });
                     });
                 let width = panel.response.rect.width().round();
@@ -205,6 +234,9 @@ impl App {
         if let Some(purpose) = book_dialog {
             self.open_dialog(ctx, purpose);
         }
+        if let Some(only) = check {
+            self.check_boards(only);
+        }
         if let Some(e) = connect_to {
             self.show_book = false;
             self.connect(ctx, e);
@@ -216,6 +248,7 @@ impl App {
         ui: &mut egui::Ui,
         connect_to: &mut Option<Entry>,
         book_dialog: &mut Option<Purpose>,
+        check: &mut Option<Option<usize>>,
     ) {
         ui.vertical(|ui| {
             ui.add(
@@ -233,6 +266,18 @@ impl App {
                     shown.len(),
                     self.config.address_book.len()
                 ));
+            }
+            let boards = || {
+                shown
+                    .iter()
+                    .map(|&i| &self.config.address_book[i])
+                    .map(|e| (e.address.as_str(), e.port))
+            };
+            let (answering, checked) = self.probe.tally(boards());
+            if self.probe.busy() {
+                ui.weak(format!("Checking… {checked} of {} done", shown.len()));
+            } else if checked > 0 {
+                ui.weak(format!("{answering} of {checked} boards answer"));
             }
             // Leave room for the buttons below the list.
             let list_height = (ui.available_height() - 80.0).max(120.0);
@@ -263,8 +308,21 @@ impl App {
                         .show(ui, |ui| {
                             for i in group {
                                 let e = &self.config.address_book[i];
+                                let dot = self.status_text(e);
                                 let resp = ui
                                     .horizontal(|ui| {
+                                        // The board's status, once checked.
+                                        let (rect, _) =
+                                            ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
+                                        if let Some((colour, text)) = &dot {
+                                            ui.painter().circle_filled(rect.center(), 3.5, *colour);
+                                            ui.interact(
+                                                rect,
+                                                ui.id().with(("dot", i)),
+                                                Sense::hover(),
+                                            )
+                                            .on_hover_text(text);
+                                        }
                                         // Long names are cut short with "…" so
                                         // the machine tags stay in a column.
                                         let tag = machines::short_name(&e.machine);
@@ -329,6 +387,16 @@ impl App {
             });
             ui.horizontal(|ui| {
                 let free = self.dialog.is_none();
+                if ui
+                    .add_enabled(
+                        !self.probe.busy() && !self.config.address_book.is_empty(),
+                        egui::Button::new("Check"),
+                    )
+                    .on_hover_text("Check which boards answer (connects and hangs up at once)")
+                    .clicked()
+                {
+                    *check = Some(None);
+                }
                 if ui.add_enabled(free, egui::Button::new("Import")).clicked() {
                     *book_dialog = Some(Purpose::ImportEntry);
                 }
@@ -372,6 +440,21 @@ impl App {
                     ui.weak("Protocol");
                     ui.label(if e.telnet { "Telnet" } else { "Raw" });
                     ui.end_row();
+                    ui.weak("Status");
+                    match self.status_text(&e) {
+                        Some((colour, text)) => ui.colored_label(colour, text),
+                        None => ui.weak("Not checked"),
+                    };
+                    ui.end_row();
+                    ui.weak("Last called");
+                    ui.label(
+                        self.config
+                            .last_called(&e.address, e.port)
+                            .map_or("Never".into(), |t| {
+                                nightcarrier_book::describe_age(t, unix_now())
+                            }),
+                    );
+                    ui.end_row();
                     if !e.description.is_empty() {
                         ui.weak("Description");
                         ui.add(egui::Label::new(&e.description).wrap());
@@ -392,6 +475,13 @@ impl App {
                 }
                 if ui.button("Delete").clicked() {
                     self.confirm = Some(Confirm::Delete(self.selected));
+                }
+                if ui
+                    .add_enabled(!self.probe.busy(), egui::Button::new("Check"))
+                    .on_hover_text("Check whether this board answers")
+                    .clicked()
+                {
+                    self.check_boards(Some(self.selected));
                 }
             });
         } else {

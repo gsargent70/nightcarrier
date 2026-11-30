@@ -3,6 +3,12 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Board status in the address book: **Check** shows which boards answer,
+  with a green or red dot by each name, and each entry shows when you last
+  called it.
+
 ## 1.0.2 — 2026-11-30
 
 - A Windows version: a zip with `nightcarrier.exe` for 64-bit Windows 10

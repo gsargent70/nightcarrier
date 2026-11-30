@@ -267,6 +267,23 @@ Changes apply on **Save** (or **Save & Connect**). Closing the window with
 unsaved edits asks Save / Discard / Cancel. Entries are checked before
 saving: a name, an address without spaces, and a port of 1–65535.
 
+### Board status
+
+**Check** under the list checks every board in the address book; **Check**
+next to an entry's Connect button checks just that one. NightCarrier opens a
+connection to each board and hangs up at once, without sending anything,
+eight boards at a time, waiting up to 8 seconds for each. A dot in front of
+each name then shows the result: green if the board answered, red if it
+didn't (hover over the dot for the reason: refused, timed out or host name
+not found). The line above the list counts how many answered, and the
+entry's details show its **Status**. Results last until you quit.
+
+The details also show when you **last called** each board ("3 hours ago",
+"yesterday", or the date for older calls). It's noted when a connection is
+made, by address and port, so it survives editing the entry, and it's kept
+in the settings file, not in the entry, so exported `.ccgbbs` files don't
+change.
+
 ## Buffer and address book files
 
 - **Buffer → Load… / Save…** loads a PETSCII `.seq` file into the Buffer (then

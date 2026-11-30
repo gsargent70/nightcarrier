@@ -15,6 +15,7 @@ use crate::keys;
 use crate::machines;
 use crate::net::{Connection, NetEvent};
 use crate::paste::Paste;
+use crate::probe::Probe;
 use crate::render::{self, Renderer};
 
 mod book;
@@ -35,6 +36,9 @@ const REPLAY_CPS: f64 = 240.0;
 struct Session {
     conn: Connection,
     name: String,
+    /// The board's address and port, to note when it was last called.
+    address: String,
+    port: u16,
     echo: bool,
     connected: bool,
     /// Telnet codec when the entry asks for Telnet; `None` = raw bytes.
@@ -113,6 +117,10 @@ pub struct App {
     prev_mods: egui::Modifiers,
     // address-book window
     show_book: bool,
+    /// Which address-book boards answer (BOOK-12).
+    probe: Probe,
+    /// For repaints requested from background threads.
+    ctx: egui::Context,
     selected: usize,
     manual_host: String,
     manual_port: String,
@@ -201,6 +209,8 @@ impl App {
             tx: 0,
             prev_mods: egui::Modifiers::NONE,
             show_book: false,
+            probe: Probe::default(),
+            ctx: cc.egui_ctx.clone(),
             selected: 0,
             manual_host: String::new(),
             manual_port: "6400".into(),
@@ -304,6 +314,8 @@ impl App {
         self.session = Some(Session {
             conn,
             name: entry.name,
+            address: entry.address,
+            port: entry.port,
             echo: entry.echo,
             connected: false,
             telnet,
@@ -364,6 +376,7 @@ impl App {
             return;
         };
         let mut ended = None;
+        let mut called = None;
         let mut outgoing = Vec::new();
         // A ZMODEM transfer the BBS started, and the data from its header on.
         let mut autostart: Option<(Autostart, Vec<u8>)> = None;
@@ -371,6 +384,7 @@ impl App {
             match ev {
                 NetEvent::Connected => {
                     session.connected = true;
+                    called = Some((session.address.clone(), session.port));
                     if let Some(t) = &mut session.telnet {
                         let hello = t.start();
                         if let Err(e) = session.conn.send(&hello) {
@@ -423,6 +437,10 @@ impl App {
             }
         }
         self.send_raw(&outgoing);
+        if let Some((address, port)) = called {
+            self.config.record_call(&address, port, unix_now());
+            self.save_config();
+        }
         if let Some((what, rest)) = autostart {
             self.zmodem_autostart(what, &rest);
         }
@@ -1142,6 +1160,27 @@ impl App {
                 .map(|e| format!("{}={}:{}", e.name, e.address, e.port))
                 .collect::<Vec<_>>()
                 .join("|"),
+            ("book-check", _) => {
+                self.check_boards(None);
+                "checking".into()
+            }
+            ("book-status", _) => self
+                .config
+                .address_book
+                .iter()
+                .map(|e| {
+                    let status = self
+                        .probe
+                        .status(&e.address, e.port)
+                        .map_or("unchecked".into(), |s| format!("{s:?}"));
+                    let called = self
+                        .config
+                        .last_called(&e.address, e.port)
+                        .map_or("never".into(), |t| t.to_string());
+                    format!("{}={status},{called}", e.name)
+                })
+                .collect::<Vec<_>>()
+                .join("|"),
             ("buffer", _) => format!("buffer={}", self.buffer.len()),
             ("book-new", _) => {
                 self.show_book = true;
@@ -1819,6 +1858,7 @@ impl eframe::App for App {
             self.applied_theme = Some(theme);
         }
         self.poll_network();
+        self.probe.poll();
         #[cfg(feature = "test-control")]
         self.poll_control();
         self.poll_dialog();
@@ -1849,6 +1889,13 @@ impl eframe::App for App {
 }
 
 /// Whether a transfer kind is offered for a machine (Punter is C64-only).
+/// Seconds since 1970 (UTC).
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
 fn kind_available(kind: Kind, punter: bool) -> bool {
     punter || kind.protocol() != "Punter"
 }
