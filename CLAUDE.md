@@ -40,6 +40,11 @@ first machine profile. Private notes that must stay out of the repo are in
   changelog), merge, then tag `main` with `vX.Y.Z` and push the tag. The tag
   must match the version.
 
+- **itch.io:** after each release is published on GitHub, run
+  `sh packaging/itch-publish.sh` (butler, logged in on this machine). It
+  pushes the release's tarball, Windows zip and AppImage to
+  `gsargent/night-carrier` channels `linux`, `windows` and `linux-appimage`.
+  The page text lives in `~/Pictures/nightcarrier-itch/description.md`.
 - **Windows:** `packaging/build-windows.sh` (Git Bash on Windows) makes
   `dist/nightcarrier-<ver>-x86_64-windows.zip`; `packaging/check-windows.ps1`
   starts it on a clean Windows. Both run only in CI (`release.yml`'s
