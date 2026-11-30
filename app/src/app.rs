@@ -19,6 +19,7 @@ use crate::probe::Probe;
 use crate::render::{self, Renderer};
 
 mod book;
+mod import;
 mod select;
 mod settings;
 use book::{Confirm, EditState, Preview};
@@ -132,6 +133,8 @@ pub struct App {
     preview: Option<Preview>,
     /// Address-book entry being edited.
     edit: Option<EditState>,
+    /// A BBS list being imported (BOOK-13).
+    import: Option<import::ImportList>,
     /// Pending yes/no question in the address book.
     confirm: Option<Confirm>,
     /// Mouse selection over the terminal (absolute rows).
@@ -220,6 +223,7 @@ impl App {
             book_filter: String::new(),
             preview: None,
             edit: None,
+            import: None,
             confirm: None,
             selection: None,
             screen_dropped: 0,
@@ -821,6 +825,7 @@ impl App {
             Purpose::SaveBuffer => self.save_buffer(&path),
             Purpose::SaveSelection => self.save_selection(&path),
             Purpose::ImportEntry => self.import_entry(&path),
+            Purpose::ImportList => self.open_list(&path),
             Purpose::ExportEntry(i) => self.export_entry(i, &path),
             Purpose::PickFont(m) => self.choose_font(m, &path),
             Purpose::PickDownloadDir => self.choose_download_dir(&path),
@@ -858,6 +863,12 @@ impl App {
                 purpose,
                 "Import address-book entry",
                 Some(CCGBBS_FILES),
+            ),
+            Purpose::ImportList => dialogs::open_file(
+                ctx,
+                purpose,
+                "Import a BBS list (syncterm.lst)",
+                Some(dialogs::BBS_LISTS),
             ),
             Purpose::PickDownloadDir => dialogs::pick_folder(
                 ctx,
@@ -1160,6 +1171,51 @@ impl App {
                 .map(|e| format!("{}={}:{}", e.name, e.address, e.port))
                 .collect::<Vec<_>>()
                 .join("|"),
+            ("book-import-list", _) => {
+                let path = command.split_once(' ').map_or("", |(_, p)| p);
+                self.open_list(std::path::Path::new(path));
+                match &self.import {
+                    Some(l) => format!("boards={}", l.rows.len()),
+                    None => self.status.clone(),
+                }
+            }
+            ("import-list", _) => self.import.as_ref().map_or("none".into(), |l| {
+                l.rows
+                    .iter()
+                    .map(|r| {
+                        format!(
+                            "{}={},{},{}",
+                            r.board.name,
+                            r.machine,
+                            r.chosen,
+                            r.blocked.as_deref().unwrap_or("ok")
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("|")
+            }),
+            ("import-filter", _) => match &mut self.import {
+                Some(l) => {
+                    l.filter = command.split_once(' ').map_or("", |(_, f)| f).into();
+                    format!("shown={}", l.shown().len())
+                }
+                None => "error: no list".into(),
+            },
+            ("import-tick", on) => match &mut self.import {
+                Some(l) => {
+                    l.choose_shown(on != "off");
+                    format!("chosen={}", l.chosen())
+                }
+                None => "error: no list".into(),
+            },
+            ("import-machine", machine) => match &mut self.import {
+                Some(l) => {
+                    l.set_machine_of_chosen(machine);
+                    format!("chosen={}", l.chosen())
+                }
+                None => "error: no list".into(),
+            },
+            ("import-add", _) => format!("added={}", self.finish_import()),
             ("book-check", _) => {
                 self.check_boards(None);
                 "checking".into()
@@ -1865,7 +1921,8 @@ impl eframe::App for App {
         self.step_transfer(ctx);
         self.step_paste(ctx);
         self.step_replay(ctx);
-        let modal = self.show_book || self.show_about || self.show_settings;
+        let modal =
+            self.show_book || self.show_about || self.show_settings || self.import.is_some();
         if self.show_keys {
             self.keys_window(ctx);
         }
@@ -1878,6 +1935,7 @@ impl eframe::App for App {
         if self.show_book {
             self.address_book(ctx, texture.as_ref());
         }
+        self.import_window(ctx);
         if self.show_about {
             self.about(ctx);
         }

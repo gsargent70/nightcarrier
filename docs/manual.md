@@ -267,6 +267,31 @@ Changes apply on **Save** (or **Save & Connect**). Closing the window with
 unsaved edits asks Save / Discard / Cancel. Entries are checked before
 saving: a name, an address without spaces, and a port of 1–65535.
 
+### Importing a public BBS list
+
+**Import list…** under the list adds boards from a BBS list in SyncTERM's
+dialing-directory format (`syncterm.lst`). To use the
+[Telnet BBS Guide](https://www.telnetbbsguide.com/)'s list, download its
+monthly zip, unzip it, and choose the `syncterm.lst` inside. SyncTERM's own
+directory file works too.
+
+A window lists every board in the file:
+- **Tick** the boards you want, one by one or with **Tick all shown**;
+  **Filter…** narrows the list by name, address or comment.
+- **Choose the machine** for each ticked board. Lists rarely say: a board is
+  set to Commodore 64, Atari 8-bit or Viewdata only when its entry gives a
+  C64, C128, Atari or Prestel screen mode, and to ANSI / PC otherwise.
+  **Machine for the ticked boards** sets them all at once (tick the C64
+  boards, choose Commodore 64, **Set**).
+- Boards reached over SSH or RLogin, and boards already in your address
+  book (same address and port), are shown but can't be ticked.
+
+**Add N boards** adds them at the end of the address book, with Telnet on
+for boards the list marks as Telnet, the list's comment as the
+description, and the machine's usual colours. The Telnet BBS Guide marks
+every board as Telnet, even raw PETSCII boards; if a board shows a few
+stray characters when you connect, edit it and turn **Telnet** off.
+
 ### Board status
 
 **Check** under the list checks every board in the address book; **Check**

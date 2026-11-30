@@ -91,7 +91,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-10 | Import / export entries for every machine (Atari, ANSI / PC, Amiga, Viewdata and the Commodores) in NightCarrier's own address-book file format; `.ccgbbs` stays for exchanging C64 entries with other C64 terminal programs | M | Planned | Requested 2026-11-27 |
 | BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Planned | Uses BOOK-10's format. Requested 2026-11-27 |
 | BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Done (unreleased, #9) | Was IDEA-22. Connects and hangs up at once; last-called times are kept in the config, by host and port |
-| BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Idea | Was IDEA-23. |
+| BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Doing | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
 
 ## 4. Terminal display (TERM)
 

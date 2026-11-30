@@ -8,6 +8,10 @@ All notable changes to NightCarrier. Versions follow
 - Board status in the address book: **Check** shows which boards answer,
   with a green or red dot by each name, and each entry shows when you last
   called it.
+- Import public BBS lists into the address book: **Import list…** reads a
+  SyncTERM dialing directory (`syncterm.lst`), such as the one in the Telnet
+  BBS Guide's monthly download, and lets you tick boards and choose each
+  one's machine.
 
 ## 1.0.2 — 2026-11-30
 

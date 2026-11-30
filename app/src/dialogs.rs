@@ -21,6 +21,8 @@ pub enum Purpose {
     SaveBuffer,
     /// Add a `.ccgbbs` entry to the address book.
     ImportEntry,
+    /// Read a public BBS list (`syncterm.lst`) to import boards from.
+    ImportList,
     /// Write address-book entry `n` as a `.ccgbbs` file.
     ExportEntry(usize),
     /// Save the selected cells as a SEQ file.
@@ -35,6 +37,7 @@ pub enum Purpose {
 pub type Filter = (&'static str, &'static [&'static str]);
 
 pub const CCGBBS_FILES: Filter = ("CCGBBS files", &["ccgbbs"]);
+pub const BBS_LISTS: Filter = ("SyncTERM BBS lists", &["lst"]);
 pub const ROM_FILES: Filter = (
     "ROM and font files",
     &["bin", "rom", "fnt", "psf", "psfu", "gz"],

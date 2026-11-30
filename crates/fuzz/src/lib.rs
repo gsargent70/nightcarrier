@@ -471,6 +471,7 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
         "book" => vec![
             br#"{"addressBookEntry":"1","name":"X","description":"","address":"h","port":23,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"AAEC"}"#.to_vec(),
             br#"{"addressBook":[{"name":"A","address":"b","port":6400}]}"#.to_vec(),
+            b"\tPort =23\r\n\tConnectionType =Telnet\r\n[Board]\r\n\tAddress =h\r\n\tScreenMode =C64\r\n[B2]\nAddress=x\nPort=99999\nConnectionType=SSH\n".to_vec(),
         ],
         _ => Vec::new(),
     }
@@ -517,7 +518,8 @@ fn fonts(data: &[u8]) {
     let _ = nightcarrier_c64::chargen::c128_from_bytes(data);
 }
 
-/// Address-book entries, as imported, and NightCarrier's config.
+/// Address-book entries, as imported, NightCarrier's config, and public
+/// BBS lists (`syncterm.lst`).
 fn book(data: &[u8]) {
     let text = String::from_utf8_lossy(data);
     if let Ok(e) = nightcarrier_book::Entry::from_ccgbbs(&text) {
@@ -526,6 +528,10 @@ fn book(data: &[u8]) {
         let _ = e.to_ccgbbs();
     }
     let _ = serde_json::from_str::<nightcarrier_book::Config>(&text);
+    for board in nightcarrier_book::lists::parse_syncterm(&text) {
+        let _ = board.importable();
+        let _ = board.entry(board.machine.unwrap_or("ansi")).to_ccgbbs();
+    }
 }
 
 /// A failing input: its bytes, what went wrong, and the seed that replays

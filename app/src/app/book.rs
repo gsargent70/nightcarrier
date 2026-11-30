@@ -201,9 +201,12 @@ impl App {
                     .default_width(self.config.book_list_width.unwrap_or(BOOK_LIST_WIDTH))
                     .width_range(BOOK_LIST_MIN..=BOOK_LIST_MAX)
                     .show_inside(ui, |ui| {
-                        ui.add_enabled_ui(!editing && self.confirm.is_none(), |ui| {
-                            self.book_list(ui, &mut connect_to, &mut book_dialog, &mut check);
-                        });
+                        ui.add_enabled_ui(
+                            !editing && self.confirm.is_none() && self.import.is_none(),
+                            |ui| {
+                                self.book_list(ui, &mut connect_to, &mut book_dialog, &mut check);
+                            },
+                        );
                     });
                 let width = panel.response.rect.width().round();
                 let saved = self.config.book_list_width.unwrap_or(BOOK_LIST_WIDTH);
@@ -405,6 +408,16 @@ impl App {
                     .clicked()
                 {
                     *book_dialog = Some(Purpose::ExportEntry(self.selected));
+                }
+                if ui
+                    .add_enabled(free, egui::Button::new("Import list…"))
+                    .on_hover_text(
+                        "Add boards from a public BBS list in SyncTERM's format \
+                         (syncterm.lst), such as the Telnet BBS Guide's",
+                    )
+                    .clicked()
+                {
+                    *book_dialog = Some(Purpose::ImportList);
                 }
             });
         });
