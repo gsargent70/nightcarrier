@@ -29,7 +29,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASSETS = os.path.join(ROOT, "assets")
 
-TAGLINE = "A terminal for retro-computer BBSes"
+TAGLINE = "Dial into today's retro BBSes like it's 1987."
 
 # Colours from the logo.
 BLACK, MINT, MAGENTA = "#010101", "#a8fad6", "#f044e6"
@@ -56,9 +56,10 @@ BROWSERCONFIG = f"""<?xml version="1.0" encoding="utf-8"?>
 </browserconfig>
 """
 
-# (file, width, height, logo width, tagline pixel scale)
-BANNERS = [("nightcarrier-cover-630x500.png", 630, 500, 570, 2),
-           ("nightcarrier-social-1280x640.png", 1280, 640, 1000, 3)]
+# (file, width, height, logo width, tagline pixel scale, tagline lines)
+BANNERS = [("nightcarrier-cover-630x500.png", 630, 500, 540, 2,
+            ["Dial into today's retro BBSes", "like it's 1987."]),
+           ("nightcarrier-social-1280x640.png", 1280, 640, 880, 3, [TAGLINE])]
 
 
 def magick(*args):
@@ -165,20 +166,23 @@ def banners(tmp, logo):
     out = os.path.join(ASSETS, "banners")
     os.makedirs(out, exist_ok=True)
     lw, lh = size_of(logo)
-    for name, width, height, logo_w, scale in BANNERS:
+    for name, width, height, logo_w, scale, lines in BANNERS:
+        assert " ".join(lines) == TAGLINE, lines
         logo_h = round(lh * logo_w / lw)
-        tag_svg = os.path.join(tmp, f"tag-{scale}.svg")
-        with open(tag_svg, "w", encoding="utf-8") as f:
-            f.write(text_svg(TAGLINE, scale, MINT))
-        tag_png = os.path.join(tmp, f"tag-{scale}.png")
-        subprocess.run(["rsvg-convert", tag_svg, "-o", tag_png], check=True)
-        tag_h, gap = 16 * scale, round(height * 0.06)
-        top = (height - (logo_h + gap + tag_h)) // 2
-        magick("-size", f"{width}x{height}", f"xc:{BLACK}",
-               "(", logo, "-resize", f"{logo_w}x{logo_h}", ")",
-               "-gravity", "north", "-geometry", f"+0+{top}", "-composite",
-               tag_png, "-gravity", "north", "-geometry", f"+0+{top + logo_h + gap}", "-composite",
-               os.path.join(out, name))
+        line_h, gap = 16 * scale, round(height * 0.06)
+        top = (height - (logo_h + gap + line_h * len(lines))) // 2
+        args = ["-size", f"{width}x{height}", f"xc:{BLACK}",
+                "(", logo, "-resize", f"{logo_w}x{logo_h}", ")",
+                "-gravity", "north", "-geometry", f"+0+{top}", "-composite"]
+        for i, line in enumerate(lines):
+            assert len(line) * 8 * scale <= width, line
+            stem = os.path.join(tmp, f"tag-{scale}-{i}")
+            with open(stem + ".svg", "w", encoding="utf-8") as f:
+                f.write(text_svg(line, scale, MINT))
+            subprocess.run(["rsvg-convert", stem + ".svg", "-o", stem + ".png"], check=True)
+            y = top + logo_h + gap + i * line_h
+            args += [stem + ".png", "-gravity", "north", "-geometry", f"+0+{y}", "-composite"]
+        magick(*args, os.path.join(out, name))
 
 
 def main():
