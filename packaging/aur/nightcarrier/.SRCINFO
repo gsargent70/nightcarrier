@@ -1,0 +1,27 @@
+pkgbase = nightcarrier
+	pkgdesc = Dial into today's retro BBSes like it's 1987: a terminal for Commodore, Atari 8-bit, ANSI / PC, Amiga and Viewdata boards
+	pkgver = 1.0.1
+	pkgrel = 1
+	url = https://github.com/gsargent70/nightcarrier
+	arch = x86_64
+	license = Apache-2.0
+	makedepends = cargo
+	depends = dbus
+	depends = gcc-libs
+	depends = glibc
+	depends = libegl
+	depends = libgl
+	depends = libx11
+	depends = libxcb
+	depends = libxcursor
+	depends = libxi
+	depends = libxkbcommon
+	depends = libxkbcommon-x11
+	depends = libxrender
+	depends = wayland
+	optdepends = vice: Commodore character ROMs (NightCarrier has built-in fonts otherwise)
+	optdepends = xdg-desktop-portal: file dialogs for transfers and import / export
+	source = nightcarrier-1.0.1.tar.gz::https://github.com/gsargent70/nightcarrier/archive/refs/tags/v1.0.1.tar.gz
+	sha256sums = f5f30fbef0efa6c25c3825b10cc8c64e511fedfddd023dcbba7e489a495e355c
+
+pkgname = nightcarrier

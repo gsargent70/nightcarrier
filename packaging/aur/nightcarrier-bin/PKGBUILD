@@ -1,0 +1,32 @@
+# Maintainer: Greg Sargent <11890383+gsargent70@users.noreply.github.com>
+#
+# Kept in NightCarrier's repository (packaging/aur); update with
+# packaging/aur/update.sh VERSION, then copy PKGBUILD and .SRCINFO to the AUR.
+
+pkgname=nightcarrier-bin
+pkgver=1.0.1
+pkgrel=1
+pkgdesc="Dial into today's retro BBSes like it's 1987: a terminal for Commodore, Atari 8-bit, ANSI / PC, Amiga and Viewdata boards (prebuilt)"
+arch=('x86_64')
+url="https://github.com/gsargent70/nightcarrier"
+license=('Apache-2.0')
+depends=('dbus' 'gcc-libs' 'glibc' 'libegl' 'libgl' 'libx11' 'libxcb' 'libxcursor' 'libxi'
+         'libxkbcommon' 'libxkbcommon-x11' 'libxrender' 'wayland')
+optdepends=('vice: Commodore character ROMs (NightCarrier has built-in fonts otherwise)'
+            'xdg-desktop-portal: file dialogs for transfers and import / export')
+provides=('nightcarrier')
+conflicts=('nightcarrier')
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/nightcarrier-$pkgver-x86_64-linux.tar.gz")
+sha256sums=('4d6c62461e6031e407f4a871c79476d5eb3546b188ae17a740167cbb46e8781f')
+
+package() {
+    cd "nightcarrier-$pkgver-x86_64-linux"
+    install -Dm755 bin/nightcarrier "$pkgdir/usr/bin/nightcarrier"
+    install -Dm644 share/applications/nightcarrier.desktop -t "$pkgdir/usr/share/applications"
+    for icon in share/icons/hicolor/*/apps/nightcarrier.png; do
+        install -Dm644 "$icon" "$pkgdir/usr/$icon"
+    done
+    install -Dm644 doc/LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm644 doc/*.md -t "$pkgdir/usr/share/doc/nightcarrier"
+}

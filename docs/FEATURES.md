@@ -169,7 +169,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-04 | Settings shows one machine's scale, keyboard and font at a time, picked from a menu (starting with the one in use) | S | Done v1.0.0 | Was IDEA-10 |
 | SET-05 | Prebuilt x86_64 Linux tarball with install/uninstall scripts, built and checked on clean Ubuntu, Debian, Fedora and Arch by the release workflow | M | Done v1.0.0 | Was IDEA-04 |
 | SET-06 | AppImage, built and checked on clean systems with the tarball, attached to each release | M | Done (unreleased, #4) | `packaging/build-appimage.sh`; appimagetool 1.9.1 and the static type2 runtime, pinned by SHA-256 |
-| SET-07 | AUR package (`nightcarrier-bin` from the release tarball) | S | Idea | Needs the repository to be public |
+| SET-07 | AUR packages: `nightcarrier-bin` (the release tarball) and `nightcarrier` (built from source) | S | Doing (#5) | PKGBUILDs in `packaging/aur`, both built with makepkg for 1.0.1; publishing needs an AUR account |
 | SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
 | SET-09 | Windows and macOS builds, as Sector64 has | L | Idea | Was IDEA-28. |
 | SET-10 | Flatpak / Flathub package | M | Idea | Was IDEA-29. |

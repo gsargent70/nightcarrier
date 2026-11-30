@@ -40,6 +40,10 @@ first machine profile. Private notes that must stay out of the repo are in
   changelog), merge, then tag `main` with `vX.Y.Z` and push the tag. The tag
   must match the version.
 
+- **AUR:** `packaging/aur/` holds the `nightcarrier-bin` and `nightcarrier`
+  PKGBUILDs. After each release, `sh packaging/aur/update.sh X.Y.Z` and
+  push both to the AUR (`packaging/aur/README.md`). AUR commits use the
+  noreply address too.
 - `packaging/install.sh` / `uninstall.sh`: per-user install to `~/.local`.
   Test with `PREFIX` and `XDG_DATA_HOME` pointing at a scratch directory,
   never the user's real `~/.local`.
