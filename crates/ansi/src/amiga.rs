@@ -368,10 +368,11 @@ pub fn search_paths() -> Vec<PathBuf> {
     if let Some(p) = std::env::var_os("NIGHTCARRIER_AMIGA_FONT") {
         v.push(PathBuf::from(p));
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
+    if let Some(data) = nightcarrier_core::paths::data_dir() {
+        v.push(data.join("amiga"));
+    }
+    if let Some(home) = nightcarrier_core::paths::home() {
         for dir in [
-            ".local/share/nightcarrier/amiga",
             "Documents/WinUAE/Kickstarts",
             "Documents/FS-UAE/Kickstarts",
             "FS-UAE/Kickstarts",
@@ -382,6 +383,9 @@ pub fn search_paths() -> Vec<PathBuf> {
         ] {
             v.push(home.join(dir));
         }
+    }
+    if cfg!(windows) {
+        return v;
     }
     for dir in ["/usr/share/kbd/consolefonts", "/usr/share/consolefonts"] {
         for name in ["lat1-16.psfu.gz", "lat1-16.psf.gz", "iso01.16.gz"] {

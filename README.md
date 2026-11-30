@@ -2,9 +2,10 @@
   <img src="assets/logo/night%20carrier%20logo%20final.png" alt="NightCarrier" width="520">
 </h1>
 
-A Linux terminal for the BBSes of classic home computers. Each address-book
-entry picks its machine, and NightCarrier shows the board as that machine
-would: its screen size, colours, character set, control codes and keys.
+A terminal for the BBSes of classic home computers, for Linux and Windows.
+Each address-book entry picks its machine, and NightCarrier shows the board
+as that machine would: its screen size, colours, character set, control
+codes and keys.
 
 ![A Commodore 64 board in NightCarrier](docs/screenshots/c64.png)
 
@@ -71,6 +72,16 @@ cd nightcarrier-*-x86_64-linux
 ./bin/nightcarrier          # run it straight away, or
 sh install.sh               # install it for your user (no root); sh uninstall.sh removes it
 ```
+
+### Download (Windows)
+
+Each release also has `nightcarrier-<version>-x86_64-windows.zip`, for 64-bit
+Windows 10 and 11. Unzip it anywhere and run `nightcarrier.exe`; nothing is
+installed. Settings and the address book are kept in
+`%APPDATA%\NightCarrier`.
+
+The program isn't signed, so the first time Windows may say "Windows
+protected your PC": choose **More info**, then **Run anyway**.
 
 ### From source
 

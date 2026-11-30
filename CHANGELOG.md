@@ -5,6 +5,9 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- A Windows version: a zip with `nightcarrier.exe` for 64-bit Windows 10
+  and 11. Settings, the address book and your own ROMs live in
+  `%APPDATA%\NightCarrier`.
 - An AppImage: one file that runs on most x86_64 Linux systems, attached to
   each release next to the tarball.
 

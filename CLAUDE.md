@@ -40,6 +40,14 @@ first machine profile. Private notes that must stay out of the repo are in
   changelog), merge, then tag `main` with `vX.Y.Z` and push the tag. The tag
   must match the version.
 
+- **Windows:** `packaging/build-windows.sh` (Git Bash on Windows) makes
+  `dist/nightcarrier-<ver>-x86_64-windows.zip`; `packaging/check-windows.ps1`
+  starts it on a clean Windows. Both run only in CI (`release.yml`'s
+  `windows` job; `ci.yml` also runs clippy and the tests on Windows). On
+  Windows the app draws with wgpu (Direct3D 12) and `app/build.rs` embeds
+  `app/assets/nightcarrier.ico`. File locations go through
+  `nightcarrier_core::paths` (XDG on Linux, `%APPDATA%` on Windows): never
+  read `HOME` or `XDG_*` directly. The `test-control` feature is Linux-only.
 - **AUR:** `packaging/aur/` holds the `nightcarrier-bin` and `nightcarrier`
   PKGBUILDs. After each release, `sh packaging/aur/update.sh X.Y.Z` and
   push both to the AUR (`packaging/aur/README.md`). AUR commits use the

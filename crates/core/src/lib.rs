@@ -13,6 +13,7 @@ pub mod cell;
 pub mod font;
 pub mod key;
 pub mod machine;
+pub mod paths;
 pub mod screen;
 pub mod selection;
 

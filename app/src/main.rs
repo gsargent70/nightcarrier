@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+// A release build on Windows opens no console window next to its own.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //! NightCarrier — a multi-machine terminal for retro-computer BBSes.
 //!
 //! Usage:
@@ -12,6 +14,8 @@ use eframe::egui;
 mod app;
 #[cfg(feature = "test-control")]
 mod control;
+#[cfg(all(feature = "test-control", not(unix)))]
+compile_error!("the test-control feature needs UNIX sockets (Linux)");
 mod dialogs;
 mod downloads;
 mod keys;
@@ -32,6 +36,12 @@ fn main() -> eframe::Result {
             .with_inner_size([700.0, 500.0])
             .with_min_inner_size([360.0, 260.0]),
         ..Default::default()
+    };
+    // Direct3D 12 through wgpu (see Cargo.toml).
+    #[cfg(windows)]
+    let options = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
+        ..options
     };
     eframe::run_native(
         "NightCarrier",

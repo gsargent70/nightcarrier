@@ -9,6 +9,7 @@ The official artwork is in `assets/icons/` (the icon, as square PNGs) and
 - `assets/favicons/`: the website favicons, with the Windows Start tiles and
   `browserconfig.xml`;
 - `app/assets/icon-256.png`: the icon the program shows on its window;
+- `app/assets/nightcarrier.ico`: the icon built into the Windows `.exe`;
 - `assets/banners/`: a 630 x 500 cover (itch.io) and a 1280 x 640 social
   preview (GitHub), the logo over a tagline on black.
 
@@ -22,6 +23,7 @@ is needed. Needs ImageMagick (`magick`) and `rsvg-convert`.
 import glob
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -36,6 +38,8 @@ BLACK, MINT, MAGENTA = "#010101", "#a8fad6", "#f044e6"
 
 FAVICON_PNGS = [16, 32, 48, 96, 192]
 FAVICON_ICO = [16, 32, 48]
+# The Windows program icon: what Explorer, the taskbar and Alt-Tab use.
+EXE_ICO = [16, 24, 32, 48, 64, 128, 256]
 # Windows Start tiles at Microsoft's recommended image sizes; the icon sits in
 # the middle with room around it, over the tile colour.
 TILES = [("mstile-70x70.png", 128, 128), ("mstile-144x144.png", 144, 144),
@@ -162,6 +166,24 @@ def window_icon(drawn, master):
     icon_at(256, os.path.join(ROOT, "app", "assets", "icon-256.png"), drawn, master)
 
 
+def exe_icon(tmp, drawn, master):
+    """An ICO with PNG images (Windows Vista and later), for the `.exe`."""
+    images = []
+    for size in EXE_ICO:
+        path = os.path.join(tmp, f"exe-{size}.png")
+        icon_at(size, path, drawn, master)
+        with open(path, "rb") as f:
+            images.append((size, f.read()))
+    out = struct.pack("<HHH", 0, 1, len(images))
+    offset = 6 + 16 * len(images)
+    for size, data in images:
+        dim = 0 if size >= 256 else size
+        out += struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(data), offset)
+        offset += len(data)
+    with open(os.path.join(ROOT, "app", "assets", "nightcarrier.ico"), "wb") as f:
+        f.write(out + b"".join(data for _, data in images))
+
+
 def banners(tmp, logo):
     out = os.path.join(ASSETS, "banners")
     os.makedirs(out, exist_ok=True)
@@ -192,6 +214,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         favicons(tmp, drawn, master)
         window_icon(drawn, master)
+        exe_icon(tmp, drawn, master)
         banners(tmp, logo)
     print(f"icon: {os.path.relpath(master, ROOT)}; drawn sizes: {sorted(drawn)}")
     print(f"logo: {os.path.relpath(logo, ROOT)}")

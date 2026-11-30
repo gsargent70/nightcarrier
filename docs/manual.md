@@ -47,9 +47,11 @@ each machine:
 For the C64, the search looks in this order:
 
 1. `$NIGHTCARRIER_C64_CHARGEN`
-2. `~/.local/share/nightcarrier/c64/chargen`
-3. VICE's copy (`/usr/share/vice/C64/chargen-901225-01.bin`, or
-   `~/.local/share/vice/C64/chargen`)
+2. `~/.local/share/nightcarrier/c64/chargen` (on Windows,
+   `%APPDATA%\NightCarrier\c64\chargen`)
+3. On Linux, VICE's copy (`/usr/share/vice/C64/chargen-901225-01.bin`, or
+   `~/.local/share/vice/C64/chargen`). On Windows, choose VICE's ROM in
+   Settings, or use the built-in font.
 
 A file chosen in Settings must be a 4 KiB C64 character ROM; anything else is
 refused. If a chosen file later stops loading, NightCarrier falls back to the
@@ -286,7 +288,8 @@ address book and keyboard choices.
 Light looks. The terminal itself always uses the machine's own colours.
 
 Everything is stored in
-`$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`).
+`$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`),
+or on Windows in `%APPDATA%\NightCarrier\config.json`.
 Address-book entries use the `.ccgbbs` format, so entries can be shared with
 other C64 terminal programs. Entries for machines other than the C64 add a
 `machine` field.

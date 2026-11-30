@@ -123,12 +123,13 @@ pub fn search_paths_for(model: Model) -> Vec<PathBuf> {
     if let Some(p) = std::env::var_os(var) {
         v.push(PathBuf::from(p));
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
-        v.push(home.join(format!(
-            ".local/share/nightcarrier/{}/chargen",
-            model.rom_id()
-        )));
+    if let Some(data) = nightcarrier_core::paths::data_dir() {
+        v.push(data.join(model.rom_id()).join("chargen"));
+    }
+    if cfg!(windows) {
+        return v;
+    }
+    if let Some(home) = nightcarrier_core::paths::home() {
         v.push(home.join(format!(".local/share/vice/{dir}/chargen")));
     }
     for base in ["/usr/share/vice", "/usr/lib/vice", "/usr/local/share/vice"] {
@@ -237,6 +238,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
     fn search_paths_per_model() {
         let c64 = search_paths_for(Model::C64);
         assert!(c64.contains(&PathBuf::from("/usr/share/vice/C64/chargen-901225-01.bin")));

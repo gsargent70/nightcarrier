@@ -6,10 +6,15 @@ use std::path::{Path, PathBuf};
 
 use nightcarrier_transfer::zmodem::{ZRINIT_SIGNATURE, ZRQINIT_SIGNATURE};
 
-/// The desktop's Downloads folder: `$XDG_DOWNLOAD_DIR`, then
-/// `user-dirs.dirs`, then `~/Downloads`, then home.
+/// The desktop's Downloads folder: on Linux `$XDG_DOWNLOAD_DIR`, then
+/// `user-dirs.dirs`, then `~/Downloads`, then home; on Windows the
+/// profile's `Downloads`, then the profile.
 pub fn default_dir() -> PathBuf {
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
+    let home = nightcarrier_core::paths::home().unwrap_or_else(|| PathBuf::from("."));
+    if cfg!(windows) {
+        let d = home.join("Downloads");
+        return if d.is_dir() { d } else { home };
+    }
     if let Some(d) = std::env::var_os("XDG_DOWNLOAD_DIR") {
         return PathBuf::from(d);
     }
@@ -120,6 +125,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
     fn reads_user_dirs() {
         let home = Path::new("/home/u");
         let text =

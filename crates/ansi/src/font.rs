@@ -183,10 +183,13 @@ pub fn search_paths() -> Vec<PathBuf> {
     if let Some(p) = std::env::var_os("NIGHTCARRIER_ANSI_FONT") {
         v.push(PathBuf::from(p));
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        let dir = PathBuf::from(home).join(".local/share/nightcarrier/ansi");
+    if let Some(data) = nightcarrier_core::paths::data_dir() {
+        let dir = data.join("ansi");
         v.push(dir.join("font.psf"));
         v.push(dir.join("font.psf.gz"));
+    }
+    if cfg!(windows) {
+        return v;
     }
     for dir in ["/usr/share/kbd/consolefonts", "/usr/share/consolefonts"] {
         for name in [

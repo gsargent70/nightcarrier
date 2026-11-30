@@ -365,13 +365,11 @@ impl Config {
         (index < self.address_book.len()).then(|| self.address_book.remove(index))
     }
 
-    /// `$XDG_CONFIG_HOME/nightcarrier/config.json` (or `~/.config/…`).
+    /// `config.json` in NightCarrier's settings folder:
+    /// `$XDG_CONFIG_HOME/nightcarrier` (or `~/.config/…`) on Linux,
+    /// `%APPDATA%\NightCarrier` on Windows.
     pub fn default_path() -> Option<PathBuf> {
-        let base = std::env::var_os("XDG_CONFIG_HOME")
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-        Some(base.join("nightcarrier").join("config.json"))
+        Some(nightcarrier_core::paths::config_dir()?.join("config.json"))
     }
 
     /// Load from `path`; a missing file yields the defaults.

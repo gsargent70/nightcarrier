@@ -171,9 +171,10 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-06 | AppImage, built and checked on clean systems with the tarball, attached to each release | M | Done (unreleased, #4) | `packaging/build-appimage.sh`; appimagetool 1.9.1 and the static type2 runtime, pinned by SHA-256 |
 | SET-07 | AUR packages: `nightcarrier-bin` (the release tarball) and `nightcarrier` (built from source) | S | Doing (#5) | PKGBUILDs in `packaging/aur`, both built with makepkg for 1.0.1; publishing needs an AUR account |
 | SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
-| SET-09 | Windows and macOS builds, as Sector64 has | L | Idea | Was IDEA-28. |
+| SET-09 | Windows build: a zip with `nightcarrier.exe` (icon built in, no console window, Direct3D through wgpu), built and started on a clean Windows by the release workflow | M | Doing (#6) | Was IDEA-28 (with macOS, now SET-12). Settings and ROMs in `%APPDATA%\NightCarrier`; no installer yet; unsigned |
 | SET-10 | Flatpak / Flathub package | M | Idea | Was IDEA-29. |
 | SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
+| SET-12 | macOS build | L | Idea | Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
 
 ## 9. Test tools (TEST)
 

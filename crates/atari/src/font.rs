@@ -57,15 +57,20 @@ pub fn search_paths() -> Vec<PathBuf> {
     if let Some(p) = std::env::var_os("NIGHTCARRIER_ATARI_FONT") {
         v.push(PathBuf::from(p));
     }
-    let mut dirs = Vec::new();
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
-        v.push(home.join(".local/share/nightcarrier/atari/font.fnt"));
-        dirs.push(home.join(".atari800"));
-        dirs.push(home.join(".local/share/atari800"));
+    if let Some(data) = nightcarrier_core::paths::data_dir() {
+        v.push(data.join("atari").join("font.fnt"));
     }
-    dirs.push(PathBuf::from("/usr/share/atari800"));
-    dirs.push(PathBuf::from("/usr/local/share/atari800"));
+    let mut dirs = Vec::new();
+    if let Some(home) = nightcarrier_core::paths::home() {
+        dirs.push(home.join(".atari800"));
+        if !cfg!(windows) {
+            dirs.push(home.join(".local/share/atari800"));
+        }
+    }
+    if !cfg!(windows) {
+        dirs.push(PathBuf::from("/usr/share/atari800"));
+        dirs.push(PathBuf::from("/usr/local/share/atari800"));
+    }
     for d in dirs {
         for name in ["ATARIXL.ROM", "atarixl.rom", "ATARIOSB.ROM", "atariosb.rom"] {
             v.push(d.join(name));
