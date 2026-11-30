@@ -33,7 +33,10 @@ first machine profile. Private notes that must stay out of the repo are in
   builds it on Ubuntu 22.04 (glibc 2.35), starts it on clean Ubuntu, Debian,
   Fedora and Arch containers (`packaging/check-linux.sh`, Xvfb + Mesa,
   screenshots as artifacts), and on a `vX.Y.Z` tag publishes it with
-  `SHA256SUMS`. To release: a PR bumping `version` in `Cargo.toml` (and the
+  `SHA256SUMS`. `packaging/build-appimage.sh` packs the same folder into
+  `dist/nightcarrier-<ver>-x86_64.AppImage` (checked the same way, with
+  `APPIMAGE_EXTRACT_AND_RUN=1`); it runs a downloaded appimagetool, so
+  build it in CI, not on the user's machine. To release: a PR bumping `version` in `Cargo.toml` (and the
   changelog), merge, then tag `main` with `vX.Y.Z` and push the tag. The tag
   must match the version.
 

@@ -1,9 +1,10 @@
-# Build the prebuilt Linux tarball and check it on clean systems.
+# Build the prebuilt Linux tarball and AppImage and check them on clean systems.
 #
 # - Pushing a tag `vX.Y.Z` builds it and attaches it, with SHA-256 sums, to
-#   the GitHub release for that tag (creating a draft-free release if needed).
+#   the GitHub release for that tag (creating a draft-free release if needed),
+#   with the AppImage.
 # - Pull requests that touch packaging or the build, and manual runs, only
-#   build and check; the tarball and screenshots are kept as artifacts.
+#   build and check; the packages and screenshots are kept as artifacts.
 name: release
 
 on:
@@ -40,13 +41,18 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev
       - name: Build the tarball
         run: sh packaging/build-linux.sh
+      - name: Build the AppImage
+        run: sh packaging/build-appimage.sh
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
           if-no-files-found: error
 
-  # Start the tarball's program on clean systems, with no Rust and no ROMs.
+  # Start the tarball's program and the AppImage on clean systems, with no
+  # Rust and no ROMs.
   check:
     needs: build
     strategy:
@@ -68,6 +74,8 @@ jobs:
           sparse-checkout: packaging
       - name: Check the tarball
         run: sh src/packaging/check-linux.sh dist/*.tar.gz screenshots
+      - name: Check the AppImage
+        run: sh src/packaging/check-linux.sh dist/*.AppImage screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

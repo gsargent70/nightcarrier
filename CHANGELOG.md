@@ -3,6 +3,11 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- An AppImage: one file that runs on most x86_64 Linux systems, attached to
+  each release next to the tarball.
+
 ## 1.0.1 — 2026-11-29
 
 - A new icon and logo: a radio tower over a city skyline at sunset. The

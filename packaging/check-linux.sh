@@ -1,16 +1,20 @@
 #!/usr/bin/env sh
-# Check a prebuilt release tarball on a clean system: install what a desktop
-# would already have (an X server, OpenGL), unpack the tarball, start
+# Check a prebuilt release tarball or AppImage on a clean system: install what
+# a desktop would already have (an X server, OpenGL), unpack it, start
 # NightCarrier with an empty home folder (no settings, no ROMs, no Rust),
 # check its window opens and save a screenshot.
 #
 #   sh packaging/check-linux.sh dist/nightcarrier-*.tar.gz [SCREENSHOT_DIR]
+#   sh packaging/check-linux.sh dist/nightcarrier-*.AppImage [SCREENSHOT_DIR]
+#
+# Containers have no FUSE, so the AppImage runs with
+# APPIMAGE_EXTRACT_AND_RUN=1 (its runtime unpacks it to a temporary folder).
 #
 # Used by the release workflow on Ubuntu, Debian, Fedora and Arch. Needs
 # root, or sudo, to install the X server and Mesa.
 set -eu
 
-TARBALL=$(realpath "$1")
+PKG=$(realpath "$1")
 SHOTS=$(mkdir -p "${2:-screenshots}" && realpath "${2:-screenshots}")
 SUDO=""
 [ "$(id -u)" -eq 0 ] || SUDO=sudo
@@ -33,11 +37,23 @@ else
 fi
 
 WORK=$(mktemp -d)
-tar -C "$WORK" -xzf "$TARBALL"
-APP=$(find "$WORK" -maxdepth 3 -name nightcarrier -type f -path '*/bin/*')
 echo "Glibc: $(ldd --version | head -n1)"
-echo "Libraries:"
-ldd "$APP"
+case "$PKG" in
+*.AppImage)
+    APP="$WORK/NightCarrier.AppImage"
+    cp "$PKG" "$APP"
+    chmod +x "$APP"
+    export APPIMAGE_EXTRACT_AND_RUN=1
+    SHOT=nightcarrier-appimage.png
+    ;;
+*)
+    tar -C "$WORK" -xzf "$PKG"
+    APP=$(find "$WORK" -maxdepth 3 -name nightcarrier -type f -path '*/bin/*')
+    echo "Libraries:"
+    ldd "$APP"
+    SHOT=nightcarrier.png
+    ;;
+esac
 
 mkdir -p "$WORK/home"
 Xvfb :99 -screen 0 1280x960x24 >/dev/null 2>&1 &
@@ -59,7 +75,7 @@ for _ in $(seq 30); do
     sleep 1
 done
 sleep 3 # let it draw
-DISPLAY=:99 import -window root "$SHOTS/nightcarrier.png" || true
+DISPLAY=:99 import -window root "$SHOTS/$SHOT" || true
 kill "$PID" 2>/dev/null || true
 kill "$XVFB" 2>/dev/null || true
 
@@ -68,4 +84,4 @@ if [ -z "$ok" ]; then
     cat "$WORK/app.log" >&2
     exit 1
 fi
-echo "OK: NightCarrier started and opened its window (screenshot in $SHOTS)."
+echo "OK: $(basename "$PKG") started and opened its window (screenshot $SHOTS/$SHOT)."

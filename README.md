@@ -45,10 +45,25 @@ running in emulators; the ANSI screen against tmux.
 
 ### Download (x86_64 Linux)
 
-Each release on the GitHub **Releases** page has a prebuilt tarball,
-`nightcarrier-<version>-x86_64-linux.tar.gz`, with `SHA256SUMS`. It needs
-glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later) and a
-Wayland or X11 desktop. No ROMs or Rust are needed.
+Each release on the GitHub **Releases** page has an AppImage and a tarball,
+with `SHA256SUMS`. Both need glibc 2.35 or newer (Ubuntu 22.04, Debian 12,
+Fedora 36 and later) and a Wayland or X11 desktop. No ROMs or Rust are
+needed.
+
+**AppImage** (`nightcarrier-<version>-x86_64.AppImage`): one file, nothing
+to install.
+
+```sh
+chmod +x nightcarrier-*-x86_64.AppImage
+./nightcarrier-*-x86_64.AppImage
+```
+
+It needs FUSE, which most desktops have; without it, run it with
+`--appimage-extract-and-run`. To add it to your app menu, use a tool such
+as Gear Lever or AppImageLauncher, or install the tarball instead.
+
+**Tarball** (`nightcarrier-<version>-x86_64-linux.tar.gz`): installs for
+your user, with an app-menu entry and icon.
 
 ```sh
 tar -xzf nightcarrier-*-x86_64-linux.tar.gz
