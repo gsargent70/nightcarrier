@@ -19,7 +19,7 @@ release) · `Dropped` (reason in Notes)
 
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
 
-Released: 1.0.0 (2026-11-29), the first public release, and 1.0.1. Its features were
+Released: 1.0.0 (2026-11-29), the first public release, 1.0.1 and 1.0.2. Its features were
 built before this repository was published, so they have no PR number.
 
 ---
@@ -168,10 +168,10 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-03 | `run.sh` to build and launch | S | Done v1.0.0 | |
 | SET-04 | Settings shows one machine's scale, keyboard and font at a time, picked from a menu (starting with the one in use) | S | Done v1.0.0 | Was IDEA-10 |
 | SET-05 | Prebuilt x86_64 Linux tarball with install/uninstall scripts, built and checked on clean Ubuntu, Debian, Fedora and Arch by the release workflow | M | Done v1.0.0 | Was IDEA-04 |
-| SET-06 | AppImage, built and checked on clean systems with the tarball, attached to each release | M | Done (unreleased, #4) | `packaging/build-appimage.sh`; appimagetool 1.9.1 and the static type2 runtime, pinned by SHA-256 |
+| SET-06 | AppImage, built and checked on clean systems with the tarball, attached to each release | M | Done v1.0.2 (#4) | `packaging/build-appimage.sh`; appimagetool 1.9.1 and the static type2 runtime, pinned by SHA-256 |
 | SET-07 | AUR packages: `nightcarrier-bin` (the release tarball) and `nightcarrier` (built from source) | S | Doing (#5) | PKGBUILDs in `packaging/aur`, both built with makepkg for 1.0.1; publishing needs an AUR account |
 | SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
-| SET-09 | Windows build: a zip with `nightcarrier.exe` (icon built in, no console window, Direct3D through wgpu), built and started on a clean Windows by the release workflow | M | Doing (#6) | Was IDEA-28 (with macOS, now SET-12). Settings and ROMs in `%APPDATA%\NightCarrier`; no installer yet; unsigned |
+| SET-09 | Windows build: a zip with `nightcarrier.exe` (icon built in, no console window, Direct3D through wgpu), built and started on a clean Windows by the release workflow | M | Done v1.0.2 (#6) | Was IDEA-28 (with macOS, now SET-12). Settings and ROMs in `%APPDATA%\NightCarrier`; no installer yet; unsigned |
 | SET-10 | Flatpak / Flathub package | M | Idea | Was IDEA-29. |
 | SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
 | SET-12 | macOS build | L | Idea | Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
@@ -201,6 +201,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Done by release
 
+- **v1.0.2 (2026-11-30):** SET-06 (AppImage), SET-09 (Windows).
 - **v1.0.1 (2026-11-29):** SET-11 (the new icon and logo).
 - **v1.0.0 (2026-11-29):** MACH-01–10, CONN-01–04, BOOK-01–09, TERM-01–08, TERM-14–16,
   EDIT-01–07, XFER-01–09, KEY-01–03, SET-01–05, SET-08, TEST-01–09.

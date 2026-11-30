@@ -1811,7 +1811,7 @@ dependencies = [
 
 [[package]]
 name = "nightcarrier"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "base64",
  "eframe",
@@ -1829,7 +1829,7 @@ dependencies = [
 
 [[package]]
 name = "nightcarrier-ansi"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "flate2",
  "nightcarrier-core",
@@ -1837,14 +1837,14 @@ dependencies = [
 
 [[package]]
 name = "nightcarrier-atari"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "nightcarrier-core",
 ]
 
 [[package]]
 name = "nightcarrier-book"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "base64",
  "nightcarrier-core",
@@ -1854,18 +1854,18 @@ dependencies = [
 
 [[package]]
 name = "nightcarrier-c64"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "nightcarrier-core",
 ]
 
 [[package]]
 name = "nightcarrier-core"
-version = "1.0.1"
+version = "1.0.2"
 
 [[package]]
 name = "nightcarrier-fuzz"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "nightcarrier-ansi",
  "nightcarrier-atari",
@@ -1880,15 +1880,15 @@ dependencies = [
 
 [[package]]
 name = "nightcarrier-telnet"
-version = "1.0.1"
+version = "1.0.2"
 
 [[package]]
 name = "nightcarrier-transfer"
-version = "1.0.1"
+version = "1.0.2"
 
 [[package]]
 name = "nightcarrier-viewdata"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "nightcarrier-core",
 ]

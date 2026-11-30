@@ -3,7 +3,7 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.0.2 — 2026-11-30
 
 - A Windows version: a zip with `nightcarrier.exe` for 64-bit Windows 10
   and 11. Settings, the address book and your own ROMs live in
