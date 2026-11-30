@@ -114,10 +114,14 @@ first machine profile. Private notes that must stay out of the repo are in
 ## Workflow
 
 - One branch and one PR per change. The user approves with "merge", then
-  squash-merge and delete the branch, always with
-  `gh pr merge N --squash --delete-branch --author-email 11890383+gsargent70@users.noreply.github.com`
-  (otherwise GitHub signs the merge with the account's default email).
-  Check with `git log --format=%ae -1` after pulling. Stacked PRs merge in order. **Before**
+  merge it **locally**, never with GitHub's merge (squash and rebase merges
+  record the account's personal email as committer, and `--author-email`
+  with the noreply address is refused). Squash the branch into one commit
+  on it (`git reset --soft $(git merge-base HEAD origin/main)` and commit),
+  push the branch, wait for green CI, then `git switch main && git merge
+  --ff-only BRANCH && git push origin main`; GitHub marks the PR merged.
+  Delete the branch (`git push origin --delete BRANCH`). Check with
+  `git log --format='%ae %ce' -3` that only the noreply address appears. Stacked PRs merge in order. **Before**
   merging the lower PR, retarget the upper one to `main`
   (`gh pr edit N --base main`). Deleting the lower branch on merge otherwise
   auto-closes the upper PR, and it can't be reopened after a force-push.

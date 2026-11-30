@@ -19,7 +19,7 @@ release) · `Dropped` (reason in Notes)
 
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
 
-Released: 1.0.0 (2026-11-29), the first public release. Its features were
+Released: 1.0.0 (2026-11-29), the first public release, and 1.0.1. Its features were
 built before this repository was published, so they have no PR number.
 
 ---
@@ -173,7 +173,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
 | SET-09 | Windows and macOS builds, as Sector64 has | L | Idea | Was IDEA-28. |
 | SET-10 | Flatpak / Flathub package | M | Idea | Was IDEA-29. |
-| SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done (unreleased, #1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
+| SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
 
 ## 9. Test tools (TEST)
 
@@ -200,5 +200,6 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Done by release
 
+- **v1.0.1 (2026-11-29):** SET-11 (the new icon and logo).
 - **v1.0.0 (2026-11-29):** MACH-01–10, CONN-01–04, BOOK-01–09, TERM-01–08, TERM-14–16,
   EDIT-01–07, XFER-01–09, KEY-01–03, SET-01–05, SET-08, TEST-01–09.
