@@ -16,7 +16,7 @@
 //!   escapes plus its own control codes (`$0B` home, `$0C` clear, `$1C`–`$1F`
 //!   cursor moves, `$01` before a graphic character); it wraps.
 
-use nightcarrier_core::{Attrs, Cell, Screen};
+use nightcarrier_core::{Attrs, Cell, DEFAULT_BG, Screen};
 
 /// Which terminal's codes to follow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +50,8 @@ enum State {
 pub struct Interpreter {
     pub flavour: Flavour,
     pub fg: u8,
-    /// Background colour of new text (Atari ST; 0 elsewhere).
+    /// Background colour of new text: [`DEFAULT_BG`] (the screen's)
+    /// unless the Atari ST's `ESC c` chose one.
     pub bg: u8,
     /// Colours `ESC b` / `ESC c` can choose: their low bits (Atari ST).
     pub colour_mask: u8,
@@ -104,7 +105,7 @@ impl Interpreter {
         Interpreter {
             flavour,
             fg,
-            bg: 0,
+            bg: DEFAULT_BG,
             colour_mask: 3,
             wrap: false,
             state: State::Ground,
@@ -139,10 +140,18 @@ impl Interpreter {
             Attrs::ALT_CHARSET,
             self.graphics && (0x5E..=0x7E).contains(&code),
         );
+        // Reverse video swaps the colours (the font has no reversed
+        // glyphs), so the attribute isn't kept.
+        let (mut fg, mut bg) = (self.fg, self.bg);
+        if attrs.contains(Attrs::REVERSE) {
+            let paper = if bg == DEFAULT_BG { s.background() } else { bg };
+            (fg, bg) = (paper, fg);
+            attrs.remove(Attrs::REVERSE);
+        }
         let cell = Cell {
             code: u32::from(code),
-            fg: self.fg,
-            bg: self.bg,
+            fg,
+            bg,
             attrs,
         };
         let (r, c) = s.cursor();
@@ -496,13 +505,13 @@ mod tests {
         // Colours: the low two bits of the byte after ESC b / ESC c.
         let (s, _) = run(Flavour::AtariSt, b"\x1bb1R\x1bc2\x1bb3X");
         let cells = &s.rows()[0].cells;
-        assert_eq!((cells[0].fg, cells[0].bg), (1, 0));
+        assert_eq!((cells[0].fg, cells[0].bg), (1, DEFAULT_BG));
         assert_eq!((cells[1].fg, cells[1].bg), (3, 2));
-        // Reverse video; 8-bit characters print.
-        let (s, _) = run(Flavour::AtariSt, b"\x1bpa\x1bqb\x9e");
+        // Reverse video swaps the colours; 8-bit characters print.
+        let (s, _) = run(Flavour::AtariSt, b"\x1bc2\x1bpa\x1bqb\x9e");
         let cells = &s.rows()[0].cells;
-        assert!(cells[0].attrs.contains(Attrs::REVERSE));
-        assert!(!cells[1].attrs.contains(Attrs::REVERSE));
+        assert_eq!((cells[0].fg, cells[0].bg), (2, 7));
+        assert_eq!((cells[1].fg, cells[1].bg), (7, 2));
         assert_eq!(cells[2].code, 0x9E);
         // Clear and home; insert and delete line.
         let (s, _) = run(Flavour::AtariSt, b"junk\x1bEone\r\ntwo\x1bH\x1bL");
@@ -595,8 +604,9 @@ mod tests {
         // Reverse video on and off; the cursor; pixel commands are skipped.
         let (s, i) = run(Flavour::Kaypro, b"\x1bB0r\x1bC0n\x1bC4\x1b*\x40\x40p");
         let cells = &s.rows()[0].cells;
-        assert!(cells[0].attrs.contains(Attrs::REVERSE));
-        assert!(!cells[1].attrs.contains(Attrs::REVERSE));
+        // Reverse: text in the screen's background on the text colour.
+        assert_eq!((cells[0].fg, cells[0].bg), (s.background(), 7));
+        assert_eq!((cells[1].fg, cells[1].bg), (7, DEFAULT_BG));
         assert_eq!(cells[2].code, u32::from(b'p'));
         assert!(!i.cursor_visible);
         // Save and restore the cursor.

@@ -60,11 +60,12 @@ pub fn st_text(rows: &[Row]) -> String {
 }
 
 /// Atari ST rows as the bytes that draw them: colours (`ESC b` / `ESC c`
-/// with `'0'` + the colour) and reverse video (`ESC p` / `ESC q`) as they
-/// change, CR LF between rows. It starts from the entry's colours.
+/// with `'0'` + the colour) as they change, CR LF between rows. Reverse
+/// video is already in the cells' colours. It starts from the entry's
+/// colours; a cell on the screen's background goes back to `bg`.
 pub fn st_stream(rows: &[Row], fg: u8, bg: u8) -> Vec<u8> {
     let mut out = Vec::new();
-    let (mut cur_fg, mut cur_bg, mut rev) = (fg, bg, false);
+    let (mut cur_fg, mut cur_bg) = (fg, bg);
     for (i, row) in rows.iter().enumerate() {
         let end = row
             .cells
@@ -80,14 +81,14 @@ pub fn st_stream(rows: &[Row], fg: u8, bg: u8) -> Vec<u8> {
                 out.extend_from_slice(&[0x1B, b'b', b'0' + cell.fg]);
                 cur_fg = cell.fg;
             }
-            if cell.bg != cur_bg {
-                out.extend_from_slice(&[0x1B, b'c', b'0' + cell.bg]);
-                cur_bg = cell.bg;
-            }
-            let r = cell.attrs.contains(Attrs::REVERSE);
-            if r != rev {
-                out.extend_from_slice(if r { b"\x1bp" } else { b"\x1bq" });
-                rev = r;
+            let want_bg = if cell.bg == nightcarrier_core::DEFAULT_BG {
+                bg
+            } else {
+                cell.bg
+            };
+            if want_bg != cur_bg {
+                out.extend_from_slice(&[0x1B, b'c', b'0' + want_bg]);
+                cur_bg = want_bg;
             }
             out.push(cell.code as u8);
         }

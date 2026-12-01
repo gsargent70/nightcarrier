@@ -248,10 +248,8 @@ impl Machine for Vt52 {
     }
 
     fn set_default_background(&mut self, bg: u8) {
-        if matches!(self.flavour(), Flavour::AtariSt | Flavour::Msx) {
-            self.default_bg = bg;
-            self.interp.bg = bg;
-        }
+        // The screen's background shows through; this is for copies.
+        self.default_bg = bg;
     }
 
     fn cursor(&self) -> Cursor {
@@ -318,7 +316,6 @@ impl Machine for Vt52 {
 
     fn reset(&mut self) {
         self.interp = Interpreter::new(self.flavour(), self.default_fg);
-        self.interp.bg = self.default_bg;
     }
 }
 
