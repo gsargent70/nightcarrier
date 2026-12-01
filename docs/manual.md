@@ -351,6 +351,27 @@ Changes apply on **Save** (or **Save & Connect**). Closing the window with
 unsaved edits asks Save / Discard / Cancel. Entries are checked before
 saving: a name, an address without spaces, and a port of 1–65535.
 
+### Auto-login
+
+The editor's **Auto-login** section logs you in by itself. Each step waits
+for a prompt, then sends a reply: **Name and password** fills in the usual
+two (wait for `name`, send your user; wait for `password`, send your
+password), and **Add step** adds more, such as answering a "Use ANSI?"
+question. In a reply, `{user}` is the **User** field, `{password}` your
+password, and a line break is RETURN; a step with nothing to wait for is
+sent as soon as you're connected. Prompts are matched ignoring case,
+colours and cursor codes, whichever machine the board is for.
+
+Type the password in **Password** and tick **Keep it in the desktop
+keyring**: it goes into your system keyring (GNOME Keyring, KWallet or
+KeePassXC on Linux; the Credential Manager on Windows), never into
+NightCarrier's settings or exported address-book files. The keyring may
+ask you to unlock it the first time. Leave the field empty to keep the
+saved password; untick the box to forget it.
+
+If a prompt doesn't appear within two minutes, auto-login stops and the
+status bar says which one it was waiting for.
+
 ### Importing a public BBS list
 
 **Import list…** under the list adds boards from a BBS list in SyncTERM's
@@ -448,6 +469,16 @@ data folder (`~/.local/share/nightcarrier/logs`, or
 log holds exactly what was drawn on screen, so files received with a
 transfer aren't in it. To watch a session again, choose its machine, then
 **Buffer → Load…** the log and **Replay**.
+
+**Macros**: Alt+1 … Alt+0 type the texts set under **Macros**, paced like
+**Paste to BBS** (a line break is RETURN), such as a command you use on
+every board.
+
+**Notifications**: while NightCarrier is in the background, it can tell
+you through the desktop's notifications when a download finishes, and when
+a board sends any of the **Words** you list (separated by commas; case
+doesn't matter), such as your name or "page". Each word notifies at most
+once every 30 seconds.
 
 **Window size**: NightCarrier opens at the size it had when you last closed
 it (and maximised, on Windows, if it was). Tiling window managers such as

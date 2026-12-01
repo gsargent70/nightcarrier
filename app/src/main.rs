@@ -21,11 +21,14 @@ mod downloads;
 mod keys;
 mod machines;
 mod net;
+mod notify;
 mod paste;
 mod probe;
 mod render;
+mod secrets;
 mod session_log;
 mod ssh;
+mod watch;
 
 fn main() -> eframe::Result {
     let replay = std::env::args_os().nth(1).map(std::path::PathBuf::from);
@@ -45,6 +48,11 @@ fn main() -> eframe::Result {
             .with_inner_size(window_size(size))
             .with_maximized(maximized)
             .with_min_inner_size(MIN_SIZE),
+        // Without this, NVIDIA's Wayland driver blocks every frame while
+        // the window is covered, and the terminal stops reading the
+        // connection (transfers stall). egui only redraws when something
+        // changed, so this costs nothing.
+        vsync: !cfg!(target_os = "linux"),
         ..Default::default()
     };
     // Direct3D 12 through wgpu (see Cargo.toml).

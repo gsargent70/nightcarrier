@@ -95,6 +95,24 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       Claude can repeat both directions against CCGMS in VICE; until then
       Multi-Punter is only tested against NightCarrier's own test board.
 
+### CONN-05, CONN-08, TERM-20: auto-login, keyring, macros, notifications (#18)
+
+- [ ] **Auto-login with the keyring:** edit an entry for a board where you
+      have an account, open **Auto-login**, click **Name and password**,
+      fill in User and Password, tick **Keep it in the desktop keyring**,
+      Save. The keyring may ask to be unlocked. Connect: you're logged in.
+      (Not tested by Claude, so as not to write into your real keyring.)
+- [ ] Change the entry's user name and Save: auto-login still works (the
+      password moved). Delete the entry: the password is gone from the
+      keyring (check in Passwords and Keys / Seahorse).
+- [ ] **Auto-login on Windows:** the same, with the Credential Manager.
+- [ ] **Macros:** set one in Settings → Macros, press Alt+1 on a board.
+- [ ] **Notifications:** with NightCarrier in the background, finish a
+      download and have a board send one of your words (a chat or page):
+      a desktop notification appears for each.
+- [ ] **Covered window (NVIDIA + Wayland):** start a large download, cover
+      NightCarrier with another window: the download keeps going.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

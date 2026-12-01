@@ -18,11 +18,13 @@ use crate::paste::Paste;
 use crate::probe::Probe;
 use crate::render::{self, Renderer};
 use crate::session_log::SessionLog;
+use crate::watch::Watcher;
 
 mod book;
 mod drop;
 mod find;
 mod import;
+mod login;
 mod select;
 mod settings;
 mod ssh_prompt;
@@ -193,6 +195,17 @@ pub struct App {
     drag_hover: bool,
     /// This session's log, when logging is on (EDIT-08).
     log: Option<SessionLog>,
+    /// This session's auto-login, while it runs (CONN-05).
+    login: Option<login::AutoLogin>,
+    /// Recent board output, for prompts and notification words.
+    watcher: Watcher,
+    /// When each notification word last notified.
+    word_times: HashMap<String, Instant>,
+    /// Notification words seen, and notifications made (control socket).
+    words_seen: u64,
+    notifications: u64,
+    /// Keyring saves and deletes still running (CONN-08).
+    keyring_jobs: Vec<std::sync::mpsc::Receiver<crate::secrets::Answer>>,
 }
 
 /// How long the cursor stays on, then off, while blinking.
@@ -289,6 +302,12 @@ impl App {
             dropped_file: None,
             drag_hover: false,
             log: None,
+            login: None,
+            watcher: Watcher::default(),
+            word_times: HashMap::new(),
+            words_seen: 0,
+            notifications: 0,
+            keyring_jobs: Vec::new(),
         };
         if let Some(path) = replay {
             // `host:port` that isn't an existing file → quick connect.
@@ -375,6 +394,8 @@ impl App {
             Connection::open(entry.address.clone(), entry.port, wake)
         };
         self.status = format!("Connecting to {}:{}", entry.address, entry.port);
+        self.watcher = Watcher::default();
+        self.login = login::AutoLogin::for_entry(&entry, ctx);
         let telnet = (entry.telnet && !entry.ssh).then(|| {
             nightcarrier_telnet::Telnet::new(
                 self.machine.telnet_terminal_type(),
@@ -435,6 +456,7 @@ impl App {
         self.paste = None;
         // Dropping an open question answers "no".
         self.prompt = None;
+        self.login = None;
         if let Some(mut s) = self.session.take() {
             s.conn.close();
             if !why.is_empty() {
@@ -476,6 +498,8 @@ impl App {
         let mut ended = None;
         let mut called = None;
         let mut log_error = None;
+        // What reached the screen, for prompts and notification words.
+        let mut seen = Vec::new();
         let mut questions = Vec::new();
         let mut outgoing = Vec::new();
         // A ZMODEM transfer the BBS started, and the data from its header on.
@@ -557,6 +581,7 @@ impl App {
                             self.log = None;
                         }
                         self.machine.feed(&bytes[..shown], &mut self.screen);
+                        seen.extend_from_slice(&bytes[..shown]);
                         self.cursor_activity = now;
                         // e.g. ANSI cursor-position reports.
                         outgoing.extend(self.machine.take_reply());
@@ -579,6 +604,7 @@ impl App {
             }
         }
         self.send_raw(&outgoing);
+        self.watch_output(&seen);
         if let Some(e) = log_error {
             self.status = e;
         }
@@ -598,6 +624,7 @@ impl App {
             let aborted = self.transfer.take().is_some();
             self.session = None;
             self.prompt = None;
+            self.login = None;
             self.dropped_file = None;
             self.status = if aborted {
                 format!("{why} — transfer aborted")
@@ -771,7 +798,11 @@ impl App {
             egui::Key::A => self.selection_action(ctx, SelAction::SelectScreen),
             egui::Key::V => self.request_paste(ctx),
             egui::Key::F => self.open_find(),
-            _ => {}
+            k => {
+                if let Some(n) = login::macro_for_key(k) {
+                    self.run_macro(n);
+                }
+            }
         }
     }
 
@@ -1305,6 +1336,9 @@ impl App {
             self.drain_until = Some(Instant::now() + DRAIN_AFTER_ABORT);
         }
         let kind = t.kind();
+        if kind.is_receive() && t.status() == &Status::Complete && self.config.notify_downloads {
+            self.notify("Download finished".into(), t.progress_text());
+        }
         if matches!(kind, Kind::ZmodemReceive | Kind::MultiPunterReceive) {
             // Files were saved as they arrived (save_zmodem_files,
             // save_punter_files).
@@ -1361,7 +1395,7 @@ impl App {
         let rest = words.next().unwrap_or("");
         match (verb, arg) {
             ("status", _) => format!(
-                "status={}|line={}|rx={}|tx={}|active={}|transfer={}|received={}|paste={}|bells={}|log={}|find={}|drop={}",
+                "status={}|line={}|rx={}|tx={}|active={}|transfer={}|received={}|paste={}|bells={}|log={}|find={}|drop={}|login={}|words={}|notifications={}",
                 self.status,
                 self.session
                     .as_ref()
@@ -1384,7 +1418,38 @@ impl App {
                 self.dropped_file
                     .as_ref()
                     .map_or("none".into(), |p| p.display().to_string()),
+                if self.login.is_some() {
+                    "running"
+                } else {
+                    "none"
+                },
+                self.words_seen,
+                self.notifications,
             ),
+            ("macro", n) => match n.parse::<usize>() {
+                Ok(n @ 1..=10) => {
+                    self.run_macro(n - 1);
+                    self.status.clone()
+                }
+                _ => "error: macro 1-10".into(),
+            },
+            ("setting", "macro") => {
+                let (n, text) = rest.split_once(' ').unwrap_or((rest, ""));
+                match n.parse::<usize>() {
+                    Ok(n @ 1..=10) => {
+                        self.config.macros.resize(login::MACROS, String::new());
+                        self.config.macros[n - 1] = text.replace("\\n", "\n");
+                        self.save_config();
+                        "ok".into()
+                    }
+                    _ => "error: setting macro N TEXT".into(),
+                }
+            }
+            ("setting", "notify-words") => {
+                self.config.notify_words = rest.to_string();
+                self.save_config();
+                "ok".into()
+            }
             ("find", _) => {
                 let text = command.split_once(' ').map_or("", |(_, t)| t);
                 self.open_find();
@@ -2462,6 +2527,10 @@ impl eframe::App for App {
         }
         self.track_window(ctx);
         self.poll_drops(ctx);
+        self.poll_keyring();
+        if self.is_connected() {
+            self.step_login();
+        }
         let modal = self.show_book
             || self.show_about
             || self.show_settings

@@ -72,10 +72,10 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-02 | Connect from the command line: `host:port` or `telnet://host:port` | S | Done v1.0.0 | A matching book entry's machine is used (added with the later profiles) |
 | CONN-03 | Opt-in Telnet: binary mode, TTYPE, NAWS, server echo | M | Done v1.0.0 | Terminal type per machine; transfers verified over Telnet |
 | CONN-04 | Local echo per entry | S | Done v1.0.0 | |
-| CONN-05 | Macros and auto-login | M | Idea | README nice-to-have |
+| CONN-05 | Macros and auto-login | M | Done (unreleased, #18) | Auto-login steps per entry (wait for a prompt, send a reply with `{user}` / `{password}`); macros on Alt+1 … Alt+0. Prompts match on raw bytes for every machine (top bit dropped, case ignored, colour codes and ANSI escapes skipped) |
 | CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Done (unreleased, #11) | Was IDEA-20. russh (ring); host keys trusted on first use; password asked, never stored |
 | CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
-| CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Idea | Was IDEA-24. Goes with CONN-05. |
+| CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Done (unreleased, #18) | Was IDEA-24. `keyring` 4 (zbus Secret Service on Linux, Credential Manager on Windows), on background threads; moved when an entry's address or user changes, deleted with the entry |
 
 ## 3. Address book (BOOK)
 
@@ -118,7 +118,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Idea | Was IDEA-15. |
 | TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Idea | Was IDEA-16. |
 | TERM-19 | Several sessions at once, in tabs | L | Idea | Was IDEA-25. |
-| TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Idea | Was IDEA-26. |
+| TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done (unreleased, #18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -202,9 +202,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 1. **Everyday polish:** done in #16 (TERM-11 to 13, EDIT-08, EDIT-09,
    XFER-12).
 2. **The C64 file sections and logins:** XFER-10 (Multi-Punter, done in
-   #17); then CONN-05 (macros and auto-login) with CONN-08 (keyring) and TERM-20
-   (notifications), which share one "watch for this text" engine; then
-   XFER-11 (YMODEM).
+   #17); CONN-05, CONN-08 and TERM-20 (done in #18); then XFER-11
+   (YMODEM).
 3. **The VT52 family:** MACH-12, then MACH-14 (CP/M, the simplest), MACH-13
    (Atari ST) and MACH-15 (MSX). MACH-23 (Apple oracle) whenever Apple IIe
    ROMs are at hand.

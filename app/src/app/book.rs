@@ -21,6 +21,9 @@ pub(super) struct EditState {
     /// Port as typed, validated on save.
     pub port: String,
     pub error: Option<String>,
+    /// Auto-login password as typed: saved to the keyring on Save, never
+    /// to the settings file. Empty keeps the saved one.
+    pub password: String,
 }
 
 /// A question waiting for the user's answer.
@@ -58,6 +61,7 @@ impl App {
             port: entry.port.to_string(),
             entry,
             error: None,
+            password: String::new(),
         });
     }
 
@@ -84,6 +88,10 @@ impl App {
             "telnet" => e.telnet = value == "true" || value == "1",
             "machine" => e.machine = value.into(),
             "charset" => e.charset = value.into(),
+            "login_user" => e.login_user = value.into(),
+            "login_steps" => e.login_steps = super::login::parse_steps(value),
+            "login_keyring" => e.login_keyring = value == "true" || value == "1",
+            "password" => edit.password = value.into(),
             _ => return Err(format!("unknown field {field:?}")),
         }
         Ok(())
@@ -117,6 +125,11 @@ impl App {
             return Err(msg);
         }
         let edit = self.edit.take().expect("editing");
+        let old = edit
+            .index
+            .and_then(|i| self.config.address_book.get(i))
+            .cloned();
+        self.update_keyring(old.as_ref(), Some(&edit.entry), &edit.password);
         let book = &mut self.config.address_book;
         let index = match edit.index {
             Some(i) if i < book.len() => {
@@ -136,6 +149,7 @@ impl App {
 
     pub(super) fn delete_entry(&mut self, index: usize) {
         if let Some(e) = self.config.remove_entry(index) {
+            self.update_keyring(Some(&e), None, "");
             self.status = format!("Deleted \"{}\"", e.name);
             let len = self.config.address_book.len();
             self.selected = self.selected.min(len.saturating_sub(1));
@@ -699,6 +713,8 @@ impl App {
                         ui.end_row();
                     }
                 });
+            ui.add_space(4.0);
+            super::login::login_editor(ui, &mut edit.entry, &mut edit.password);
         }
         ui.add_space(4.0);
         ui.label("Screenshot");

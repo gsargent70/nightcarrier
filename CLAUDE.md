@@ -93,7 +93,13 @@ first machine profile. Private notes that must stay out of the repo are in
   the test-control socket (feature `test-control`). `net.rs` runs raw TCP
   and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
   the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys and
-  logins. SSH tests run against an in-process russh server. When testing
+  logins. SSH tests run against an in-process russh server.
+  `watch.rs` matches board output (auto-login prompts, notification
+  words); `app/login.rs` runs auto-login and macros; `secrets.rs` keeps
+  passwords in the desktop keyring (never write to the user's real keyring
+  in tests); `notify.rs` sends desktop notifications (suppressed under
+  `NIGHTCARRIER_CONTROL`). On Linux, vsync is off: NVIDIA's Wayland driver
+  otherwise blocks every frame while the window is covered. When testing
   against public boards, go no further than their login: never guess
   passwords or sign up.
 

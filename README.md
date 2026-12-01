@@ -40,6 +40,9 @@ running in emulators; the ANSI screen against tmux.
   expect; Telnet with binary mode, terminal type and window size; SSH for
   boards that offer it, with host-key checks and a password that's never
   saved.
+- **Auto-login and macros:** an entry can log you in, with the password
+  kept in the desktop keyring; Alt+1 … Alt+0 type your own texts; desktop
+  notifications for finished downloads and words you choose.
 - **Board status and BBS lists:** check which boards answer, see when you
   last called each, and import boards from SyncTERM-format lists such as
   the Telnet BBS Guide's.

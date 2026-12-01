@@ -5,6 +5,15 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Auto-login: an address-book entry can wait for its board's prompts and
+  send your user name and password, with the password kept in the desktop
+  keyring (never in NightCarrier's files).
+- Macros on Alt+1 … Alt+0.
+- Desktop notifications while NightCarrier is in the background: when a
+  download finishes, or a board sends words you choose.
+- Linux: the terminal keeps reading the connection while its window is
+  covered. On NVIDIA with Wayland it used to stop until the window was
+  visible again, which could stall a transfer.
 - Multi-Punter for C64 boards: batch downloads start by themselves and
   save every file in the Downloads folder; **Multi-Punter Send…** uploads
   several files at once.

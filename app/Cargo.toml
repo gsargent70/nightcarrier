@@ -23,6 +23,8 @@ base64 = "0.23"
 nightcarrier-telnet = { path = "../crates/telnet" }
 russh = { version = "0.65", default-features = false, features = ["ring", "flate2", "rsa"] }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "sync", "time", "macros"] }
+keyring = "4.2.0"
+notify-rust = { version = "4.19", default-features = false, features = ["z"] }
 
 # On Windows, draw with wgpu (Direct3D 12, with a software fallback) rather
 # than OpenGL, which many Windows machines and VMs only offer in old versions.

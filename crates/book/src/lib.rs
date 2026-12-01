@@ -77,6 +77,47 @@ pub struct Entry {
     /// is never stored. NightCarrier's own field; written only when set.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ssh_user: String,
+    /// Auto-login (CONN-05): the user name sent for `{user}`.
+    /// NightCarrier's own field; written only when set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub login_user: String,
+    /// Auto-login steps: wait for a prompt, then send a reply.
+    /// NightCarrier's own field; written only when there are steps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub login_steps: Vec<LoginStep>,
+    /// The auto-login password is kept in the desktop's keyring (CONN-08),
+    /// never in this file. NightCarrier's own field; written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub login_keyring: bool,
+}
+
+/// One auto-login step: when `wait` appears (ignoring case, colours and
+/// escape codes), send `send`. In `send`, `{user}` is the entry's login
+/// user, `{password}` the password from the keyring, and a line break is
+/// RETURN. An empty `wait` sends straight away.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoginStep {
+    #[serde(default)]
+    pub wait: String,
+    #[serde(default)]
+    pub send: String,
+}
+
+impl LoginStep {
+    pub fn new(wait: &str, send: &str) -> Self {
+        LoginStep {
+            wait: wait.into(),
+            send: send.into(),
+        }
+    }
+
+    /// The usual two steps: user name, then password.
+    pub fn defaults() -> Vec<LoginStep> {
+        vec![
+            LoginStep::new("name", "{user}\n"),
+            LoginStep::new("password", "{password}\n"),
+        ]
+    }
 }
 
 /// How an entry connects.
@@ -118,7 +159,20 @@ impl Entry {
             charset: String::new(),
             ssh: false,
             ssh_user: String::new(),
+            login_user: String::new(),
+            login_steps: Vec::new(),
+            login_keyring: false,
         }
+    }
+
+    /// The keyring account for this entry's auto-login password:
+    /// `host:port user`.
+    pub fn keyring_account(&self) -> String {
+        format!(
+            "{} {}",
+            board_key(&self.address, self.port),
+            self.login_user.trim()
+        )
     }
 
     pub fn protocol(&self) -> Protocol {
@@ -270,6 +324,16 @@ pub struct Config {
     /// editors that redraw a prompt per line.
     #[serde(default = "paste_line_delay_default")]
     pub paste_line_delay_ms: u32,
+    /// Text typed by Alt+1 … Alt+0 (CONN-05); a line break is RETURN.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<String>,
+    /// Desktop notifications while NightCarrier is in the background
+    /// (TERM-20): when a download finishes.
+    #[serde(default = "yes")]
+    pub notify_downloads: bool,
+    /// … and when any of these words or phrases (comma-separated) arrive.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notify_words: String,
     /// Interface theme: "dark" or "light" (egui's built-in looks).
     #[serde(default = "theme_default")]
     pub theme: String,
@@ -400,6 +464,9 @@ impl Default for Config {
             paste_char_delay_ms: paste_char_delay_default(),
             paste_line_delay_ms: paste_line_delay_default(),
             theme: theme_default(),
+            macros: Vec::new(),
+            notify_downloads: true,
+            notify_words: String::new(),
             window_size: None,
             window_maximized: false,
             cursor_blink: true,
@@ -637,6 +704,21 @@ mod tests {
         e.ssh_user.clear();
         assert!(!e.to_ccgbbs().contains("ssh"));
         assert_eq!(e.protocol(), Protocol::Telnet);
+    }
+
+    #[test]
+    fn login_fields_only_written_when_set() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert_eq!(e.to_ccgbbs(), SAMPLE);
+        e.login_user = "GREG".into();
+        e.login_steps = LoginStep::defaults();
+        e.login_keyring = true;
+        let json = e.to_ccgbbs();
+        assert!(json.ends_with(
+            r#""loginUser":"GREG","loginSteps":[{"wait":"name","send":"{user}\n"},{"wait":"password","send":"{password}\n"}],"loginKeyring":true}"#
+        ), "{json}");
+        assert_eq!(Entry::from_ccgbbs(&json).unwrap(), e);
+        assert_eq!(e.keyring_account(), "bbs.example.org:6400 GREG");
     }
 
     #[test]

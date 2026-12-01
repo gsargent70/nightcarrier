@@ -23,6 +23,9 @@ impl App {
             .min_width(480.0)
             .collapsible(false)
             .resizable(false)
+            // Taller than small windows: scroll.
+            .vscroll(true)
+            .max_height(ctx.content_rect().height() - 60.0)
             .show(ctx, |ui| {
                 section(ui, "Display", |ui| changed |= self.display_settings(ui));
                 section(ui, "Machine", |ui| {
@@ -32,6 +35,12 @@ impl App {
                     changed |= self.transfer_settings(ui, &mut pick_dir)
                 });
                 section(ui, "Paste to BBS", |ui| changed |= self.paste_settings(ui));
+                section(ui, "Macros", |ui| {
+                    changed |= super::login::macro_settings(ui, &mut self.config.macros)
+                });
+                section(ui, "Notifications", |ui| {
+                    changed |= self.notify_settings(ui)
+                });
                 section(ui, "Session logs", |ui| {
                     changed |= self.log_settings(ui, &mut pick_log_dir)
                 });
@@ -113,6 +122,33 @@ impl App {
                     .changed();
             }
         });
+        ui.end_row();
+        changed
+    }
+
+    fn notify_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut changed = false;
+        ui.label("Downloads");
+        changed |= ui
+            .checkbox(
+                &mut self.config.notify_downloads,
+                "Notify when a download finishes",
+            )
+            .on_hover_text("Only while NightCarrier is in the background")
+            .changed();
+        ui.end_row();
+        ui.label("Words");
+        changed |= ui
+            .add(
+                egui::TextEdit::singleline(&mut self.config.notify_words)
+                    .hint_text("your name, page, chat")
+                    .desired_width(280.0),
+            )
+            .on_hover_text(
+                "Notify when a board sends any of these (separate them with commas; \
+                 case doesn't matter). Only while NightCarrier is in the background.",
+            )
+            .changed();
         ui.end_row();
         changed
     }
@@ -431,6 +467,7 @@ impl App {
         self.config.bell = d.bell;
         self.config.log_sessions = d.log_sessions;
         self.config.log_dir = d.log_dir;
+        self.config.notify_downloads = d.notify_downloads;
         for &(id, _) in machines::AVAILABLE {
             if self.config.font_choice(id) != FontChoice::Auto {
                 self.use_font_search(id);
