@@ -69,7 +69,7 @@ impl App {
                         Purpose::SaveSelection,
                         &format!("Save selection as {}", f.file_kind),
                         &format!("selection.{}", f.extensions[0]),
-                        Some(filter),
+                        &[filter],
                     ));
                 }
                 Some(_) => {}

@@ -19,12 +19,12 @@ pub enum Purpose {
     LoadBuffer,
     /// Save the Buffer to a file.
     SaveBuffer,
-    /// Add a `.ccgbbs` entry to the address book.
+    /// Add the entries in an address-book file (`.ncbook` or `.ccgbbs`).
     ImportEntry,
     /// Read a public BBS list (`syncterm.lst`) to import boards from.
     ImportList,
-    /// Write address-book entry `n` as a `.ccgbbs` file.
-    ExportEntry(usize),
+    /// Write address-book entries to a file.
+    Export(ExportScope),
     /// Save the selected cells as a SEQ file.
     SaveSelection,
     /// Choose a machine's font / character ROM (Settings).
@@ -33,20 +33,36 @@ pub enum Purpose {
     PickDownloadDir,
 }
 
+/// Which address-book entries an export writes (BOOK-10 / BOOK-11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExportScope {
+    /// Entry `n`.
+    Entry(usize),
+    /// Every entry for this machine profile.
+    Machine(&'static str),
+    /// The whole address book.
+    All,
+}
+
 /// A file-type filter: label and extensions (without dots).
 pub type Filter = (&'static str, &'static [&'static str]);
 
 pub const CCGBBS_FILES: Filter = ("CCGBBS files", &["ccgbbs"]);
+pub const NCBOOK_FILES: Filter = ("NightCarrier address books", &["ncbook"]);
+pub const BOOK_FILES: Filter = ("Address books and entries", &["ncbook", "ccgbbs"]);
 pub const BBS_LISTS: Filter = ("SyncTERM BBS lists", &["lst"]);
 pub const ROM_FILES: Filter = (
     "ROM and font files",
     &["bin", "rom", "fnt", "psf", "psfu", "gz"],
 );
 
-fn dialog(title: &str, filter: Option<Filter>) -> rfd::FileDialog {
+fn dialog(title: &str, filters: &[Filter]) -> rfd::FileDialog {
     let mut d = rfd::FileDialog::new().set_title(title);
-    if let Some((label, exts)) = filter {
-        d = d.add_filter(label, exts).add_filter("All files", &["*"]);
+    for (label, exts) in filters {
+        d = d.add_filter(*label, exts);
+    }
+    if !filters.is_empty() {
+        d = d.add_filter("All files", &["*"]);
     }
     d
 }
@@ -85,10 +101,10 @@ pub fn open_file(
     ctx: &egui::Context,
     purpose: Purpose,
     title: &str,
-    filter: Option<Filter>,
+    filters: &[Filter],
 ) -> Pending {
-    let title = title.to_string();
-    spawn(ctx, purpose, move || dialog(&title, filter).pick_file())
+    let (title, filters) = (title.to_string(), filters.to_vec());
+    spawn(ctx, purpose, move || dialog(&title, &filters).pick_file())
 }
 
 pub fn pick_folder(
@@ -112,10 +128,10 @@ pub fn save_file(
     purpose: Purpose,
     title: &str,
     name: &str,
-    filter: Option<Filter>,
+    filters: &[Filter],
 ) -> Pending {
-    let (title, name) = (title.to_string(), name.to_string());
+    let (title, name, filters) = (title.to_string(), name.to_string(), filters.to_vec());
     spawn(ctx, purpose, move || {
-        dialog(&title, filter).set_file_name(name).save_file()
+        dialog(&title, &filters).set_file_name(name).save_file()
     })
 }

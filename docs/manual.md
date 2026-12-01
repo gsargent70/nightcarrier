@@ -360,16 +360,32 @@ entry's details show its **Status**. Results last until you quit.
 The details also show when you **last called** each board ("3 hours ago",
 "yesterday", or the date for older calls). It's noted when a connection is
 made, by address and port, so it survives editing the entry, and it's kept
-in the settings file, not in the entry, so exported `.ccgbbs` files don't
-change.
+in the settings file, not in the entry, so exported entries don't change.
 
 ## Buffer and address book files
 
 - **Buffer → Load… / Save…** loads a PETSCII `.seq` file into the Buffer (then
   *Replay* it), or saves the Buffer, e.g. after *Stash*, to a file.
-- **Address Book → Import / Export** reads or writes a single entry as a
-  `.ccgbbs` file, a format other C64 terminal programs use too. Imported
-  C64 entries are written back out byte for byte.
+- **Address Book → Export** writes entries to a file:
+  - **This entry…**: the selected entry. A C64 entry is saved as a
+    `.ccgbbs` file by default, a format other C64 terminal programs use
+    too (imported C64 entries are written back out byte for byte). Other
+    machines' entries are saved as a NightCarrier address book
+    (`.ncbook`); you can pick either in the save dialog.
+  - **All *machine* entries…**: every entry in the selected entry's group,
+    such as all your Apple II boards, as one `.ncbook` file.
+  - **The whole address book…**: every entry, as one `.ncbook` file. Use it
+    to back up the address book or move it to another computer.
+- **Address Book → Import** reads an `.ncbook` file or a `.ccgbbs` entry
+  and adds its boards to the end of the address book. Boards already in the
+  book (the same address and port) are left out, so importing the same file
+  twice adds nothing; the status bar says how many were added and skipped.
+
+An `.ncbook` file keeps everything about each entry: its machine, colours,
+screenshot, protocol (raw, Telnet or SSH, with the SSH user name) and
+character set. Passwords are never in it, as NightCarrier never saves them.
+It's a JSON file, `{"nightcarrierAddressBook": 1, "entries": [...]}`, with
+each entry in the same layout as a `.ccgbbs` file.
 
 ## Settings
 
@@ -388,7 +404,7 @@ Everything is stored in
 or on Windows in `%APPDATA%\NightCarrier\config.json`.
 Address-book entries use the `.ccgbbs` format, so entries can be shared with
 other C64 terminal programs. Entries for machines other than the C64 add a
-`machine` field.
+`machine` field; to share those, export them as an `.ncbook` file.
 
 ## Known limitations
 

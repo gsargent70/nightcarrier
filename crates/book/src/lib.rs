@@ -9,6 +9,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub mod file;
 pub mod lists;
 
 use base64::Engine as _;

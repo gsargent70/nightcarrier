@@ -400,15 +400,45 @@ impl App {
                 {
                     *check = Some(None);
                 }
-                if ui.add_enabled(free, egui::Button::new("Import")).clicked() {
-                    *book_dialog = Some(Purpose::ImportEntry);
-                }
                 if ui
-                    .add_enabled(free && has, egui::Button::new("Export"))
+                    .add_enabled(free, egui::Button::new("Import"))
+                    .on_hover_text(
+                        "Add the boards in an address-book file (.ncbook) or a \
+                         .ccgbbs entry, leaving out boards already in the book",
+                    )
                     .clicked()
                 {
-                    *book_dialog = Some(Purpose::ExportEntry(self.selected));
+                    *book_dialog = Some(Purpose::ImportEntry);
                 }
+                let machine = self
+                    .config
+                    .address_book
+                    .get(self.selected)
+                    .map(|e| machines::resolve(&e.machine));
+                let any = !self.config.address_book.is_empty();
+                ui.add_enabled_ui(free && any, |ui| {
+                    ui.menu_button("Export", |ui| {
+                        if ui
+                            .add_enabled(has, egui::Button::new("This entry…"))
+                            .clicked()
+                        {
+                            *book_dialog = Some(Purpose::Export(ExportScope::Entry(self.selected)));
+                            ui.close();
+                        }
+                        if let Some(m) = machine
+                            && ui
+                                .button(format!("All {} entries…", machines::display_name(m)))
+                                .clicked()
+                        {
+                            *book_dialog = Some(Purpose::Export(ExportScope::Machine(m)));
+                            ui.close();
+                        }
+                        if ui.button("The whole address book…").clicked() {
+                            *book_dialog = Some(Purpose::Export(ExportScope::All));
+                            ui.close();
+                        }
+                    });
+                });
                 if ui
                     .add_enabled(free, egui::Button::new("Import list…"))
                     .on_hover_text(

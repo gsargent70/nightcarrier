@@ -33,7 +33,8 @@ running in emulators; the ANSI screen against tmux.
 - **File transfers:** XMODEM (CRC, checksum and 1K), Punter for the C64,
   and ZMODEM, whose batch downloads start by themselves.
 - **Address book** with screenshot previews, one group per machine, a
-  filter, and import/export of `.ccgbbs` entries.
+  filter, and import/export of one entry, a machine's group or the whole
+  book (NightCarrier's `.ncbook` files, or `.ccgbbs` for C64 entries).
 - **Raw, Telnet or SSH** per entry: raw by default, as PETSCII boards
   expect; Telnet with binary mode, terminal type and window size; SSH for
   boards that offer it, with host-key checks and a password that's never
@@ -165,7 +166,7 @@ MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
 | `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
 | `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), Punter and ZMODEM (batch receive, send) | none |
 | `crates/telnet` (`nightcarrier-telnet`) | Sans-IO Telnet client codec: IAC escaping, option negotiation (BINARY, SGA, ECHO, TTYPE, NAWS) | none |
-| `crates/book` (`nightcarrier-book`) | Address book (`.ccgbbs`-compatible), config | serde, base64 |
+| `crates/book` (`nightcarrier-book`) | Address book (`.ccgbbs`-compatible, and `.ncbook` files of many entries), config | serde, base64 |
 | `crates/fuzz` (`nightcarrier-fuzz`) | Fuzzer for everything that reads BBS data or files (`docs/fuzzing.md`) | all of the above |
 | `app` (`nightcarrier`) | egui/eframe GUI: raw TCP and SSH sessions, terminal view, address book, replay | eframe, russh (SSH, with ring), tokio |
 

@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Address-book files for every machine: **Export** can now save one entry,
+  all the entries for a machine (such as all your Amiga boards) or the whole
+  address book to a NightCarrier address book (`.ncbook`), and **Import**
+  reads those as well as `.ccgbbs` entries. Imports leave out boards that
+  are already in the address book.
 - Apple II: two new machines, **Apple II (40 columns)** and **Apple II (80
   columns)**, for GBBS, Warp Six and ProLine boards. High-bit text, inverse
   video and MouseText show as on a IIe or IIc, with a built-in font or the

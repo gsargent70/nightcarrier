@@ -50,6 +50,17 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       `syncterm.lst`: the machine guesses look sensible and a few of the
       imported boards connect.
 
+### BOOK-10 / BOOK-11: address-book files (#14)
+
+- [ ] Open **Export** in the address book: the menu shows **This entry…**,
+      **All *machine* entries…** and **The whole address book…**, and the
+      save dialog suggests `.ccgbbs` for a C64 entry and `.ncbook` for the
+      rest.
+- [ ] Export the whole address book, import it into NightCarrier on
+      another computer (or on Windows), and check the screenshots,
+      colours and SSH users came across.
+- [ ] Import a `.ccgbbs` file made by another C64 terminal program.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

@@ -90,8 +90,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-07 | List grouped by machine, with a filter | S | Done v1.0.0 | |
 | BOOK-08 | Resizable entry list, long names truncated | S | Done v1.0.0 | |
 | BOOK-09 | Quick connect with its own machine choice | S | Done v1.0.0 | |
-| BOOK-10 | Import / export entries for every machine (Atari, ANSI / PC, Amiga, Viewdata and the Commodores) in NightCarrier's own address-book file format; `.ccgbbs` stays for exchanging C64 entries with other C64 terminal programs | M | Planned | Requested 2026-11-27 |
-| BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Planned | Uses BOOK-10's format. Requested 2026-11-27 |
+| BOOK-10 | Import / export entries for every machine (Atari, ANSI / PC, Amiga, Viewdata and the Commodores) in NightCarrier's own address-book file format; `.ccgbbs` stays for exchanging C64 entries with other C64 terminal programs | M | Done (unreleased, #14) | Requested 2026-11-27. `.ncbook`: JSON with the `.ccgbbs` fields per entry; a C64 entry still exports as `.ccgbbs` by default |
+| BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Done (unreleased, #14) | Uses BOOK-10's format. Requested 2026-11-27. Duplicates are boards with the same address and port; incomplete entries are skipped too |
 | BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Done (unreleased, #9) | Was IDEA-22. Connects and hangs up at once; last-called times are kept in the config, by host and port |
 | BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Done (unreleased, #10) | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
 

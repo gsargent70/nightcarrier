@@ -9,7 +9,7 @@ use nightcarrier_book::{Config, Entry, Protocol};
 use nightcarrier_core::{ExportFormat, Key, KeyEvent, Machine, Mods, Screen};
 use nightcarrier_transfer::{Kind, Status, Transfer, punter};
 
-use crate::dialogs::{self, Pending, Purpose};
+use crate::dialogs::{self, ExportScope, Pending, Purpose};
 use crate::downloads::{self, Autostart, Detector};
 use crate::keys;
 use crate::machines;
@@ -817,7 +817,7 @@ impl App {
             ctx,
             Purpose::Send(kind),
             kind.label(),
-            None,
+            &[],
         ));
     }
 
@@ -830,7 +830,7 @@ impl App {
             Purpose::SaveReceived,
             "Save Received As",
             self.received_name,
-            None,
+            &[],
         ));
     }
 
@@ -860,7 +860,7 @@ impl App {
             Purpose::SaveSelection => self.save_selection(&path),
             Purpose::ImportEntry => self.import_entry(&path),
             Purpose::ImportList => self.open_list(&path),
-            Purpose::ExportEntry(i) => self.export_entry(i, &path),
+            Purpose::Export(scope) => self.export_entries(scope, &path),
             Purpose::PickFont(m) => self.choose_font(m, &path),
             Purpose::PickDownloadDir => self.choose_download_dir(&path),
         }
@@ -879,7 +879,7 @@ impl App {
                     ctx,
                     purpose,
                     &format!("Load a {} into the buffer", f.file_kind),
-                    Some((f.file_kind, f.extensions)),
+                    &[(f.file_kind, f.extensions)],
                 )
             }
             Purpose::SaveBuffer => {
@@ -889,20 +889,20 @@ impl App {
                     purpose,
                     "Save Buffer As",
                     &format!("buffer.{}", f.extensions[0]),
-                    Some((f.file_kind, f.extensions)),
+                    &[(f.file_kind, f.extensions)],
                 )
             }
             Purpose::ImportEntry => dialogs::open_file(
                 ctx,
                 purpose,
-                "Import address-book entry",
-                Some(CCGBBS_FILES),
+                "Import address-book entries (.ncbook or .ccgbbs)",
+                &[dialogs::BOOK_FILES],
             ),
             Purpose::ImportList => dialogs::open_file(
                 ctx,
                 purpose,
                 "Import a BBS list (syncterm.lst)",
-                Some(dialogs::BBS_LISTS),
+                &[dialogs::BBS_LISTS],
             ),
             Purpose::PickDownloadDir => dialogs::pick_folder(
                 ctx,
@@ -924,21 +924,39 @@ impl App {
                     "c128" => "Choose a C128 character ROM (8 KiB)",
                     _ => "Choose a C64 character ROM (4 KiB)",
                 },
-                Some(dialogs::ROM_FILES),
+                &[dialogs::ROM_FILES],
             ),
-            Purpose::ExportEntry(i) => {
-                let name = self
-                    .config
-                    .address_book
-                    .get(i)
-                    .map_or("entry".to_string(), |e| file_stem(&e.name));
-                dialogs::save_file(
-                    ctx,
-                    purpose,
-                    "Save Entry As",
-                    &format!("{name}.ccgbbs"),
-                    Some(CCGBBS_FILES),
-                )
+            Purpose::Export(scope) => {
+                let (title, name, c64_entry) = match scope {
+                    ExportScope::Entry(i) => {
+                        let e = self.config.address_book.get(i);
+                        (
+                            "Export entry".to_string(),
+                            e.map_or("entry".to_string(), |e| file_stem(&e.name)),
+                            e.is_some_and(|e| machines::resolve(&e.machine) == "c64"),
+                        )
+                    }
+                    ExportScope::Machine(m) => (
+                        format!("Export all {} entries", machines::display_name(m)),
+                        file_stem(machines::display_name(m)),
+                        false,
+                    ),
+                    ExportScope::All => (
+                        "Export the address book".to_string(),
+                        "nightcarrier-address-book".to_string(),
+                        false,
+                    ),
+                };
+                // A single C64 entry defaults to .ccgbbs, which other C64
+                // terminal programs read; everything else to .ncbook.
+                let (ext, filters): (&str, &[dialogs::Filter]) = if c64_entry {
+                    ("ccgbbs", &[CCGBBS_FILES, dialogs::NCBOOK_FILES])
+                } else if matches!(scope, ExportScope::Entry(_)) {
+                    ("ncbook", &[dialogs::NCBOOK_FILES, CCGBBS_FILES])
+                } else {
+                    ("ncbook", &[dialogs::NCBOOK_FILES])
+                };
+                dialogs::save_file(ctx, purpose, &title, &format!("{name}.{ext}"), filters)
             }
             _ => return,
         });
@@ -970,28 +988,73 @@ impl App {
         };
     }
 
+    /// Add the entries in an `.ncbook` or `.ccgbbs` file, leaving out
+    /// boards already in the address book.
     fn import_entry(&mut self, path: &std::path::Path) {
+        use nightcarrier_book::file;
         let parsed = std::fs::read_to_string(path)
             .map_err(|e| e.to_string())
-            .and_then(|s| Entry::from_ccgbbs(&s).map_err(|e| e.to_string()));
-        match parsed {
-            Ok(entry) => {
-                self.status = format!("Imported \"{}\"", entry.name);
-                self.config.address_book.push(entry);
-                self.selected = self.config.address_book.len() - 1;
-                self.preview = None;
-                self.save_config();
+            .and_then(|s| file::read_entries(&s));
+        let entries = match parsed {
+            Ok(entries) => entries,
+            Err(e) => {
+                self.status = format!("{}: {e}", path.display());
+                return;
             }
-            Err(e) => self.status = format!("{}: not a valid .ccgbbs file ({e})", path.display()),
+        };
+        let single = (entries.len() == 1).then(|| entries[0].name.clone());
+        let before = self.config.address_book.len();
+        let result = file::add_entries(&mut self.config.address_book, entries);
+        self.status = match (&single, result.added) {
+            (Some(name), 1) => format!("Imported \"{name}\""),
+            (Some(name), _) if result.duplicates == 1 => {
+                format!("\"{name}\" is already in the address book")
+            }
+            _ => result.describe(),
+        };
+        if result.added > 0 {
+            self.selected = before;
+            self.preview = None;
+            self.save_config();
         }
     }
 
-    fn export_entry(&mut self, index: usize, path: &std::path::Path) {
-        let Some(entry) = self.config.address_book.get(index) else {
+    /// The entries an export of `scope` writes.
+    fn export_list(&self, scope: ExportScope) -> Vec<Entry> {
+        let book = &self.config.address_book;
+        match scope {
+            ExportScope::Entry(i) => book.get(i).cloned().into_iter().collect(),
+            ExportScope::Machine(m) => book
+                .iter()
+                .filter(|e| machines::resolve(&e.machine) == m)
+                .cloned()
+                .collect(),
+            ExportScope::All => book.clone(),
+        }
+    }
+
+    /// Write entries to `path`: one entry to a `.ccgbbs` path as `.ccgbbs`,
+    /// anything else as an `.ncbook` address book.
+    fn export_entries(&mut self, scope: ExportScope, path: &std::path::Path) {
+        let entries = self.export_list(scope);
+        if entries.is_empty() {
+            self.status = "Nothing to export.".into();
             return;
+        }
+        let ccgbbs = entries.len() == 1
+            && path
+                .extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("ccgbbs"));
+        let text = if ccgbbs {
+            entries[0].to_ccgbbs()
+        } else {
+            nightcarrier_book::file::to_ncbook(&entries)
         };
-        self.status = match std::fs::write(path, entry.to_ccgbbs()) {
-            Ok(()) => format!("Exported \"{}\" to {}", entry.name, path.display()),
+        self.status = match std::fs::write(path, text) {
+            Ok(()) if entries.len() == 1 => {
+                format!("Exported \"{}\" to {}", entries[0].name, path.display())
+            }
+            Ok(()) => format!("Exported {} entries to {}", entries.len(), path.display()),
             Err(e) => format!("{}: {e}", path.display()),
         };
     }
@@ -1194,11 +1257,21 @@ impl App {
             }
             ("export", index) => match index.parse() {
                 Ok(i) => {
-                    self.export_entry(i, std::path::Path::new(rest));
+                    self.export_entries(ExportScope::Entry(i), std::path::Path::new(rest));
                     self.status.clone()
                 }
                 Err(e) => format!("error: {e}"),
             },
+            ("export-machine", id) => {
+                let m = machines::resolve(id);
+                self.export_entries(ExportScope::Machine(m), std::path::Path::new(rest));
+                self.status.clone()
+            }
+            ("export-all", _) => {
+                let path = command.split_once(' ').map_or("", |(_, p)| p);
+                self.export_entries(ExportScope::All, std::path::Path::new(path));
+                self.status.clone()
+            }
             ("book", _) => self
                 .config
                 .address_book

@@ -14,7 +14,8 @@
 //! - `type HEX…`                    → transmit bytes (as if typed)
 //! - `paste TEXT`                   → Paste to BBS (`\n` = line break)
 //! - `buffer` / `buffer-load PATH` / `buffer-save PATH`
-//! - `book` / `import PATH` / `export INDEX PATH` (address book)
+//! - `book` / `import PATH` (`.ncbook` or `.ccgbbs`) / `export INDEX PATH` /
+//!   `export-machine ID PATH` / `export-all PATH` (address book)
 //! - `show keys` (Help → Keyboard)
 //! - `show settings` / `close settings`; `settings-machine ID` (pick the
 //!   machine Settings shows); `font ID auto|builtin|PATH` (as if
