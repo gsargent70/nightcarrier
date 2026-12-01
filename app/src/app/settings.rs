@@ -100,6 +100,19 @@ impl App {
             changed = true;
         }
         ui.end_row();
+        ui.label("Modem speed");
+        egui::ComboBox::from_id_salt("baud")
+            .selected_text(baud_label(self.config.baud))
+            .show_ui(ui, |ui| {
+                for b in [0u32, 300, 1200, 2400, 9600, 19200] {
+                    changed |= ui
+                        .selectable_value(&mut self.config.baud, b, baud_label(b))
+                        .changed();
+                }
+            })
+            .response
+            .on_hover_text("Show incoming text at a modem's speed, for the original feel");
+        ui.end_row();
         ui.label("Cursor");
         changed |= ui
             .checkbox(&mut self.config.cursor_blink, "Blinking")
@@ -221,7 +234,7 @@ impl App {
         ui.label("Scale");
         ui.horizontal(|ui| {
             let mut scale = self.config.scale_for(id);
-            for s in [1u8, 2, 3, 4] {
+            for s in [1u8, 2, 3, 4, 5, 8] {
                 if ui.radio_value(&mut scale, s, format!("{s}×")).clicked() {
                     self.config.set_scale(id, s);
                     *changed = true;
@@ -464,6 +477,7 @@ impl App {
         self.config.paste_line_delay_ms = d.paste_line_delay_ms;
         self.config.theme = d.theme;
         self.config.cursor_blink = d.cursor_blink;
+        self.config.baud = d.baud;
         self.config.bell = d.bell;
         self.config.log_sessions = d.log_sessions;
         self.config.log_dir = d.log_dir;
@@ -527,6 +541,15 @@ impl App {
                 self.font_info = info;
             }
         }
+    }
+}
+
+/// "Off" or "2400 baud".
+fn baud_label(baud: u32) -> String {
+    if baud == 0 {
+        "Off (as fast as it arrives)".into()
+    } else {
+        format!("{baud} baud")
     }
 }
 

@@ -5,6 +5,12 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Edit → Save screen as PNG…**: the screen as a picture, in the
+  machine's own colours and font.
+- Modem-speed emulation (300–19200 baud) in Settings, for the original
+  feel.
+- 5× and 8× display scales.
+- VT52 family: reverse video now shows (Kaypro and Atari ST).
 - New machines: **MSX (40 columns)** and **MSX (80 columns)**, with the
   international MSX character set and your BIOS ROM's font or a built-in
   one.

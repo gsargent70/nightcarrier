@@ -27,6 +27,7 @@ mod probe;
 mod render;
 mod secrets;
 mod session_log;
+mod snapshot;
 mod ssh;
 mod watch;
 

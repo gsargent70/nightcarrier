@@ -359,6 +359,12 @@ or a port the board lists. Choose **SSH**, or use
   - **Select screen** (Alt+A)
   - **Clear selection**
 
+## Saving the screen as a picture
+
+**Edit → Save screen as PNG…** saves what's on the screen as a PNG image in
+the machine's own colours and font, at the display scale, without the
+cursor: handy for sharing BBS art.
+
 ## Finding text
 
 **Edit → Find…** (Alt+F) opens a find bar above the terminal. It searches
@@ -512,6 +518,14 @@ address book and keyboard choices.
 
 **Theme** switches the interface between egui's Dark (the default) and
 Light looks. The terminal itself always uses the machine's own colours.
+
+**Modem speed**: choose 300 to 19200 baud to see incoming text arrive as
+it did over a modem (a tenth of the baud rate in characters a second);
+**Off** shows it as fast as it arrives. File transfers always run at full
+speed.
+
+**Scale**: each machine can be shown at 1×, 2×, 3×, 4×, 5× or 8× (View
+menu or Settings), for small screens on large monitors.
 
 **Cursor**: the cursor blinks unless you untick **Blinking**. It stays
 visible while text arrives or you type, and starts blinking again

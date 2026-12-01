@@ -29,6 +29,8 @@ pub enum Purpose {
     Export(ExportScope),
     /// Save the selected cells as a SEQ file.
     SaveSelection,
+    /// Save the screen as a PNG (EDIT-10).
+    SavePng,
     /// Choose a machine's font / character ROM (Settings).
     PickFont(&'static str),
     /// Choose the ZMODEM download folder (Settings).
@@ -51,6 +53,7 @@ pub enum ExportScope {
 /// A file-type filter: label and extensions (without dots).
 pub type Filter = (&'static str, &'static [&'static str]);
 
+pub const PNG_FILES: Filter = ("PNG images", &["png"]);
 pub const CCGBBS_FILES: Filter = ("CCGBBS files", &["ccgbbs"]);
 pub const NCBOOK_FILES: Filter = ("NightCarrier address books", &["ncbook"]);
 pub const BOOK_FILES: Filter = ("Address books and entries", &["ncbook", "ccgbbs"]);

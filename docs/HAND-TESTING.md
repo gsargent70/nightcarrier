@@ -145,6 +145,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] If you have an MSX BIOS ROM, choose it in Settings: the text
       switches to the MSX's own 6-pixel font.
 
+### EDIT-10, TERM-10, TERM-17: PNG, scales, modem speed (#23)
+
+- [ ] **Edit → Save screen as PNG…** on a colourful board (C64 and ANSI
+      art): the picture matches the screen.
+- [ ] View → 5× and 8× on a big monitor.
+- [ ] Settings → Modem speed 2400 on an ANSI art board: the art draws in
+      like it used to; a download still runs at full speed.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

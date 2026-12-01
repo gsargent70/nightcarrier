@@ -195,6 +195,11 @@ pub struct App {
     drag_hover: bool,
     /// This session's log, when logging is on (EDIT-08).
     log: Option<SessionLog>,
+    /// Received text waiting to be shown at the modem speed (TERM-17).
+    display_queue: std::collections::VecDeque<u8>,
+    /// When the queue last released text, and the fraction of a byte owed.
+    display_last: Instant,
+    display_credit: f64,
     /// This session's auto-login, while it runs (CONN-05).
     login: Option<login::AutoLogin>,
     /// Recent board output, for prompts and notification words.
@@ -302,6 +307,9 @@ impl App {
             dropped_file: None,
             drag_hover: false,
             log: None,
+            display_queue: std::collections::VecDeque::new(),
+            display_last: Instant::now(),
+            display_credit: 0.0,
             login: None,
             watcher: Watcher::default(),
             word_times: HashMap::new(),
@@ -361,6 +369,7 @@ impl App {
 
     fn reset_screen(&mut self) {
         self.selection = None;
+        self.display_queue.clear();
         self.screen = self.machine.new_screen(self.config.fixed_screen);
         self.machine.reset();
     }
@@ -580,11 +589,19 @@ impl App {
                             self.status = format!("Session log stopped: {e}");
                             self.log = None;
                         }
-                        self.machine.feed(&bytes[..shown], &mut self.screen);
+                        if self.config.baud > 0 || !self.display_queue.is_empty() {
+                            // Shown at the modem speed by show_queued().
+                            if self.display_queue.is_empty() {
+                                self.display_last = now;
+                            }
+                            self.display_queue.extend(&bytes[..shown]);
+                        } else {
+                            self.machine.feed(&bytes[..shown], &mut self.screen);
+                            // e.g. ANSI cursor-position reports.
+                            outgoing.extend(self.machine.take_reply());
+                        }
                         seen.extend_from_slice(&bytes[..shown]);
                         self.cursor_activity = now;
-                        // e.g. ANSI cursor-position reports.
-                        outgoing.extend(self.machine.take_reply());
                         if let Some((what, at)) = found {
                             autostart = Some((what, bytes[at..].to_vec()));
                         }
@@ -1093,6 +1110,7 @@ impl App {
             Purpose::LoadBuffer => self.load_buffer(&path),
             Purpose::SaveBuffer => self.save_buffer(&path),
             Purpose::SaveSelection => self.save_selection(&path),
+            Purpose::SavePng => self.save_png(&path),
             Purpose::ImportEntry => self.import_entry(&path),
             Purpose::ImportList => self.open_list(&path),
             Purpose::Export(scope) => self.export_entries(scope, &path),
@@ -1139,6 +1157,13 @@ impl App {
                 purpose,
                 "Import a BBS list (syncterm.lst)",
                 &[dialogs::BBS_LISTS],
+            ),
+            Purpose::SavePng => dialogs::save_file(
+                ctx,
+                purpose,
+                "Save screen as PNG",
+                &format!("{}.png", file_stem(self.machine.name())),
+                &[dialogs::PNG_FILES],
             ),
             Purpose::PickDownloadDir => dialogs::pick_folder(
                 ctx,
@@ -1204,6 +1229,24 @@ impl App {
             }
             _ => return,
         });
+    }
+
+    /// Save the screen as a PNG at the display scale (EDIT-10).
+    fn save_png(&mut self, path: &std::path::Path) {
+        let scale = usize::from(self.config.scale_for(&self.machine_id));
+        let Some(img) = crate::snapshot::render(&self.screen, self.machine.as_ref(), scale) else {
+            self.status = "No font to draw the screen with.".into();
+            return;
+        };
+        self.status = match std::fs::write(path, crate::snapshot::png(&img)) {
+            Ok(()) => format!(
+                "Saved the screen ({}×{}) to {}",
+                img.width,
+                img.height,
+                path.display()
+            ),
+            Err(e) => format!("{}: {e}", path.display()),
+        };
     }
 
     fn load_buffer(&mut self, path: &std::path::Path) {
@@ -1551,6 +1594,21 @@ impl App {
                     self.config.window_size, self.config.window_maximized
                 ),
             },
+            ("png", _) => {
+                let path = command.split_once(' ').map_or("", |(_, p)| p);
+                self.save_png(std::path::Path::new(path));
+                self.status.clone()
+            }
+            ("baud", rate) => {
+                if let Ok(b) = rate.parse() {
+                    self.config.baud = b;
+                }
+                format!(
+                    "baud={}|queued={}",
+                    self.config.baud,
+                    self.display_queue.len()
+                )
+            }
             ("quit", _) => {
                 self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 "ok".into()
@@ -2095,6 +2153,16 @@ impl App {
                         self.open_find();
                         ui.close();
                     }
+                    if ui
+                        .add_enabled(
+                            self.dialog.is_none(),
+                            egui::Button::new("Save screen as PNG…"),
+                        )
+                        .clicked()
+                    {
+                        self.open_dialog(ctx, Purpose::SavePng);
+                        ui.close();
+                    }
                     ui.separator();
                     let has = self.selection.is_some_and(|s| !s.is_empty());
                     let native = self.machine.native_format();
@@ -2105,7 +2173,7 @@ impl App {
                 ui.menu_button("View", |ui| {
                     ui.weak(format!("Scale ({})", self.machine.name()));
                     let mut scale = self.config.scale_for(&self.machine_id);
-                    for s in [1u8, 2, 3, 4] {
+                    for s in [1u8, 2, 3, 4, 5, 8] {
                         if ui.radio_value(&mut scale, s, format!("{s}×")).clicked() {
                             self.config.set_scale(&self.machine_id, s);
                             self.save_config();
@@ -2303,6 +2371,37 @@ impl App {
                 });
             });
         });
+    }
+
+    /// Show queued text at the modem speed (TERM-17): `baud / 10` bytes a
+    /// second (8 data bits, a start and a stop bit).
+    fn show_queued(&mut self, ctx: &egui::Context) {
+        if self.display_queue.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        let n = if self.config.baud == 0 {
+            self.display_queue.len() // turned off: show the rest
+        } else {
+            let cps = f64::from(self.config.baud) / 10.0;
+            self.display_credit += now.duration_since(self.display_last).as_secs_f64() * cps;
+            let n = self.display_credit.floor() as usize;
+            self.display_credit -= n as f64;
+            n.min(self.display_queue.len())
+        };
+        self.display_last = now;
+        if n > 0 {
+            let bytes: Vec<u8> = self.display_queue.drain(..n).collect();
+            self.machine.feed(&bytes, &mut self.screen);
+            let reply = self.machine.take_reply();
+            self.send_raw(&reply);
+            self.cursor_activity = now;
+        }
+        if !self.display_queue.is_empty() {
+            ctx.request_repaint_after(Duration::from_millis(16));
+        } else {
+            self.display_credit = 0.0;
+        }
     }
 
     /// The board rang the bell: flash the screen, and ask for attention
@@ -2601,6 +2700,7 @@ impl eframe::App for App {
         self.step_transfer(ctx);
         self.step_paste(ctx);
         self.step_replay(ctx);
+        self.show_queued(ctx);
         if self.machine.take_bell() {
             self.ring_bell(ctx);
         }

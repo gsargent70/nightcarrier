@@ -25,6 +25,9 @@ fn c64() -> String {
 fn is_false(b: &bool) -> bool {
     !*b
 }
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
 fn is_c64(m: &str) -> bool {
     m == "c64"
 }
@@ -350,6 +353,10 @@ pub struct Config {
     /// The window was maximised when NightCarrier last closed.
     #[serde(default, skip_serializing_if = "is_false")]
     pub window_maximized: bool,
+    /// Show incoming text at this many bits per second, as a modem would
+    /// (0: as fast as it arrives; TERM-17).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub baud: u32,
     /// The cursor blinks (TERM-11).
     #[serde(default = "yes")]
     pub cursor_blink: bool,
@@ -376,6 +383,9 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ssh_host_keys: std::collections::BTreeMap<String, String>,
 }
+
+/// The largest display scale (TERM-10).
+pub const MAX_SCALE: u8 = 8;
 
 /// The key that identifies a board: `host:port`, the host in lower case.
 pub fn board_key(address: &str, port: u16) -> String {
@@ -475,6 +485,7 @@ impl Default for Config {
             macros: Vec::new(),
             notify_downloads: true,
             notify_words: String::new(),
+            baud: 0,
             window_size: None,
             window_maximized: false,
             cursor_blink: true,
@@ -541,11 +552,16 @@ impl Config {
         } else {
             self.scale
         };
-        self.scales.get(id).copied().unwrap_or(fallback).clamp(1, 4)
+        self.scales
+            .get(id)
+            .copied()
+            .unwrap_or(fallback)
+            .clamp(1, MAX_SCALE)
     }
 
     pub fn set_scale(&mut self, id: &str, scale: u8) {
-        self.scales.insert(id.to_string(), scale.clamp(1, 4));
+        self.scales
+            .insert(id.to_string(), scale.clamp(1, MAX_SCALE));
     }
 
     /// The font file chosen in Settings for machine `id`, if any.

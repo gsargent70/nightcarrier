@@ -108,14 +108,14 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-07 | Menus that follow the current machine | S | Done v1.0.0 | |
 | TERM-08 | Dark / Light theme | S | Done v1.0.0 | |
 | TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have |
-| TERM-10 | 5× and 8× scaling | S | Idea | README nice-to-have |
+| TERM-10 | 5× and 8× scaling | S | Done (unreleased, #23) | View menu and Settings |
 | TERM-11 | Cursor blink | S | Done (unreleased, #16) | 400 ms on and off, restarting on output or typing; Settings → Display |
 | TERM-12 | Bell | S | Done (unreleased, #16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
 | TERM-13 | Remember the window size | S | Done (unreleased, #16) | Maximised state only on Windows (Hyprland calls floating windows maximised); tiling window managers choose the size themselves |
 | TERM-14 | Built-in font for the Commodore machines (Unscii, public domain), so no ROMs are needed; a Built-in choice in Settings | M | Done v1.0.0 | Was IDEA-05. Found ROMs stay the default. Line art and shades adjusted for PETSCII |
 | TERM-15 | Built-in fonts for the Atari, ANSI / PC and Amiga | M | Done v1.0.0 | Was IDEA-05. From Unscii; our own ATASCII ESC symbol and four CP437 glyphs (☼ ⌂ ∙ ⌐) |
 | TERM-16 | Scrollback keeps the most recent 100,000 rows, so a long or flooding session can't use unbounded memory | S | Done v1.0.0 | A selection moves with its text |
-| TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Idea | Was IDEA-15. |
+| TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Done (unreleased, #23) | Was IDEA-15. Settings → Display → Modem speed; transfers unaffected |
 | TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Idea | Was IDEA-16. |
 | TERM-19 | Several sessions at once, in tabs | L | Idea | Was IDEA-25. |
 | TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done (unreleased, #18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
@@ -133,7 +133,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | EDIT-07 | Replay a `.seq` file from the command line | S | Done v1.0.0 | |
 | EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Done (unreleased, #16) | Was IDEA-11. Off by default; what reaches the screen, one file per session, named after the board and the UTC time |
 | EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Done (unreleased, #16) | Was IDEA-12. Alt+F; newest match first; matches don't span rows |
-| EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Idea | Was IDEA-13. |
+| EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Done (unreleased, #23) | Was IDEA-13. Edit menu; drawn from the cells with the machine font, uncompressed PNG with no new crate |
 | EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Idea | Was IDEA-14. |
 
 ## 6. File transfers (XFER)
@@ -208,7 +208,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    MACH-13 (Atari ST, done in #21), MACH-15 (MSX, done in #22). MACH-23 (Apple oracle) whenever Apple IIe
    ROMs are at hand.
 4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
-   emulation), TERM-10 (5× and 8×), EDIT-11 (art viewer, which can reuse
+   emulation), TERM-10 (5× and 8×), done in #23; EDIT-11 (art viewer, which can reuse
    EDIT-08's logs), TERM-18 (CRT look).
 5. **More platforms:** SET-10 (Flatpak), then SET-12 (macOS).
 6. **Large or niche, when wanted:** TERM-19 (tabs; it reshapes the app's
