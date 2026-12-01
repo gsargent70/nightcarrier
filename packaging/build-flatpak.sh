@@ -16,8 +16,12 @@ mkdir -p "$WORK"
 cp packaging/flatpak/* "$WORK/"
 cp "$TAR" "$WORK/nightcarrier-linux.tar.gz"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y --noninteractive flathub org.flatpak.Builder
-flatpak run --filesystem="$PWD" org.flatpak.Builder --user --install-deps-from=flathub \
+RUNTIME=$(sed -n "s/^runtime-version: '\(.*\)'/\1/p" "packaging/flatpak/$APP.yml")
+flatpak install --user -y --noninteractive flathub org.flatpak.Builder \
+    "org.freedesktop.Platform//$RUNTIME" "org.freedesktop.Sdk//$RUNTIME"
+# The builder runs in its own sandbox and talks to the host's flatpak over
+# the session bus, which CI machines don't have: give it one.
+dbus-run-session -- flatpak run --filesystem="$PWD" org.flatpak.Builder --user \
     --force-clean --repo="$PWD/$WORK/repo" "$PWD/$WORK/build" "$PWD/$WORK/$APP.yml"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$WORK/repo" "dist/nightcarrier-$VER-x86_64.flatpak" "$APP"
