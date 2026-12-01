@@ -68,6 +68,8 @@ palette and character ROM.
 
 ## Apple II
 
+Done in MACH-11 (`docs/apple2-spec.md`).
+
 - **Callers saw:** 40×24 or 80×24 text, upper case only on older models,
   and inverse and MouseText on the IIe and IIgs. Clients such as ProTERM
   added their own emulation.

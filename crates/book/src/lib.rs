@@ -68,6 +68,35 @@ pub struct Entry {
     /// written only when set.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub charset: String,
+    /// Connect over SSH (it takes precedence over `telnet`). NightCarrier's
+    /// own field; written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ssh: bool,
+    /// The SSH user name; empty means "ask when connecting". The password
+    /// is never stored. NightCarrier's own field; written only when set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ssh_user: String,
+}
+
+/// How an entry connects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Protocol {
+    /// A plain byte stream (PETSCII boards, tcpser).
+    Raw,
+    Telnet,
+    Ssh,
+}
+
+impl Protocol {
+    pub const ALL: [Protocol; 3] = [Protocol::Raw, Protocol::Telnet, Protocol::Ssh];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Protocol::Raw => "Raw",
+            Protocol::Telnet => "Telnet",
+            Protocol::Ssh => "SSH",
+        }
+    }
 }
 
 impl Entry {
@@ -86,7 +115,24 @@ impl Entry {
             machine: c64(),
             telnet: false,
             charset: String::new(),
+            ssh: false,
+            ssh_user: String::new(),
         }
+    }
+
+    pub fn protocol(&self) -> Protocol {
+        if self.ssh {
+            Protocol::Ssh
+        } else if self.telnet {
+            Protocol::Telnet
+        } else {
+            Protocol::Raw
+        }
+    }
+
+    pub fn set_protocol(&mut self, p: Protocol) {
+        self.ssh = p == Protocol::Ssh;
+        self.telnet = p == Protocol::Telnet;
     }
 
     pub fn screenshot_bytes(&self) -> Result<Vec<u8>, base64::DecodeError> {
@@ -182,6 +228,9 @@ pub struct Config {
     /// Explicit Atari font: a 1 KiB `.fnt` or an OS ROM (otherwise searched).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atari_font: Option<PathBuf>,
+    /// Explicit Apple II video ROM, for both Apple IIs (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apple2_rom: Option<PathBuf>,
     /// Explicit PC font for ANSI: a console .psf(.gz) or raw dump.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ansi_font: Option<PathBuf>,
@@ -226,6 +275,10 @@ pub struct Config {
     /// unchanged.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub last_called: std::collections::BTreeMap<String, u64>,
+    /// The SSH host key trusted for each board, keyed by [`board_key`]:
+    /// its type and SHA-256 fingerprint, e.g. `ssh-ed25519 SHA256:…`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub ssh_host_keys: std::collections::BTreeMap<String, String>,
 }
 
 /// The key that identifies a board: `host:port`, the host in lower case.
@@ -292,6 +345,7 @@ impl Default for Config {
             zmodem_auto: true,
             c64_chargen: None,
             atari_font: None,
+            apple2_rom: None,
             ansi_font: None,
             amiga_font: None,
             vic20_chargen: None,
@@ -305,13 +359,18 @@ impl Default for Config {
             theme: theme_default(),
             address_book: default_book(),
             last_called: Default::default(),
+            ssh_host_keys: Default::default(),
         }
     }
 }
 
 /// Both PETs share one font setting.
 fn font_key(id: &str) -> &str {
-    if id == "pet80" { "pet" } else { id }
+    match id {
+        "pet80" => "pet",
+        "apple2-80" => "apple2",
+        _ => id,
+    }
 }
 
 /// Which font a machine should use, as chosen in Settings.
@@ -364,6 +423,7 @@ impl Config {
     pub fn font_path(&self, id: &str) -> Option<&std::path::Path> {
         match id {
             "atari" => self.atari_font.as_deref(),
+            "apple2" | "apple2-80" => self.apple2_rom.as_deref(),
             "ansi" => self.ansi_font.as_deref(),
             "amiga" => self.amiga_font.as_deref(),
             "vic20" => self.vic20_chargen.as_deref(),
@@ -380,6 +440,7 @@ impl Config {
         self.builtin_fonts.remove(font_key(id));
         match id {
             "atari" => self.atari_font = path,
+            "apple2" | "apple2-80" => self.apple2_rom = path,
             "ansi" => self.ansi_font = path,
             "amiga" => self.amiga_font = path,
             "vic20" => self.vic20_chargen = path,
@@ -506,6 +567,27 @@ mod tests {
         let json = e.to_ccgbbs();
         assert!(json.contains(r#""charset":"pc""#));
         assert_eq!(Entry::from_ccgbbs(&json).unwrap().charset, "pc");
+    }
+
+    #[test]
+    fn ssh_fields_only_written_when_set() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert_eq!(e.protocol(), Protocol::Raw);
+        e.set_protocol(Protocol::Ssh);
+        assert!(e.ssh && !e.telnet);
+        e.ssh_user = "guest".into();
+        let json = e.to_ccgbbs();
+        assert!(
+            json.ends_with(r#","ssh":true,"sshUser":"guest"}"#),
+            "{json}"
+        );
+        let back = Entry::from_ccgbbs(&json).unwrap();
+        assert_eq!(back.protocol(), Protocol::Ssh);
+        assert_eq!(back.ssh_user, "guest");
+        e.set_protocol(Protocol::Telnet);
+        e.ssh_user.clear();
+        assert!(!e.to_ccgbbs().contains("ssh"));
+        assert_eq!(e.protocol(), Protocol::Telnet);
     }
 
     #[test]

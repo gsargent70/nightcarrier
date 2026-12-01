@@ -13,7 +13,8 @@ use crate::{Entry, board_key};
 pub enum Connection {
     Telnet,
     Raw,
-    /// Something NightCarrier can't connect with yet (SSH, RLogin, a modem
+    Ssh,
+    /// Something NightCarrier can't connect with (RLogin, a modem
     /// …): SyncTERM's name for it.
     Unsupported(String),
 }
@@ -46,6 +47,7 @@ impl ListedBoard {
         let mut e = Entry::new(&self.name, &self.address, self.port);
         e.description = self.comment.clone();
         e.telnet = self.connection == Connection::Telnet;
+        e.ssh = self.connection == Connection::Ssh;
         e.machine = machine.into();
         e
     }
@@ -99,6 +101,7 @@ pub fn parse_syncterm(text: &str) -> Vec<ListedBoard> {
         let (connection, default_port) = match kind.to_ascii_lowercase().as_str() {
             "telnet" => (Connection::Telnet, 23),
             "raw" => (Connection::Raw, 0),
+            "ssh" => (Connection::Ssh, 22),
             _ => (Connection::Unsupported(kind.to_string()), 0),
         };
         let port = get("port")
@@ -212,8 +215,9 @@ mod tests {
         assert_eq!(e.machine, "ansi");
 
         let ssh = &boards[1];
-        assert_eq!(ssh.connection, Connection::Unsupported("SSH".into()));
-        assert_eq!(ssh.importable(), Err("SSH isn't supported".into()));
+        assert_eq!(ssh.connection, Connection::Ssh);
+        assert!(ssh.importable().is_ok());
+        assert!(ssh.entry("ansi").ssh);
 
         let c64 = &boards[2];
         assert_eq!(c64.connection, Connection::Raw);
@@ -233,8 +237,14 @@ mod tests {
 
     #[test]
     fn missing_type_is_ssh_as_in_syncterm() {
-        let boards = parse_syncterm("[B]\nAddress=h\nPort=23\n");
-        assert_eq!(boards[0].connection, Connection::Unsupported("SSH".into()));
+        let boards = parse_syncterm("[B]\nAddress=h\n[R]\nAddress=r\nConnectionType=RLogin\n");
+        assert_eq!(boards[0].connection, Connection::Ssh);
+        assert_eq!(boards[0].port, 22);
+        assert_eq!(
+            boards[1].connection,
+            Connection::Unsupported("RLogin".into())
+        );
+        assert_eq!(boards[1].importable(), Err("RLogin isn't supported".into()));
     }
 
     #[test]

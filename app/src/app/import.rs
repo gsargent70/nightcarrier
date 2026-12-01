@@ -276,14 +276,14 @@ mod tests {
         assert_eq!(list.rows.len(), 4);
         assert_eq!(list.rows[0].machine, "ansi");
         assert_eq!(list.rows[1].machine, "c64");
-        assert!(list.rows[2].blocked.is_some(), "SSH");
+        assert!(list.rows[2].blocked.is_none(), "SSH can be added");
         assert!(list.rows[3].blocked.is_some(), "already in the book");
 
         list.filter = "TWO".into();
         assert_eq!(list.shown(), [1]);
         list.filter.clear();
         list.choose_shown(true);
-        assert_eq!(list.chosen(), 2, "blocked boards stay unticked");
+        assert_eq!(list.chosen(), 3, "blocked boards stay unticked");
 
         list.rows[0].chosen = false;
         list.set_machine_of_chosen("c128");
@@ -291,6 +291,7 @@ mod tests {
         assert_eq!(list.rows[1].machine, "c128");
 
         list.rows[0].chosen = true;
+        list.rows[2].chosen = false;
         let entries = list.entries();
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].machine, "ansi");

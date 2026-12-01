@@ -50,7 +50,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-08 | Commodore Plus/4 / C16: TED's 121 colours, flash, ESC sequences, characters from the KERNAL ROM | M | Done v1.0.0 | Matches the KERNAL in xplus4 (one known logical-line difference); live-tested on Particles! |
 | MACH-09 | Commodore PET, 40 columns (4032) and 80 columns (8032): monochrome green, white or amber, tabs, 8032 line codes | M | Done v1.0.0 | Reads C64 PETSCII as C64-style boards send it (see MACH-20); tested by hand on Magnum BBS's PETSCII ports, 40 and 80 columns (2026-11-28); recheck Genetic-PET (g-point.tunk.org:1025), which didn't answer on 2026-11-16 (was IDEA-02) |
 | MACH-10 | Commodore C128 80-column: 80×25 PETSCII, the VDC's 16 RGBI colours, underline, flash, tabs, ESC sequences | M | Done v1.0.0 | Tested by hand on Magnum BBS's 80-column PETSCII port (2026-11-28) |
-| MACH-11 | Apple II: 40/80 columns, high-bit text, inverse and MouseText, character ROM | M | Planned | GBBS Pro, Warp Six, ProLine; about 10 boards |
+| MACH-11 | Apple II: 40/80 columns, high-bit text, inverse and MouseText, character ROM | M | Done (unreleased, #12) | GBBS Pro, Warp Six, ProLine; about 10 boards. Not yet compared with a real Apple in an emulator, and the ROM loader is tested with made-up ROMs only |
 | MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Planned | |
 | MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Planned | Needs MACH-12; about 5 boards |
 | MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Planned | Needs MACH-12; about 5 boards |
@@ -61,6 +61,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-19 | RIPscrip: vector graphics on top of ANSI | L | Idea | About 1 board |
 | MACH-20 | An option to read the PET editor's own codes (`$60`–`$7F` as `$20`–`$3F`; `$95`/`$96`/`$99` as insert line, erase to start, scroll down) | S | Idea | Was IDEA-01. Only worth it if a board written for a real PET turns up. The PET profiles read C64 PETSCII instead. |
 | MACH-21 | ANSI music: play the tunes some PC boards and doors send | M | Idea | Was IDEA-27. |
+| MACH-22 | Apple II: ProTERM Special Emulation (cursor positioning and repeats on top of MouseText) | M | Idea | Needs a description of the codes; none is published |
+| MACH-23 | Apple II: compare the profile with a real IIe in MAME, like the Atari and Commodore oracles | S | Idea | Needs the user's own Apple IIe ROMs |
 
 ## 2. Connections (CONN)
 
@@ -71,7 +73,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-03 | Opt-in Telnet: binary mode, TTYPE, NAWS, server echo | M | Done v1.0.0 | Terminal type per machine; transfers verified over Telnet |
 | CONN-04 | Local echo per entry | S | Done v1.0.0 | |
 | CONN-05 | Macros and auto-login | M | Idea | README nice-to-have |
-| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Idea | Was IDEA-20. |
+| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Done (unreleased, #11) | Was IDEA-20. russh (ring); host keys trusted on first use; password asked, never stored |
 | CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
 | CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Idea | Was IDEA-24. Goes with CONN-05. |
 
@@ -194,9 +196,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Next:** MACH-11 (Apple II), which has the most reachable boards.
-   Then MACH-12 (VT52), which unlocks MACH-13 (Atari ST), MACH-14 (CP/M)
-   and MACH-15 (MSX).
+1. **Next:** MACH-12 (VT52), which unlocks MACH-13 (Atari ST), MACH-14
+   (CP/M) and MACH-15 (MSX).
 2. **Any time:** the small TERM ideas (TERM-10 to TERM-13) and CONN-05.
 
 ## Done by release

@@ -16,6 +16,8 @@ pub const AVAILABLE: &[(&str, &str)] = &[
     ("pet80", "Commodore PET 8032 (80 columns)"),
     ("c128", "Commodore 128 (80 columns)"),
     ("atari", "Atari 8-bit"),
+    ("apple2", "Apple II (40 columns)"),
+    ("apple2-80", "Apple II (80 columns)"),
     ("ansi", "ANSI / PC"),
     ("amiga", "Amiga ANSI"),
     ("viewdata", "Viewdata"),
@@ -39,15 +41,16 @@ pub fn display_name(id: &str) -> &'static str {
 /// Starting text and background colours for a new entry on machine `id`.
 pub fn default_colours(id: &str) -> (u8, u8) {
     match resolve(id) {
-        "atari" => (0x0A, 0x94),   // the Atari's own blue screen
-        "ansi" => (7, 0),          // light grey on black
-        "amiga" => (7, 0),         // white on black
-        "viewdata" => (7, 0),      // white on black
-        "vic20" => (1, 0),         // white on black (BBSes send white text)
-        "plus4" => (0x71, 0),      // white on black
+        "atari" => (0x0A, 0x94), // the Atari's own blue screen
+        "apple2" | "apple2-80" => (nightcarrier_apple2::DEFAULT_FG, 0), // green screen
+        "ansi" => (7, 0),        // light grey on black
+        "amiga" => (7, 0),       // white on black
+        "viewdata" => (7, 0),    // white on black
+        "vic20" => (1, 0),       // white on black (BBSes send white text)
+        "plus4" => (0x71, 0),    // white on black
         "pet" | "pet80" => (1, 0), // green phosphor
-        "c128" => (15, 0),         // white on black
-        _ => (15, 0),              // C64: light grey on black
+        "c128" => (15, 0),       // white on black
+        _ => (15, 0),            // C64: light grey on black
     }
 }
 
@@ -55,6 +58,8 @@ pub fn default_colours(id: &str) -> (u8, u8) {
 pub fn short_name(id: &str) -> &'static str {
     match resolve(id) {
         "atari" => "Atari",
+        "apple2" => "Apple II",
+        "apple2-80" => "Apple 80",
         "ansi" => "ANSI",
         "amiga" => "Amiga",
         "viewdata" => "Viewdata",
@@ -71,6 +76,8 @@ pub fn short_name(id: &str) -> &'static str {
 pub fn new_machine(id: &str) -> Box<dyn Machine> {
     match resolve(id) {
         "atari" => Box::new(nightcarrier_atari::Atari::new()),
+        "apple2" => Box::new(nightcarrier_apple2::Apple2::new()),
+        "apple2-80" => Box::new(nightcarrier_apple2::Apple2::columns80()),
         "ansi" => Box::new(nightcarrier_ansi::Ansi::new()),
         "amiga" => Box::new(nightcarrier_ansi::Ansi::amiga()),
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
@@ -158,6 +165,11 @@ pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
             nightcarrier_atari::font::load,
             nightcarrier_atari::font::find,
         ),
+        "apple2" | "apple2-80" => (
+            "Apple II video ROM",
+            nightcarrier_apple2::font::load,
+            nightcarrier_apple2::font::find,
+        ),
         "ansi" => (
             "PC font",
             nightcarrier_ansi::font::load,
@@ -220,10 +232,12 @@ pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
     info
 }
 
-/// The machine whose font setting `id` uses (both PETs share one ROM).
+/// The machine whose font setting `id` uses (both PETs share one ROM, and
+/// so do both Apple IIs).
 pub fn font_owner(id: &str) -> &'static str {
     match resolve(id) {
         "pet80" => "pet",
+        "apple2-80" => "apple2",
         other => other,
     }
 }
@@ -243,6 +257,10 @@ pub fn builtin_font(id: &str) -> Option<(&'static str, BitmapFont)> {
         "atari" => Some((
             "Atari (Unscii, public domain)",
             nightcarrier_atari::font::builtin(),
+        )),
+        "apple2" | "apple2-80" => Some((
+            "Apple II (Unscii, public domain)",
+            nightcarrier_apple2::font::builtin(),
         )),
         "ansi" => Some((
             "PC CP437 (Unscii, public domain)",
@@ -280,6 +298,7 @@ pub fn charset_label(machine: &str, charset: &str) -> &'static str {
 pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
     match resolve(id) {
         "atari" => nightcarrier_atari::font::load(path).map(drop),
+        "apple2" | "apple2-80" => nightcarrier_apple2::font::load(path).map(drop),
         "ansi" => nightcarrier_ansi::font::load(path).map(drop),
         "amiga" => nightcarrier_ansi::amiga::load(path).map(drop),
         "viewdata" => return Err("Viewdata uses its built-in font".into()),
@@ -295,6 +314,7 @@ pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
 pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
     match resolve(id) {
         "atari" => nightcarrier_atari::font::search_paths(),
+        "apple2" | "apple2-80" => nightcarrier_apple2::font::search_paths(),
         "ansi" => nightcarrier_ansi::font::search_paths(),
         "amiga" => nightcarrier_ansi::amiga::search_paths(),
         "viewdata" => Vec::new(),
@@ -325,6 +345,9 @@ mod tests {
         assert_eq!(new_machine("c128").geometry().cols, 80);
         assert_eq!(new_machine("amiga").id(), "amiga");
         assert_eq!(new_machine("atari").id(), "atari");
+        assert_eq!(new_machine("apple2").geometry().cols, 40);
+        assert_eq!(new_machine("apple2-80").geometry().cols, 80);
+        assert_eq!(font_owner("apple2-80"), "apple2");
         assert_eq!(new_machine("viewdata").id(), "viewdata");
     }
 
@@ -339,7 +362,17 @@ mod tests {
     #[test]
     fn every_machine_has_a_built_in_font() {
         for id in [
-            "c64", "vic20", "plus4", "pet", "pet80", "c128", "atari", "ansi", "amiga",
+            "c64",
+            "vic20",
+            "plus4",
+            "pet",
+            "pet80",
+            "c128",
+            "atari",
+            "apple2",
+            "apple2-80",
+            "ansi",
+            "amiga",
         ] {
             let info = load_font(id, FontChoice::Builtin);
             assert!(info.font.is_some() && info.path.is_none(), "{id}");

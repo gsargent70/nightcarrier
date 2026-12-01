@@ -24,6 +24,7 @@ mod net;
 mod paste;
 mod probe;
 mod render;
+mod ssh;
 
 fn main() -> eframe::Result {
     let replay = std::env::args_os().nth(1).map(std::path::PathBuf::from);

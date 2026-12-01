@@ -81,6 +81,8 @@ first machine profile. Private notes that must stay out of the repo are in
   the default because PETSCII uses `$FF`.
 - `crates/ansi`: ANSI / PC and, as a flavour of the same interpreter,
   Amiga ANSI (`src/amiga.rs`: Latin-1, Topaz from a Kickstart ROM).
+- `crates/apple2`: Apple II, 40 and 80 columns (`docs/apple2-spec.md`): the
+  IIe / IIc firmware's `COUT` codes, inverse and MouseText.
 - `crates/viewdata`: Viewdata / Videotex (teletext pages, mosaics, double
   height); the SAA5050 font is built in from Bedstead (CC0) via
   `tools/viewdata-font/extract_bedstead.py` (`docs/viewdata-spec.md`).
@@ -88,7 +90,12 @@ first machine profile. Private notes that must stay out of the repo are in
 - `crates/fuzz`: stable-Rust fuzzer for everything that reads BBS data or
   user files (`docs/fuzzing.md`); a short run is part of `cargo test`.
 - `app`: egui GUI. `machines.rs` is the profile registry; `control.rs` is
-  the test-control socket (feature `test-control`).
+  the test-control socket (feature `test-control`). `net.rs` runs raw TCP
+  and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
+  the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys and
+  logins. SSH tests run against an in-process russh server. When testing
+  against public boards, go no further than their login: never guess
+  passwords or sign up.
 
 ## Rules
 
@@ -96,8 +103,8 @@ first machine profile. Private notes that must stay out of the repo are in
   (VICE's copy); no other program's art, logos or default screenshots. Public
   domain (CC0) data such as Bedstead's or Unscii's glyphs may be built in
   (never `unscii-16-full`, which is GPL). Don't trace ROM glyphs.
-- The built-in fonts (`unscii.rs` in `crates/c64`, `crates/atari` and
-  `crates/ansi`) are generated: change `tools/unscii-fonts/extract_unscii.py`,
+- The built-in fonts (`unscii.rs` in `crates/c64`, `crates/atari`,
+  `crates/apple2` and `crates/ansi`) are generated: change `tools/unscii-fonts/extract_unscii.py`,
   not the tables.
 - `.ccgbbs` output must stay byte-compatible with the format. NightCarrier-only
   fields (`machine`, `telnet`, `charset`) are written only when they differ

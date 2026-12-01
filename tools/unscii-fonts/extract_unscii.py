@@ -13,6 +13,7 @@ shape.
     python3 -I $U commodore unscii-8.hex > crates/c64/src/unscii.rs
     python3 -I $U atari unscii-8.hex > crates/atari/src/unscii.rs
     python3 -I $U pc unscii-8.hex unscii-16.hex > crates/ansi/src/unscii.rs
+    python3 -I $U apple2 > crates/apple2/src/unscii.rs   # after `pc`
 
 Tested with the files whose SHA-256 sums are
   unscii-8.hex   03094f7fbab7085cf6a6b624cee61e47e71ce5d0c2f308c2f4436afdc17f776c
@@ -193,6 +194,84 @@ def pc(font8, font16):
     print("];")
 
 
+# ----------------------------------------------------------------- Apple II
+
+# MouseText ($40-$5F of the enhanced IIe's alternate character set), drawn
+# by us: Apple's glyphs are in its copyrighted video ROM, and Unscii lacks
+# most of them. Shapes follow the Unicode 13 names (Symbols for Legacy
+# Computing). Pieces meant to join neighbours (bars, blocks, shades) use
+# the full cell.
+MOUSETEXT = [
+    art("....#...", "...#....", ".##.##..", "#######.", "######..", "######..", "#######.", ".##.##.."),  # closed apple
+    art("....#...", "...#....", ".##.##..", "#..#..#.", "#.....#.", "#.....#.", "#.....#.", ".##.##.."),  # open apple
+    art("........", ".#......", ".##.....", ".###....", ".####...", ".##.....", ".#.#....", "....#..."),  # pointer
+    art("#######.", "#.....#.", ".#...#..", "..#.#...", "..#.#...", ".#.#.#..", "#.###.#.", "#######."),  # hourglass
+    art("........", "......#.", ".....#..", "#...#...", ".#.#....", "..#.....", "........", "........"),  # check mark
+    art("########", "######.#", "#####.##", ".###.###", "#.#.####", "##.#####", "########", "########"),  # inverse check
+    art("........", "......##", "......##", "....####", "...#.###", ".....###", "....##..", "...##..."),  # running man, left
+    art("........", "#.......", "#.......", "###.....", "#..#....", "#.......", ".##.....", "...#...."),  # running man, right
+    art("........", "..#.....", ".##.....", "#######.", ".##.....", "..#.....", "........", "........"),  # left arrow
+    art("........", "........", "........", "........", "........", "........", "#.#.#.#.", "........"),  # ellipsis
+    art("...#....", "...#....", "...#....", "...#....", "#######.", ".#####..", "..###...", "...#...."),  # down arrow
+    art("...#....", "..###...", ".#####..", "#######.", "...#....", "...#....", "...#....", "...#...."),  # up arrow
+    art("########", "........", "........", "........", "........", "........", "........", "........"),  # upper bar
+    art("......#.", "......#.", "..#...#.", ".##...#.", "#######.", ".##.....", "..#.....", "........"),  # return arrow
+    art("#######.", "#######.", "#######.", "#######.", "#######.", "#######.", "#######.", "#######."),  # left 7/8 block
+    art("########", "........", "..#.....", ".##.....", "#######.", ".##.....", "..#.....", "########"),  # scroll left
+    art("########", "........", ".....#..", ".....##.", "#######.", ".....##.", ".....#..", "########"),  # scroll right
+    art("...#...#", "...#...#", "...#...#", "########", ".#####.#", "..###..#", "...#...#", "...#...#"),  # scroll down
+    art("...#...#", "..###..#", ".#####.#", "########", "...#...#", "...#...#", "...#...#", "...#...#"),  # scroll up
+    art("........", "........", "........", "########", "........", "........", "........", "........"),  # horizontal line
+    art("#.......", "#.......", "#.......", "#.......", "#.......", "#.......", "#.......", "########"),  # left and lower bar
+    art("........", ".....#..", ".....##.", "#######.", ".....##.", ".....#..", "........", "........"),  # right arrow
+    art("#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#"),  # shade
+    art(".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#."),  # inverse shade
+    art("........", ".###....", "#...####", "#.......", "#.......", "#.......", "#.......", "########"),  # folder, left
+    art("........", "........", "#######.", "......#.", "......#.", "......#.", "......#.", "#######."),  # folder, right
+    art(".......#", ".......#", ".......#", ".......#", ".......#", ".......#", ".......#", ".......#"),  # right bar
+    art("........", "...#....", "..###...", ".#####..", "#######.", ".#####..", "..###...", "...#...."),  # diamond
+    art("########", "........", "........", "........", "........", "........", "........", "########"),  # upper and lower bars
+    art("..###...", "..#.#...", "###.###.", "#.....#.", "###.###.", "..#.#...", "..###...", "........"),  # voided cross
+    art("#######.", "......#.", "......#.", "..##..#.", "..##..#.", "......#.", "......#.", "#######."),  # open squared dot
+    art("#.......", "#.......", "#.......", "#.......", "#.......", "#.......", "#.......", "#......."),  # left bar
+]
+# DEL ($7F) shows as a checkerboard on the IIe.
+APPLE_DEL = art(".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.")
+
+
+def latin1_table():
+    """unscii-8's Latin-1 glyphs as NightCarrier already ships them."""
+    src = open(os.path.join(ROOT, "crates/ansi/src/unscii.rs"), encoding="utf-8").read()
+    body = src[src.index("pub const LATIN1"):]
+    rows = re.findall(r"\[(0x[0-9A-F]{2}(?:, 0x[0-9A-F]{2}){7})\]", body)
+    assert len(rows) == 256, len(rows)
+    return [[int(v, 16) for v in r.split(", ")] for r in rows]
+
+
+def apple2():
+    ascii8 = latin1_table()
+    assert len(MOUSETEXT) == 32 and all(len(g) == 8 for g in MOUSETEXT)
+    print("//! The built-in Apple II font: 128 glyphs, MouseText at `$00`–`$1F` and")
+    print("//! ASCII at `$20`–`$7F`.")
+    print("//!")
+    print("//! Generated by `tools/unscii-fonts/extract_unscii.py`. The ASCII glyphs")
+    print("//! are Unscii's unscii-8 <http://viznut.fi/unscii/>, which its author,")
+    print("//! Viznut, put in the public domain; MouseText and DEL are NightCarrier's")
+    print("//! own. Each glyph is eight rows, bit 7 leftmost.")
+    print()
+    print("#[rustfmt::skip]")
+    print("pub const GLYPHS: [[u8; 8]; 128] = [")
+    for code in range(128):
+        if code < 0x20:
+            rows, what = MOUSETEXT[code], f"MouseText ${code + 0x40:02X}"
+        elif code == 0x7F:
+            rows, what = APPLE_DEL, "DEL"
+        else:
+            rows, what = ascii8[code], repr(chr(code))
+        print("    [" + ", ".join(f"0x{r:02X}" for r in rows) + f"], // ${code:02X} {what}")
+    print("];")
+
+
 def main():
     target, files = sys.argv[1], sys.argv[2:]
     if target == "commodore":
@@ -201,8 +280,10 @@ def main():
         atari(load(files[0], 8))
     elif target == "pc":
         pc(load(files[0], 8), load(files[1], 16))
+    elif target == "apple2":
+        apple2()
     else:
-        sys.exit("usage: extract_unscii.py commodore|atari|pc FILES")
+        sys.exit("usage: extract_unscii.py commodore|atari|pc FILES | apple2")
 
 
 if __name__ == "__main__":

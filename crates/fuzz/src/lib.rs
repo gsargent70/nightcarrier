@@ -56,6 +56,7 @@ pub const TARGETS: &[&str] = &[
     "pet80",
     "c128",
     "atari",
+    "apple2",
     "ansi",
     "amiga",
     "amiga-pc",
@@ -91,6 +92,15 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
             b"\x1b", b"\x1c", b"\x1d", b"\x1e", b"\x1f", b"\x7d", b"\x7e", b"\x7f", b"\x9b",
             b"\x9c", b"\x9d", b"\x9e", b"\x9f", b"\xfd", b"\xfe", b"\xff", b"\x8b", b"\x8c",
         ]),
+        "apple2" => {
+            add(&[
+                b"\x0d", b"\x0a", b"\x08", b"\x0b", b"\x0c", b"\x0e", b"\x0f", b"\x16", b"\x17",
+                b"\x18", b"\x1b", b"\x19", b"\x1a", b"\x1c", b"\x1d", b"\x1f", b"\x8d", b"\x7f",
+            ]);
+            for l in b'@'..=b'_' {
+                d.push(vec![0x0F, 0x1B, l]);
+            }
+        }
         "ansi" | "amiga" | "amiga-pc" => {
             add(&[
                 b"\x1b[",
@@ -278,6 +288,7 @@ fn new_machine(target: &str) -> Box<dyn Machine> {
         "pet80" => Box::new(C64::pet80()),
         "c128" => Box::new(C64::c128()),
         "atari" => Box::new(nightcarrier_atari::Atari::new()),
+        "apple2" => Box::new(nightcarrier_apple2::Apple2::new()),
         "ansi" => Box::new(nightcarrier_ansi::Ansi::new()),
         "amiga" | "amiga-pc" => {
             let mut m = nightcarrier_ansi::Ansi::amiga();
@@ -495,11 +506,15 @@ fn font_seeds() -> Vec<Vec<u8>> {
     let mut rom = vec![0x11, 0x14];
     rom.extend_from_slice(b"\0\0topaz.font\0");
     rom.extend(std::iter::repeat_n(0, 1000));
+    // An Apple II video ROM's shape: a blank space and an `L`.
+    let mut apple = vec![0; 2048];
+    apple[0xCC * 8..0xCC * 8 + 7].copy_from_slice(&[1, 1, 1, 1, 1, 1, 0x7F]);
     vec![
         psf1,
         psf2,
         hunk,
         rom,
+        apple,
         vec![0; 1024],
         vec![0; 2048],
         vec![0; 4096],
@@ -513,6 +528,7 @@ fn fonts(data: &[u8]) {
     let _ = nightcarrier_ansi::amiga::diskfont(data);
     let _ = nightcarrier_ansi::amiga::topaz_from_rom(data);
     let _ = nightcarrier_atari::font::from_bytes(data);
+    let _ = nightcarrier_apple2::font::from_bytes(data);
     let _ = nightcarrier_c64::chargen::from_bytes(data);
     let _ = nightcarrier_c64::chargen::plus4_from_bytes(data);
     let _ = nightcarrier_c64::chargen::c128_from_bytes(data);

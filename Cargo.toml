@@ -4,6 +4,7 @@ members = [
     "crates/core",
     "crates/c64",
     "crates/atari",
+    "crates/apple2",
     "crates/viewdata",
     "crates/ansi",
     "crates/transfer",
@@ -25,6 +26,7 @@ repository = "https://github.com/gsargent70/nightcarrier"
 nightcarrier-core = { path = "crates/core" }
 nightcarrier-c64 = { path = "crates/c64" }
 nightcarrier-atari = { path = "crates/atari" }
+nightcarrier-apple2 = { path = "crates/apple2" }
 nightcarrier-viewdata = { path = "crates/viewdata" }
 nightcarrier-ansi = { path = "crates/ansi" }
 nightcarrier-transfer = { path = "crates/transfer" }

@@ -12,6 +12,7 @@ repository.workspace = true
 nightcarrier-core.workspace = true
 nightcarrier-c64.workspace = true
 nightcarrier-atari.workspace = true
+nightcarrier-apple2.workspace = true
 nightcarrier-viewdata.workspace = true
 nightcarrier-ansi.workspace = true
 nightcarrier-transfer.workspace = true
