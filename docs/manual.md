@@ -111,6 +111,26 @@ the IIe / IIc's 80-column firmware (details in
 
 Boards that offer ANSI menus work best with the ANSI / PC profile.
 
+## VT52 and CP/M
+
+**VT52** is for boards that offer DEC VT52 codes (many CP/M and Atari
+boards do, and some others as a plain option). **CP/M (ADM-3A / Kaypro)**
+is for CP/M boards (BYE5 with RBBS or CBBS, Citadel, RC2014 and Kaypro
+boards) that use the ADM-3A's codes, as most CP/M software does. If a
+CP/M board asks which terminal you have, answer VT52 or ADM-3A / Kaypro to
+match the profile.
+
+- 80×24 plain ASCII in one colour (white for the VT52, green for the
+  Kaypro; choose another in the entry), drawn with the ANSI / PC profile's
+  font: changing that font in Settings changes these too.
+- The VT52 doesn't wrap at the right edge, like the real terminal; the
+  CP/M profile does.
+- The VT52's graphics characters are drawn with the nearest PC shapes.
+- **Keys:** the arrows send `ESC A`–`ESC D` on the VT52 and Ctrl-K /
+  Ctrl-J / Ctrl-H / Ctrl-L (the ADM-3A's) on CP/M.
+
+Every code each profile follows is in [docs/vt52-spec.md](vt52-spec.md).
+
 ## ANSI / PC
 
 Pick **ANSI / PC** as an entry's machine for PC-style BBSes (Synchronet,

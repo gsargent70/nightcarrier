@@ -120,6 +120,15 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       Receive** over Telnet: both files land in Downloads, byte for byte.
 - [ ] Upload two files with **Ymodem Send…**.
 
+### MACH-12, MACH-14: VT52 and CP/M (#20)
+
+- [ ] Call a CP/M board (CP/M Den, Kaypro-BBS, RC-Box, Z80, Imzadi Box)
+      with **CP/M (ADM-3A / Kaypro)**, and with **VT52** if it offers VT52:
+      menus and the message reader draw in the right places, and the
+      arrow keys work in its editor.
+- [ ] An Atari ST board's VT52 mode with the **VT52** profile (until the
+      Atari ST profile exists).
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

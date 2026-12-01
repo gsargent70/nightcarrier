@@ -2516,6 +2516,7 @@ dependencies = [
  "nightcarrier-telnet",
  "nightcarrier-transfer",
  "nightcarrier-viewdata",
+ "nightcarrier-vt52",
  "notify-rust",
  "rfd",
  "russh",
@@ -2579,6 +2580,7 @@ dependencies = [
  "nightcarrier-telnet",
  "nightcarrier-transfer",
  "nightcarrier-viewdata",
+ "nightcarrier-vt52",
  "serde_json",
 ]
 
@@ -2592,6 +2594,13 @@ version = "1.0.2"
 
 [[package]]
 name = "nightcarrier-viewdata"
+version = "1.0.2"
+dependencies = [
+ "nightcarrier-core",
+]
+
+[[package]]
+name = "nightcarrier-vt52"
 version = "1.0.2"
 dependencies = [
  "nightcarrier-core",

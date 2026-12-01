@@ -15,6 +15,7 @@ codes and keys.
   columns) and the **C128**'s 80-column screen
 - **Atari 8-bit** (ATASCII)
 - **Apple II** (40 or 80 columns, inverse and MouseText)
+- **VT52** and **CP/M** (ADM-3A / Kaypro codes), 80×24
 - **ANSI / PC** (CP437) and **Amiga ANSI**
 - **Viewdata / Videotex** (Prestel-style teletext pages)
 
@@ -123,7 +124,7 @@ The [manual](docs/manual.md) covers everything else: each machine's keys
 and fonts, transfers, copying and pasting, the address book and Settings.
 The machine notes describe each screen in detail:
 [Commodore](docs/commodore-variants.md), [Atari](docs/atari-atascii-spec.md),
-[Apple II](docs/apple2-spec.md),
+[Apple II](docs/apple2-spec.md), [VT52 and CP/M](docs/vt52-spec.md),
 [ANSI / PC](docs/ansi-bbs-spec.md), [Amiga](docs/amiga-ansi-spec.md),
 [Viewdata](docs/viewdata-spec.md).
 
@@ -166,6 +167,7 @@ MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
 | `crates/c64` (`nightcarrier-c64`) | C64 profile: PETSCII interpreter, Colodore palette, Positional/Hybrid keymaps, PETSCII/text export, char-ROM loading | core |
 | `crates/ansi` (`nightcarrier-ansi`) | ANSI-BBS / PC profile: CP437, VGA palette, ANSI escape parser with cursor reports, keymap, ANSI/text export, PSF console-font loading (`docs/ansi-bbs-spec.md`); and the Amiga ANSI profile: Latin-1, 8 pens, Topaz from a Kickstart ROM (`docs/amiga-ansi-spec.md`) | core, flate2 |
 | `crates/atari` (`nightcarrier-atari`) | Atari 8-bit profile: ATASCII screen-editor interpreter, computed 256-colour palette, keymap, ATASCII/text export, font loading (`docs/atari-atascii-spec.md`) | core |
+| `crates/vt52` (`nightcarrier-vt52`) | VT52 and CP/M (ADM-3A / Kaypro) profiles: one interpreter with flavours, keymaps, text export (`docs/vt52-spec.md`) | core |
 | `crates/apple2` (`nightcarrier-apple2`) | Apple II profile (40 and 80 columns): IIe / IIc firmware text output with inverse and MouseText, keymap, text export, video-ROM loading (`docs/apple2-spec.md`) | core |
 | `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
 | `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), YMODEM / YMODEM-G, Punter, Multi-Punter and ZMODEM (batch receive, send) | none |

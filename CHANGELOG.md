@@ -5,6 +5,8 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Two new machines: **VT52**, and **CP/M (ADM-3A / Kaypro)** for CP/M
+  boards, both 80×24.
 - YMODEM and YMODEM-G: batch downloads into the Downloads folder, and
   batch uploads (Transfer → Ymodem Send…).
 - A transfer that finishes just as the board hangs up now reports what it

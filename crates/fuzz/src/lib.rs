@@ -58,6 +58,8 @@ pub const TARGETS: &[&str] = &[
     "atari",
     "apple2",
     "ansi",
+    "vt52",
+    "cpm",
     "amiga",
     "amiga-pc",
     "viewdata",
@@ -104,6 +106,14 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
             for l in b'@'..=b'_' {
                 d.push(vec![0x0F, 0x1B, l]);
             }
+        }
+        "vt52" | "cpm" => {
+            add(&[
+                b"\x1bY", b"\x1b=", b"\x1bF", b"\x1bG", b"\x1bI", b"\x1bJ", b"\x1bK", b"\x1bZ",
+                b"\x1bE", b"\x1bR", b"\x1bT", b"\x1bB0", b"\x1bC4", b"\x1bB6", b"\x1bB7", b"\x1b*",
+                b"\x1bL", b"\x0b", b"\x0c", b"\x1a", b"\x1e", b"\x17", b"\x18", b"\x09", b"\x08",
+                b"\x0d", b"\x0a",
+            ]);
         }
         "ansi" | "amiga" | "amiga-pc" => {
             add(&[
@@ -301,6 +311,8 @@ fn new_machine(target: &str) -> Box<dyn Machine> {
             Box::new(m)
         }
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
+        "vt52" => Box::new(nightcarrier_vt52::Vt52::new()),
+        "cpm" => Box::new(nightcarrier_vt52::Vt52::cpm()),
         other => panic!("unknown target {other}"),
     }
 }

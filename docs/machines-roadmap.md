@@ -97,6 +97,8 @@ Done in MACH-11 (`docs/apple2-spec.md`).
 
 ## CP/M (Kaypro, RC2014, Z80 boards)
 
+Done in MACH-12 / MACH-14, with a plain VT52 profile (`docs/vt52-spec.md`).
+
 - **Callers saw:** 80×24 text with ADM-3A or VT52 cursor codes.
 - **Software:** BYE5 with RBBS / CBBS-style programs, Citadel.
 - **Profile needs:**

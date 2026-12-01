@@ -485,6 +485,7 @@ fn font_key(id: &str) -> &str {
     match id {
         "pet80" => "pet",
         "apple2-80" => "apple2",
+        "vt52" | "cpm" => "ansi",
         _ => id,
     }
 }
@@ -523,7 +524,7 @@ impl Config {
     pub fn scale_for(&self, id: &str) -> u8 {
         // 80-column machines with tall cells, and Viewdata's 12 × 20 cells,
         // start at 1×.
-        let fallback = if matches!(id, "ansi" | "amiga" | "viewdata" | "c128") {
+        let fallback = if matches!(id, "ansi" | "amiga" | "viewdata" | "c128" | "vt52" | "cpm") {
             1
         } else {
             self.scale
@@ -540,7 +541,7 @@ impl Config {
         match id {
             "atari" => self.atari_font.as_deref(),
             "apple2" | "apple2-80" => self.apple2_rom.as_deref(),
-            "ansi" => self.ansi_font.as_deref(),
+            "ansi" | "vt52" | "cpm" => self.ansi_font.as_deref(),
             "amiga" => self.amiga_font.as_deref(),
             "vic20" => self.vic20_chargen.as_deref(),
             "plus4" => self.plus4_font.as_deref(),
@@ -557,7 +558,7 @@ impl Config {
         match id {
             "atari" => self.atari_font = path,
             "apple2" | "apple2-80" => self.apple2_rom = path,
-            "ansi" => self.ansi_font = path,
+            "ansi" | "vt52" | "cpm" => self.ansi_font = path,
             "amiga" => self.amiga_font = path,
             "vic20" => self.vic20_chargen = path,
             "plus4" => self.plus4_font = path,

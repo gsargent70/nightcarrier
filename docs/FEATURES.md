@@ -51,9 +51,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-09 | Commodore PET, 40 columns (4032) and 80 columns (8032): monochrome green, white or amber, tabs, 8032 line codes | M | Done v1.0.0 | Reads C64 PETSCII as C64-style boards send it (see MACH-20); tested by hand on Magnum BBS's PETSCII ports, 40 and 80 columns (2026-11-28); recheck Genetic-PET (g-point.tunk.org:1025), which didn't answer on 2026-11-16 (was IDEA-02) |
 | MACH-10 | Commodore C128 80-column: 80×25 PETSCII, the VDC's 16 RGBI colours, underline, flash, tabs, ESC sequences | M | Done v1.0.0 | Tested by hand on Magnum BBS's 80-column PETSCII port (2026-11-28) |
 | MACH-11 | Apple II: 40/80 columns, high-bit text, inverse and MouseText, character ROM | M | Done (unreleased, #12) | GBBS Pro, Warp Six, ProLine; about 10 boards. Not yet compared with a real Apple in an emulator, and the ROM loader is tested with made-up ROMs only |
-| MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Planned | |
+| MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Done (unreleased, #20) | `crates/vt52`, with a plain VT52 profile (80×24, no wrap, graphics mode, `ESC Z` answered). From DEC's documentation; not compared with an emulator |
 | MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Planned | Needs MACH-12; about 5 boards |
-| MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Planned | Needs MACH-12; about 5 boards |
+| MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Done (unreleased, #20) | About 5 boards. The ADM-3A codes plus the Kaypro's (insert / delete line, erase, attributes); CP/M boards that use VT52 take the VT52 profile |
 | MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Planned | Needs MACH-12 |
 | MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | First check what Spectrum boards actually send |
 | MACH-17 | TI-99/4A | S | Idea | Mostly ASCII |
@@ -204,8 +204,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 2. **The C64 file sections and logins:** XFER-10 (Multi-Punter, done in
    #17); CONN-05, CONN-08 and TERM-20 (done in #18); XFER-11 (YMODEM, done
    in #19).
-3. **The VT52 family:** MACH-12, then MACH-14 (CP/M, the simplest), MACH-13
-   (Atari ST) and MACH-15 (MSX). MACH-23 (Apple oracle) whenever Apple IIe
+3. **The VT52 family:** MACH-12 and MACH-14 (VT52 and CP/M, done in #20),
+   then MACH-13 (Atari ST) and MACH-15 (MSX). MACH-23 (Apple oracle) whenever Apple IIe
    ROMs are at hand.
 4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
    emulation), TERM-10 (5× and 8×), EDIT-11 (art viewer, which can reuse
