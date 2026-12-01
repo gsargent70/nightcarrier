@@ -379,7 +379,17 @@ impl App {
                         "Strip XMODEM $1A padding",
                     )
                     .changed();
-                a || b
+                let c = ui
+                    .checkbox(
+                        &mut self.config.multi_punter_auto,
+                        "Start Multi-Punter downloads automatically (C64)",
+                    )
+                    .on_hover_text(
+                        "When a C64 board offers a batch, receive it straight into the \
+                         download folder",
+                    )
+                    .changed();
+                a || b || c
             })
             .inner;
         ui.end_row();
@@ -412,6 +422,7 @@ impl App {
         self.config.prompt_after_receive = d.prompt_after_receive;
         self.config.strip_xmodem_padding = d.strip_xmodem_padding;
         self.config.zmodem_auto = d.zmodem_auto;
+        self.config.multi_punter_auto = d.multi_punter_auto;
         self.config.download_dir = d.download_dir;
         self.config.paste_char_delay_ms = d.paste_char_delay_ms;
         self.config.paste_line_delay_ms = d.paste_line_delay_ms;

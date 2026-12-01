@@ -83,6 +83,18 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       bar names the log. Load it with Buffer → Load… and Replay: the
       session plays back.
 
+### XFER-10: Multi-Punter (#17)
+
+- [ ] On a C64 board that offers Multi-Punter downloads (C*Base, Image BBS,
+      Color 64 and CCGMS-based boards), tag two or three files and start a
+      batch download: NightCarrier starts by itself, and every file lands
+      in the Downloads folder with the right name and type.
+- [ ] Upload two files with **Multi-Punter Send…** to a board that accepts
+      Multi-Punter uploads.
+- [ ] With the backup drive mounted (CCGMS 2017 for the VICE tests),
+      Claude can repeat both directions against CCGMS in VICE; until then
+      Multi-Punter is only tested against NightCarrier's own test board.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

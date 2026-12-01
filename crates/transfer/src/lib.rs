@@ -1,11 +1,13 @@
 #![forbid(unsafe_code)]
-//! File-transfer protocols (XMODEM, Punter, ZMODEM) as sans-IO state machines.
+//! File-transfer protocols (XMODEM, Punter, Multi-Punter, ZMODEM) as sans-IO
+//! state machines.
 //!
 //! Each engine consumes received bytes (`on_bytes`) and timer ticks
 //! (`on_timeout`) and returns the bytes to transmit. The caller owns the
 //! socket and the timer (`TIMEOUT_MS`), so the engines are trivially testable
 //! and usable from any event loop.
 
+pub mod multi;
 pub mod punter;
 pub mod session;
 pub mod xmodem;

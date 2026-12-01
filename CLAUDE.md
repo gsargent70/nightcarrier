@@ -74,7 +74,7 @@ first machine profile. Private notes that must stay out of the repo are in
 - `crates/c64`: PETSCII interpreter, keymaps, export, chargen loading; one
   `Model` per Commodore machine (C64, VIC-20, Plus/4, PET 40 / 80 columns,
   C128 80 columns).
-- `crates/transfer`: sans-IO XMODEM, Punter and ZMODEM, plus the `Transfer` session
+- `crates/transfer`: sans-IO XMODEM, Punter, Multi-Punter (`multi.rs`) and ZMODEM, plus the `Transfer` session
   (time injected); `examples/transfer_peer.rs` is the local test BBS;
   `examples/zmodem_lrzsz.rs` checks ZMODEM against lrzsz (`docs/zmodem.md`).
 - `crates/telnet`: sans-IO Telnet client codec. It's opt-in per entry; raw is

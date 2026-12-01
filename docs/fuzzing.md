@@ -20,8 +20,8 @@ nightly). It isn't coverage-guided, so it makes up for that with structure:
 |---|---|
 | `c64`, `vic20`, `plus4`, `pet`, `pet80`, `c128`, `atari`, `ansi`, `amiga`, `amiga-pc`, `viewdata` | The machine's interpreter, in random-sized pieces, on a scrollback and a fixed screen; then export of the screen, fed back in; glyph and fallback lookups |
 | `telnet` | The Telnet decoder and encoder |
-| `xmodem-rx`, `punter-rx`, `zmodem-rx` | Receivers, with time passing (timeouts, retries) and cancel |
-| `xmodem-tx`, `punter-tx`, `zmodem-tx` | Senders, fed what a receiver might answer |
+| `xmodem-rx`, `punter-rx`, `multi-rx`, `zmodem-rx` | Receivers, with time passing (timeouts, retries) and cancel |
+| `xmodem-tx`, `punter-tx`, `multi-tx`, `zmodem-tx` | Senders, fed what a receiver might answer |
 | `fonts` | PSF console fonts, Amiga font files and Kickstart ROMs, Atari and Commodore character ROMs |
 | `book` | `.ccgbbs` entries and NightCarrier's own config |
 

@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use crate::{Status, TIMEOUT_MS, punter, xmodem, zmodem};
+use crate::{Status, TIMEOUT_MS, multi, punter, xmodem, zmodem};
 
 /// ZMODEM waits longer before re-asking: senders may pause between files.
 const ZMODEM_TIMEOUT_MS: u64 = 5000;
@@ -17,6 +17,8 @@ pub enum Kind {
     Xmodem1kSend,
     PunterReceive,
     PunterSend,
+    MultiPunterReceive,
+    MultiPunterSend,
     ZmodemReceive,
     ZmodemSend,
 }
@@ -29,6 +31,8 @@ impl Kind {
             Kind::Xmodem1kSend => "Xmodem-1k send",
             Kind::PunterReceive => "Punter receive",
             Kind::PunterSend => "Punter send",
+            Kind::MultiPunterReceive => "Multi-Punter receive",
+            Kind::MultiPunterSend => "Multi-Punter send",
             Kind::ZmodemReceive => "Zmodem receive",
             Kind::ZmodemSend => "Zmodem send",
         }
@@ -38,6 +42,7 @@ impl Kind {
     pub fn protocol(self) -> &'static str {
         match self {
             Kind::PunterReceive | Kind::PunterSend => "Punter",
+            Kind::MultiPunterReceive | Kind::MultiPunterSend => "Multi-Punter",
             Kind::ZmodemReceive | Kind::ZmodemSend => "Zmodem",
             _ => "Xmodem",
         }
@@ -46,7 +51,21 @@ impl Kind {
     pub fn is_receive(self) -> bool {
         matches!(
             self,
-            Kind::XmodemReceive | Kind::PunterReceive | Kind::ZmodemReceive
+            Kind::XmodemReceive
+                | Kind::PunterReceive
+                | Kind::MultiPunterReceive
+                | Kind::ZmodemReceive
+        )
+    }
+
+    /// A Commodore protocol, offered only where the machine has it.
+    pub fn is_punter(self) -> bool {
+        matches!(
+            self,
+            Kind::PunterReceive
+                | Kind::PunterSend
+                | Kind::MultiPunterReceive
+                | Kind::MultiPunterSend
         )
     }
 }
@@ -57,6 +76,8 @@ enum Engine {
     XmodemSend(xmodem::Sender),
     PunterReceive(punter::Receiver),
     PunterSend(punter::Sender),
+    MultiReceive(multi::Receiver),
+    MultiSend(multi::Sender),
     ZmodemReceive(zmodem::Receiver),
     ZmodemSend(zmodem::Sender),
 }
@@ -69,6 +90,8 @@ macro_rules! each {
             Engine::XmodemSend($e) => $body,
             Engine::PunterReceive($e) => $body,
             Engine::PunterSend($e) => $body,
+            Engine::MultiReceive($e) => $body,
+            Engine::MultiSend($e) => $body,
             Engine::ZmodemReceive($e) => $body,
             Engine::ZmodemSend($e) => $body,
         }
@@ -119,6 +142,31 @@ impl Transfer {
         Transfer::new(Kind::PunterSend, engine, now)
     }
 
+    /// Start a Multi-Punter receive: wait for the sender's first header.
+    pub fn multi_punter_receive(now: Instant) -> Transfer {
+        Transfer::new(
+            Kind::MultiPunterReceive,
+            Engine::MultiReceive(multi::Receiver::new()),
+            now,
+        )
+    }
+
+    /// Start a Multi-Punter receive from a header spotted on screen.
+    /// Returns the transfer and the opening `GOO`.
+    pub fn multi_punter_from_header(header: multi::Header, now: Instant) -> (Transfer, Vec<u8>) {
+        let (rx, out) = multi::Receiver::with_header(header);
+        let t = Transfer::new(Kind::MultiPunterReceive, Engine::MultiReceive(rx), now);
+        (t, out)
+    }
+
+    /// Start a Multi-Punter send. Returns the transfer and the first header.
+    pub fn multi_punter_send(files: Vec<multi::OutgoingFile>, now: Instant) -> (Transfer, Vec<u8>) {
+        let mut tx = multi::Sender::new(files);
+        let out = tx.start();
+        let t = Transfer::new(Kind::MultiPunterSend, Engine::MultiSend(tx), now);
+        (t, out)
+    }
+
     /// Start a ZMODEM receive (batch). Returns the transfer and our
     /// `ZRINIT`. Finished files come out of [`Transfer::take_files`].
     pub fn zmodem_receive(now: Instant) -> (Transfer, Vec<u8>) {
@@ -154,6 +202,14 @@ impl Transfer {
     pub fn take_files(&mut self) -> Vec<zmodem::ReceivedFile> {
         match &mut self.engine {
             Engine::ZmodemReceive(r) => r.take_completed(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Multi-Punter files finished since the last call.
+    pub fn take_punter_files(&mut self) -> Vec<multi::ReceivedFile> {
+        match &mut self.engine {
+            Engine::MultiReceive(r) => r.take_completed(),
             _ => Vec::new(),
         }
     }
@@ -227,6 +283,7 @@ impl Transfer {
         match &self.engine {
             Engine::XmodemSend(s) => (s.sent(), s.remaining()),
             Engine::PunterSend(s) => (s.sent(), s.remaining()),
+            Engine::MultiSend(s) => (s.sent(), s.progress().3),
             Engine::ZmodemSend(s) => (s.sent(), s.remaining()),
             _ => (0, 0),
         }
@@ -234,8 +291,11 @@ impl Transfer {
 
     /// Status-bar text.
     pub fn progress_text(&self) -> String {
-        if let Engine::ZmodemReceive(r) = &self.engine {
-            return zmodem_receive_text(r);
+        match &self.engine {
+            Engine::ZmodemReceive(r) => return zmodem_receive_text(r),
+            Engine::MultiReceive(r) => return multi_receive_text(r),
+            Engine::MultiSend(s) => return multi_send_text(s),
+            _ => {}
         }
         let p = self.kind.protocol();
         let got = self.received().map_or(0, <[u8]>::len);
@@ -252,6 +312,62 @@ impl Transfer {
             Status::Complete if rx => format!("{p} received {got} bytes"),
             Status::Complete => format!("{p} sent {sent} bytes"),
         }
+    }
+}
+
+/// A PETSCII name for the status bar.
+fn shown_name(name: &[u8]) -> String {
+    name.iter()
+        .map(|&b| match b & 0x7F {
+            c @ 0x20..=0x7E => c as char,
+            _ => '?',
+        })
+        .collect()
+}
+
+fn files_text(n: usize) -> String {
+    format!("{n} file{}", if n == 1 { "" } else { "s" })
+}
+
+fn multi_receive_text(r: &multi::Receiver) -> String {
+    let (files, bytes) = r.totals();
+    let done = if files > 0 {
+        format!(" ({} done, {bytes} bytes)", files_text(files))
+    } else {
+        String::new()
+    };
+    match (r.status(), r.progress()) {
+        (Status::CancelledByRemote, _) => format!("Multi-Punter cancelled by endpoint{done}"),
+        (Status::CancelledByUser, _) => format!("Multi-Punter cancelled by user{done}"),
+        (Status::Failed(why), _) => format!("Multi-Punter failed: {why}{done}"),
+        (Status::Complete, _) => {
+            format!("Multi-Punter received {}, {bytes} bytes", files_text(files))
+        }
+        (_, Some((name, got))) => {
+            format!(
+                "Multi-Punter receiving {}: {got} bytes{done}",
+                shown_name(name)
+            )
+        }
+        (_, None) => format!("Multi-Punter receive; waiting for the next file{done}"),
+    }
+}
+
+fn multi_send_text(s: &multi::Sender) -> String {
+    let (sent, total, name, left) = s.progress();
+    match (s.status(), name) {
+        (Status::CancelledByRemote, _) => "Multi-Punter cancelled by endpoint".into(),
+        (Status::CancelledByUser, _) => "Multi-Punter cancelled by user".into(),
+        (Status::Failed(why), _) => format!("Multi-Punter failed: {why} ({sent} of {total} sent)"),
+        (Status::Complete, _) => {
+            format!("Multi-Punter sent {}, {} bytes", files_text(sent), s.sent())
+        }
+        (_, Some(name)) => format!(
+            "Multi-Punter sending {} ({} of {total}): {left} bytes left",
+            shown_name(name),
+            sent + 1
+        ),
+        (_, None) => format!("Multi-Punter send; {sent} of {total} sent"),
     }
 }
 
@@ -361,6 +477,56 @@ mod tests {
         assert_eq!(rx.progress_text(), "Zmodem received 1 file, 5000 bytes");
         assert_eq!(files.len(), 1);
         assert_eq!((files[0].name.as_str(), &files[0].data), ("A.TXT", &file));
+    }
+
+    #[test]
+    fn multi_punter_sessions_complete() {
+        let t0 = Instant::now();
+        let mut rx = Transfer::multi_punter_receive(t0);
+        let files = vec![
+            multi::OutgoingFile {
+                name: b"ONE".to_vec(),
+                kind: b'P',
+                data: data(300),
+            },
+            multi::OutgoingFile {
+                name: b"TWO".to_vec(),
+                kind: b'S',
+                data: data(10),
+            },
+        ];
+        let (mut tx, mut to_rx) = Transfer::multi_punter_send(files, t0);
+        assert_eq!(
+            rx.progress_text(),
+            "Multi-Punter receive; waiting for the next file"
+        );
+        assert_eq!(
+            tx.progress_text(),
+            "Multi-Punter sending ONE (1 of 2): 300 bytes left"
+        );
+        let mut got = Vec::new();
+        let mut now = t0;
+        for _ in 0..1000 {
+            let to_tx = rx.on_bytes(&to_rx, now);
+            to_rx = tx.on_bytes(&to_tx, now);
+            got.extend(rx.take_punter_files());
+            if rx.is_finished() && tx.is_finished() {
+                break;
+            }
+            if to_rx.is_empty() && to_tx.is_empty() {
+                now += Duration::from_millis(TIMEOUT_MS);
+                let to_tx = rx.poll(now);
+                to_rx = tx.poll(now);
+                to_rx.extend(tx.on_bytes(&to_tx, now));
+            }
+        }
+        assert_eq!(tx.progress_text(), "Multi-Punter sent 2 files, 310 bytes");
+        assert_eq!(
+            rx.progress_text(),
+            "Multi-Punter received 2 files, 310 bytes"
+        );
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[1].data, data(10));
     }
 
     #[test]

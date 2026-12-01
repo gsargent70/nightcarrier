@@ -3,7 +3,13 @@
 //! ```sh
 //! cargo run -p nightcarrier-transfer --example transfer_peer -- send FILE [--1k|--punter] [--telnet] [PORT]
 //! cargo run -p nightcarrier-transfer --example transfer_peer -- recv OUTFILE [--punter] [--telnet] [PORT]
+//! cargo run -p nightcarrier-transfer --example transfer_peer -- send 'FILE|FILE…' --multi [PORT]
+//! cargo run -p nightcarrier-transfer --example transfer_peer -- recv OUTDIR --multi [PORT]
 //! ```
+//!
+//! `--multi` runs a Multi-Punter batch: in `send` mode of the files listed
+//! (separated by `|`), named after them in capitals (`.seq` files typed
+//! SEQ); in `recv` mode each file is written into OUTDIR under its name.
 //!
 //! `--telnet` makes the peer behave like a Telnet BBS: it negotiates
 //! BINARY/ECHO/SGA/TTYPE/NAWS, logs the client's terminal type and window
@@ -20,7 +26,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use nightcarrier_transfer::{Status, Transfer, punter};
+use nightcarrier_transfer::{Status, Transfer, multi, punter};
 
 const IAC: u8 = 255;
 const DONT: u8 = 254;
@@ -235,7 +241,14 @@ fn main() {
     let one_k = args.iter().any(|a| a == "--1k");
     let use_punter = args.iter().any(|a| a == "--punter");
     let use_telnet = args.iter().any(|a| a == "--telnet");
-    let proto = if use_punter { "Punter" } else { "Xmodem" };
+    let use_multi = args.iter().any(|a| a == "--multi");
+    let proto = if use_multi {
+        "Multi-Punter"
+    } else if use_punter {
+        "Punter"
+    } else {
+        "Xmodem"
+    };
     let port: u16 = args
         .iter()
         .skip(2)
@@ -283,6 +296,29 @@ fn main() {
     // asks "start your transfer now".
     let now = Instant::now();
     let (mut transfer, first) = match (mode.as_str(), use_punter) {
+        ("send", _) if use_multi => {
+            let files = path
+                .split('|')
+                .map(|p| {
+                    let data = std::fs::read(p).expect("read file");
+                    let base = std::path::Path::new(p)
+                        .file_name()
+                        .map_or(String::new(), |n| n.to_string_lossy().to_uppercase());
+                    let (name, kind) = match base.strip_suffix(".SEQ") {
+                        Some(stem) => (stem.to_string(), b'S'),
+                        None => (base.trim_end_matches(".PRG").to_string(), b'P'),
+                    };
+                    eprintln!("transfer_peer: batch file {name} ({} bytes)", data.len());
+                    multi::OutgoingFile {
+                        name: name.into_bytes(),
+                        kind,
+                        data,
+                    }
+                })
+                .collect();
+            Transfer::multi_punter_send(files, now)
+        }
+        (_, _) if use_multi => (Transfer::multi_punter_receive(now), Vec::new()),
         ("send", false) => {
             let data = std::fs::read(&path).expect("read file");
             eprintln!("transfer_peer: sending {} bytes (1k: {one_k})", data.len());
@@ -317,6 +353,16 @@ fn main() {
             Some(data) if !data.is_empty() => {
                 let out = transfer.on_bytes(&data, Instant::now());
                 line.send(&out);
+                for f in transfer.take_punter_files() {
+                    let name = String::from_utf8_lossy(&f.name).replace(['/', '\\'], "_");
+                    let out = std::path::Path::new(&path).join(&name);
+                    std::fs::write(&out, &f.data).expect("write output");
+                    eprintln!(
+                        "transfer_peer: wrote {} bytes to {}",
+                        f.data.len(),
+                        out.display()
+                    );
+                }
             }
             Some(_) => {}
         }
@@ -326,7 +372,7 @@ fn main() {
         }
     }
     eprintln!("transfer_peer: {}", transfer.progress_text());
-    if mode == "recv" && transfer.status() == &Status::Complete {
+    if mode == "recv" && !use_multi && transfer.status() == &Status::Complete {
         if let Some(ty) = transfer.file_type() {
             eprintln!("transfer_peer: file type {ty}");
         }

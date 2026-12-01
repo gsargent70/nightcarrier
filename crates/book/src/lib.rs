@@ -223,6 +223,10 @@ pub struct Config {
     /// upload when it waits for one.
     #[serde(default = "yes")]
     pub zmodem_auto: bool,
+    /// Start a Multi-Punter download when a C64 board sends a batch
+    /// header (XFER-10).
+    #[serde(default = "yes")]
+    pub multi_punter_auto: bool,
     /// Explicit C64 character ROM path (otherwise searched).
     #[serde(default)]
     pub c64_chargen: Option<PathBuf>,
@@ -381,6 +385,7 @@ impl Default for Config {
             strip_xmodem_padding: true,
             download_dir: None,
             zmodem_auto: true,
+            multi_punter_auto: true,
             c64_chargen: None,
             atari_font: None,
             apple2_rom: None,

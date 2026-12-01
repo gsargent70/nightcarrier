@@ -65,6 +65,8 @@ pub const TARGETS: &[&str] = &[
     "xmodem-rx",
     "xmodem-tx",
     "punter-rx",
+    "multi-rx",
+    "multi-tx",
     "punter-tx",
     "zmodem-rx",
     "zmodem-tx",
@@ -263,9 +265,8 @@ pub type Problem = String;
 pub fn run(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
     match target {
         "telnet" => telnet(data, rng),
-        "xmodem-rx" | "xmodem-tx" | "punter-rx" | "punter-tx" | "zmodem-rx" | "zmodem-tx" => {
-            transfer(target, data, rng)
-        }
+        "xmodem-rx" | "xmodem-tx" | "punter-rx" | "punter-tx" | "multi-rx" | "multi-tx"
+        | "zmodem-rx" | "zmodem-tx" => transfer(target, data, rng),
         "fonts" => {
             fonts(data);
             Ok(())
@@ -421,6 +422,12 @@ fn transfer(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
     {
         return Err("a ZMODEM file is too large or its name has a '/'".into());
     }
+    if t.take_punter_files()
+        .iter()
+        .any(|f| f.data.len() > MAX_FILE || f.name.len() > 18 || f.name.is_empty())
+    {
+        return Err("a Multi-Punter file is too large or its name is empty or too long".into());
+    }
     if rng.chance(2) {
         t.cancel();
     }
@@ -434,6 +441,23 @@ fn start_transfer(target: &str, file: Vec<u8>, now: Instant) -> (Transfer, Vec<u
         "xmodem-tx" => (Transfer::xmodem_send(file, false, now), Vec::new()),
         "punter-rx" => Transfer::punter_receive(now),
         "punter-tx" => (Transfer::punter_send(&file, 1, now), Vec::new()),
+        "multi-rx" => (Transfer::multi_punter_receive(now), Vec::new()),
+        "multi-tx" => {
+            let half = file.len() / 2;
+            let files = vec![
+                nightcarrier_transfer::multi::OutgoingFile {
+                    name: b"FIRST".to_vec(),
+                    kind: b'P',
+                    data: file[..half].to_vec(),
+                },
+                nightcarrier_transfer::multi::OutgoingFile {
+                    name: b"SECOND".to_vec(),
+                    kind: b'S',
+                    data: file[half..].to_vec(),
+                },
+            ];
+            Transfer::multi_punter_send(files, now)
+        }
         "zmodem-rx" => Transfer::zmodem_receive(now),
         _ => Transfer::zmodem_send("FILE.ZIP", file, now),
     }
@@ -477,7 +501,9 @@ pub fn transcripts(target: &str) -> Vec<Vec<u8>> {
 /// Seeds for each target.
 pub fn seeds(target: &str) -> Vec<Vec<u8>> {
     match target {
-        t if t.contains("modem") || t.starts_with("punter") => transcripts(t),
+        t if t.contains("modem") || t.starts_with("punter") || t.starts_with("multi") => {
+            transcripts(t)
+        }
         "fonts" => font_seeds(),
         "book" => vec![
             br#"{"addressBookEntry":"1","name":"X","description":"","address":"h","port":23,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"AAEC"}"#.to_vec(),

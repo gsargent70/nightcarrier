@@ -41,6 +41,62 @@ fn user_dirs_download(text: &str, home: &Path) -> Option<PathBuf> {
     })
 }
 
+/// A file name for a Multi-Punter download: its PETSCII name in ASCII
+/// (unshifted letters lower case, as the C64 shows them in its lower/upper
+/// case set), made safe, with `.prg`, `.seq` or `.usr` for its type.
+pub fn petscii_file_name(name: &[u8], kind: u8) -> String {
+    let ascii: String = name
+        .iter()
+        .map(|&b| match b {
+            b'A'..=b'Z' => (b + 32) as char,
+            0xC1..=0xDA => (b - 0x80) as char,
+            0x20..=0x40 | 0x5B..=0x5F => b as char,
+            _ => '_',
+        })
+        .collect();
+    let ext = match kind {
+        b'S' => "seq",
+        b'U' => "usr",
+        _ => "prg",
+    };
+    let stem = nightcarrier_transfer::zmodem::safe_name(ascii.trim());
+    if stem.to_ascii_lowercase().ends_with(&format!(".{ext}")) {
+        stem
+    } else {
+        format!("{stem}.{ext}")
+    }
+}
+
+/// The name and type letter a file is sent with by Multi-Punter: its name
+/// in capitals (unshifted PETSCII), without a `.prg` / `.seq` / `.usr`
+/// extension, which sets the type (PRG otherwise), cut to 16 characters.
+pub fn punter_name(path: &Path) -> (Vec<u8>, u8) {
+    let file = path
+        .file_name()
+        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let lower = file.to_ascii_lowercase();
+    let (stem, kind) = match lower.rsplit_once('.') {
+        Some((_, "seq")) => (&file[..file.len() - 4], b'S'),
+        Some((_, "usr")) => (&file[..file.len() - 4], b'U'),
+        Some((_, "prg")) => (&file[..file.len() - 4], b'P'),
+        _ => (file.as_str(), b'P'),
+    };
+    let mut name: Vec<u8> = stem
+        .chars()
+        .filter_map(|c| match c {
+            'a'..='z' => Some(c.to_ascii_uppercase() as u8),
+            ',' | ':' | '*' | '?' | '=' | '"' => None,
+            ' '..='~' => Some(c as u8),
+            _ => None,
+        })
+        .take(nightcarrier_transfer::multi::MAX_NAME)
+        .collect();
+    if name.is_empty() {
+        name = b"FILE".to_vec();
+    }
+    (name, kind)
+}
+
 /// Save `data` as `name` in `dir` without overwriting anything: an
 /// existing name becomes `name (1).ext`, `name (2).ext`, …
 /// `name` must already be a bare file name.
@@ -123,6 +179,27 @@ impl Detector {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multi_punter_names() {
+        assert_eq!(petscii_file_name(b"GAME", b'P'), "game.prg");
+        assert_eq!(petscii_file_name(b"\xC1NSI ART", b'S'), "Ansi art.seq");
+        assert_eq!(petscii_file_name(b"../PASSWD", b'U'), "passwd.usr");
+        assert_eq!(petscii_file_name(b"DEMO.PRG", b'P'), "demo.prg");
+        assert_eq!(
+            punter_name(Path::new("/x/Game.prg")),
+            (b"GAME".to_vec(), b'P')
+        );
+        assert_eq!(
+            punter_name(Path::new("notes.SEQ")),
+            (b"NOTES".to_vec(), b'S')
+        );
+        assert_eq!(
+            punter_name(Path::new("a very long file name.txt")),
+            (b"A VERY LONG FILE".to_vec(), b'P')
+        );
+        assert_eq!(punter_name(Path::new("é,*.usr")), (b"FILE".to_vec(), b'U'));
+    }
 
     #[test]
     #[cfg(unix)]

@@ -5,6 +5,9 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Multi-Punter for C64 boards: batch downloads start by themselves and
+  save every file in the Downloads folder; **Multi-Punter Send…** uploads
+  several files at once.
 - Find in the scrollback: **Edit → Find…** (Alt+F) searches everything
   kept, newest first, and selects each match.
 - Session logs: turn them on in Settings to save everything each board

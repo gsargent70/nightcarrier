@@ -7,9 +7,11 @@
 //! Commands (one per connection, reply is one line):
 //! - `status`                       → status, counters, transfer state
 //! - `screen`                       → viewport as text (rows joined by `|`)
-//! - `recv xmodem|punter|zmodem`    → start a receive (ZMODEM files are
-//!   saved to the download folder)
+//! - `recv xmodem|punter|multi|zmodem` → start a receive (ZMODEM and
+//!   Multi-Punter files are saved to the download folder)
 //! - `send xmodem|xmodem1k|punter|zmodem PATH` → start a send
+//! - `send-multi PATH|PATH…` → a Multi-Punter batch; `saved` lists the
+//!   files the last batch receive saved
 //! - `save PATH`                    → write the last received file
 //! - `type HEX…`                    → transmit bytes (as if typed)
 //! - `paste TEXT`                   → Paste to BBS (`\n` = line break)

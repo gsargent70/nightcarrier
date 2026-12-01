@@ -149,7 +149,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | XFER-07 | Save the received file; prompt after receive; strip `$1A` padding | S | Done v1.0.0 | |
 | XFER-08 | Cancel, then discard input for two seconds | S | Done v1.0.0 | |
 | XFER-09 | Received files are limited to 256 MiB; a larger one fails and cancels the transfer | S | Done v1.0.0 | XMODEM, Punter and ZMODEM |
-| XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Idea | Was IDEA-17. |
+| XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Done (unreleased, #17) | Was IDEA-17. The CCGMS framing (TAB header, `NAME,P`, Ctrl-D end), taken from CCGMS's published source; downloads start on a header. Not yet checked against a real C64 terminal |
 | XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Idea | Was IDEA-18. |
 | XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done (unreleased, #16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
 
@@ -201,9 +201,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    waiting. SET-07 (AUR) goes out whenever registration reopens.
 1. **Everyday polish:** done in #16 (TERM-11 to 13, EDIT-08, EDIT-09,
    XFER-12).
-2. **The C64 file sections and logins:** XFER-10 (Multi-Punter), since the
-   C64 is the main machine and many C64 boards' file sections use it; then
-   CONN-05 (macros and auto-login) with CONN-08 (keyring) and TERM-20
+2. **The C64 file sections and logins:** XFER-10 (Multi-Punter, done in
+   #17); then CONN-05 (macros and auto-login) with CONN-08 (keyring) and TERM-20
    (notifications), which share one "watch for this text" engine; then
    XFER-11 (YMODEM).
 3. **The VT52 family:** MACH-12, then MACH-14 (CP/M, the simplest), MACH-13

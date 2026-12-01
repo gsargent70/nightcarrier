@@ -13,6 +13,8 @@ use nightcarrier_transfer::Kind;
 pub enum Purpose {
     /// Pick a file to upload with this protocol.
     Send(Kind),
+    /// Pick the files for a Multi-Punter upload.
+    SendMulti,
     /// Save the last received file.
     SaveReceived,
     /// Load a SEQ (or any) file into the Buffer.
@@ -71,16 +73,17 @@ fn dialog(title: &str, filters: &[Filter]) -> rfd::FileDialog {
 
 pub struct Pending {
     pub purpose: Purpose,
-    rx: Receiver<Option<PathBuf>>,
+    rx: Receiver<Vec<PathBuf>>,
 }
 
 impl Pending {
-    /// `None` while the dialog is open; `Some(None)` if it was cancelled.
-    pub fn poll(&self) -> Option<Option<PathBuf>> {
+    /// `None` while the dialog is open; then the chosen paths, empty if
+    /// it was cancelled.
+    pub fn poll(&self) -> Option<Vec<PathBuf>> {
         match self.rx.try_recv() {
-            Ok(path) => Some(path),
+            Ok(paths) => Some(paths),
             Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(None),
+            Err(TryRecvError::Disconnected) => Some(Vec::new()),
         }
     }
 }
@@ -88,7 +91,7 @@ impl Pending {
 fn spawn(
     ctx: &egui::Context,
     purpose: Purpose,
-    run: impl FnOnce() -> Option<PathBuf> + Send + 'static,
+    run: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
 ) -> Pending {
     let (tx, rx) = mpsc::channel();
     let ctx = ctx.clone();
@@ -106,7 +109,16 @@ pub fn open_file(
     filters: &[Filter],
 ) -> Pending {
     let (title, filters) = (title.to_string(), filters.to_vec());
-    spawn(ctx, purpose, move || dialog(&title, &filters).pick_file())
+    spawn(ctx, purpose, move || {
+        dialog(&title, &filters).pick_file().into_iter().collect()
+    })
+}
+
+pub fn open_files(ctx: &egui::Context, purpose: Purpose, title: &str) -> Pending {
+    let title = title.to_string();
+    spawn(ctx, purpose, move || {
+        dialog(&title, &[]).pick_files().unwrap_or_default()
+    })
 }
 
 pub fn pick_folder(
@@ -121,7 +133,7 @@ pub fn pick_folder(
         if let Some(dir) = start {
             d = d.set_directory(dir);
         }
-        d.pick_folder()
+        d.pick_folder().into_iter().collect()
     })
 }
 
@@ -134,6 +146,10 @@ pub fn save_file(
 ) -> Pending {
     let (title, name, filters) = (title.to_string(), name.to_string(), filters.to_vec());
     spawn(ctx, purpose, move || {
-        dialog(&title, &filters).set_file_name(name).save_file()
+        dialog(&title, &filters)
+            .set_file_name(name)
+            .save_file()
+            .into_iter()
+            .collect()
     })
 }

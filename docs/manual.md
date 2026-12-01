@@ -187,6 +187,8 @@ Use the **Transfer** menu, or these shortcuts:
 | Alt+S | Xmodem Send… |
 | Alt+K | Xmodem-1k Send… |
 | Alt+U | Punter Send… (C64 only; `.seq` files are sent as SEQ, everything else as PRG) |
+| Alt+M | Multi-Punter Receive (C64 only; usually starts by itself; see below) |
+| Alt+N | Multi-Punter Send… (C64 only; choose several files) |
 | Alt+Z | Zmodem Receive (usually starts by itself; see below) |
 | Alt+Y | Zmodem Send… |
 | Alt+X or Esc | Cancel transfer |
@@ -214,6 +216,19 @@ directions; see [docs/zmodem.md](zmodem.md).
 All transfer directions (Punter and XMODEM, both ways) have been verified
 against CCGMS 2017 running in VICE. See
 [docs/testing-with-vice.md](testing-with-vice.md).
+
+**Multi-Punter**, the batch version of Punter that many C64 boards' file
+sections use, sends several files in one go. When a C64 board starts a
+batch download, NightCarrier sees the batch's first file name and receives
+the files by itself. Every file goes straight into your Downloads folder
+(or the folder chosen in Settings → Transfers), named as on the board with
+`.prg`, `.seq` or `.usr` added, and existing files are never overwritten.
+Turn this off in Settings → Transfers to start it yourself with Alt+M.
+To upload a batch, start the board's Multi-Punter upload, then choose
+**Multi-Punter Send…** (Alt+N) and pick the files. Each is sent under its
+name in capitals (up to 16 characters); a `.seq` or `.usr` extension makes
+it a SEQ or USR file, anything else a PRG. Multi-Punter can't resend a
+file, so a file that fails stops the batch.
 
 **Drag and drop:** drop a file on the window to upload it. If the board is
 already waiting for a ZMODEM upload, it goes straight away; otherwise
