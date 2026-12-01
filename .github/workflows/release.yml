@@ -1,5 +1,5 @@
-# Build the prebuilt Linux tarball and AppImage and the Windows zip, and
-# check them on clean systems.
+# Build the prebuilt Linux tarball, AppImage and Flatpak and the Windows
+# zip, and check them on clean systems.
 #
 # - Pushing a tag `vX.Y.Z` builds it and attaches it, with SHA-256 sums, to
 #   the GitHub release for that tag (creating a draft-free release if needed),
@@ -83,6 +83,30 @@ jobs:
           name: screenshot-${{ strategy.job-index }}
           path: screenshots
 
+  # Package the tarball's binary as a Flatpak bundle, install it and run it.
+  # Ubuntu 22.04: 24.04 restricts the user namespaces Flatpak's sandbox needs.
+  flatpak:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist
+      - name: Flatpak tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak flatpak-builder xvfb xauth
+      - name: Build the bundle
+        run: sh packaging/build-flatpak.sh
+      - name: Check the bundle
+        run: sh packaging/check-flatpak.sh dist/*.flatpak
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error
+
   # Build the Windows zip, and start it on a clean Windows with empty settings.
   windows:
     runs-on: windows-2022
@@ -117,7 +141,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build, check, windows]
+    needs: [build, check, flatpak, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -129,6 +153,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: windows
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: flatpak
           path: dist
       - name: Checksums
         working-directory: dist

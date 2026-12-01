@@ -1,0 +1,33 @@
+# Flatpak manifest (SET-10). It packages the prebuilt release tarball
+# (built by packaging/build-linux.sh), so the binary is the same one the
+# tarball and AppImage ship. packaging/build-flatpak.sh puts the tarball
+# next to this file as nightcarrier-linux.tar.gz and builds a bundle.
+app-id: io.github.gsargent70.NightCarrier
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: nightcarrier
+finish-args:
+  - --share=network                 # the BBS connections
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri                    # OpenGL
+  - --filesystem=xdg-download       # ZMODEM / Multi-Punter / YMODEM downloads
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets   # auto-login passwords (keyring)
+modules:
+  - name: nightcarrier
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 bin/nightcarrier /app/bin/nightcarrier
+      - install -Dm644 share/applications/nightcarrier.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - sed -i "s/^Icon=.*/Icon=${FLATPAK_ID}/" /app/share/applications/${FLATPAK_ID}.desktop
+      - for s in 16 32 48 64 128 256 512; do install -Dm644 share/icons/hicolor/${s}x${s}/apps/nightcarrier.png /app/share/icons/hicolor/${s}x${s}/apps/${FLATPAK_ID}.png; done
+      - install -Dm644 ${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - install -Dm644 -t /app/share/doc/nightcarrier doc/*
+    sources:
+      - type: archive
+        path: nightcarrier-linux.tar.gz
+      - type: file
+        path: io.github.gsargent70.NightCarrier.metainfo.xml

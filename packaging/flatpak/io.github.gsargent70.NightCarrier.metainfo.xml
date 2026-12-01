@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.gsargent70.NightCarrier</id>
+  <name>NightCarrier</name>
+  <summary>Dial into today's retro BBSes</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.gsargent70">
+    <name>gsargent70</name>
+  </developer>
+  <description>
+    <p>
+      NightCarrier is a terminal for bulletin board systems that are still
+      running for retro computers. It draws each board the way its machine
+      did: Commodore 64 PETSCII and the other Commodores, Atari 8-bit
+      ATASCII, Apple II, ANSI / PC, Amiga, Viewdata, VT52, CP/M, Atari ST
+      and MSX.
+    </p>
+    <ul>
+      <li>Every machine has a built-in font; your own ROMs give the original look</li>
+      <li>XMODEM, YMODEM, Punter, Multi-Punter and ZMODEM file transfers</li>
+      <li>Raw, Telnet or SSH connections, with an address book and auto-login</li>
+      <li>Scrollback, find, copy and paste, session logs and an art viewer</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.gsargent70.NightCarrier.desktop</launchable>
+  <url type="homepage">https://github.com/gsargent70/nightcarrier</url>
+  <url type="bugtracker">https://github.com/gsargent70/nightcarrier/issues</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <categories>
+    <category>Network</category>
+  </categories>
+  <releases>
+    <release version="1.0.2" date="2026-11-30"/>
+  </releases>
+</component>
