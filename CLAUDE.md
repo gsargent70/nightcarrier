@@ -154,3 +154,8 @@ first machine profile. Private notes that must stay out of the repo are in
 - `docs/FEATURES.md` is the feature list (the `feature-list` skill): add
   ideas the moment they come up, mark a row `Doing` when its branch starts
   and `Done (unreleased, #PR)` in the PR that ships it.
+- `docs/HAND-TESTING.md` is the user's hand-testing list: whatever the
+  automated tests, oracles and CI can't check (real boards needing an
+  account, real hardware or ROMs, Windows, look and feel). The PR that
+  ships a feature adds its items there; show the open items with the
+  `docs/FEATURES.md` ones at the end of each task.

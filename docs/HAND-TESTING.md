@@ -1,0 +1,61 @@
+# Hand testing
+
+Things the automated tests, oracles and CI can't check, so they need a
+person: real boards that need an account, real hardware or ROMs we don't
+have, other operating systems, and how things look and feel.
+
+Each feature's PR adds its items here. Tick an item when it's been tried,
+with the date and what happened, and move it to **Done** in the next
+change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
+
+## To test
+
+### CONN-06: SSH (#11)
+
+- [ ] Connect over SSH to a board where you have an account (Synchronet or
+      Mystic). The **New SSH host key** window appears; **Trust and
+      connect** logs in and the board's screen looks the same as over
+      Telnet.
+- [ ] Connect again: no host-key question this time.
+- [ ] A wrong password shows "That user name or password was refused" and
+      lets you try again; **Cancel** hangs up cleanly.
+- [ ] A board that asks for the login itself (after an SSH user of its
+      own, e.g. `bbs` or `guest`) works.
+- [ ] Hang up and reconnect a few times; leave a session idle for 10
+      minutes and check it's still alive.
+- [ ] A ZMODEM download over SSH.
+- [ ] The same on Windows.
+
+### MACH-11: Apple II (#12)
+
+- [ ] Call a real Apple II board (GBBS Pro, Warp Six or ProLine) in 40 and
+      80 columns: menus, inverse text and MouseText look right, and lines
+      aren't double-spaced.
+- [ ] The arrow keys, Backspace, Delete and Ctrl+letter keys do what the
+      board expects (message editor, menus).
+- [ ] If you have Apple II ROMs (e.g. a MAME set): choose the video ROM in
+      Settings, or let it be found, and check letters, inverse and
+      MouseText against a real IIe screen. Only made-up ROMs have been
+      tested.
+- [ ] Copy as Apple II text, then paste it to the board.
+
+### BOOK-12: board status (#9)
+
+- [ ] **Check boards** on your real address book: the boards that are up
+      show as answering, and the last-called times update after a call.
+
+### BOOK-13: import public BBS lists (#10)
+
+- [ ] Download the current Telnet BBS Guide zip and import its
+      `syncterm.lst`: the machine guesses look sensible and a few of the
+      imported boards connect.
+
+### SET-09: Windows (v1.0.2)
+
+- [ ] Unzip the release on a real Windows PC and use it for a session:
+      connect, type, copy and paste, Settings, choosing a ROM, a download.
+      CI only checks that it starts.
+
+## Done
+
+Nothing yet.

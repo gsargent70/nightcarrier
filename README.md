@@ -177,6 +177,8 @@ checked against real ROMs in emulators: see
 
 See [docs/FEATURES.md](docs/FEATURES.md) for every feature, built or
 planned, and [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+Things that still need checking by hand are in
+[docs/HAND-TESTING.md](docs/HAND-TESTING.md).
 
 ## Credits
 
