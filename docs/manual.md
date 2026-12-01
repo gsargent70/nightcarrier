@@ -359,6 +359,21 @@ or a port the board lists. Choose **SSH**, or use
   - **Select screen** (Alt+A)
   - **Clear selection**
 
+## Viewing art files
+
+**Terminal → Open art file…** shows a BBS art file at once, on the machine
+its extension names: `.seq` (C64 PETSCII), `.ans` / `.asc` / `.ice` /
+`.diz` / `.nfo` (ANSI), `.vdt` / `.vtx` (Viewdata) or `.ata` (Atari);
+other files open on the current machine. You can also open one from your
+file manager (**Open with NightCarrier**) or the command line
+(`nightcarrier picture.ans`).
+
+ANSI art's **SAUCE** record (title, author, group, date and width) is read
+instead of being drawn, shown in the status bar and an **Art** window, and
+art marked for iCE colours gets its bright backgrounds. **Replay at modem
+speed** in that window draws it again the way it arrived over a modem
+(the file is also in the Buffer). Art wider than the screen wraps.
+
 ## Saving the screen as a picture
 
 **Edit → Save screen as PNG…** saves what's on the screen as a PNG image in

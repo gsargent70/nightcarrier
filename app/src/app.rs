@@ -195,6 +195,8 @@ pub struct App {
     drag_hover: bool,
     /// This session's log, when logging is on (EDIT-08).
     log: Option<SessionLog>,
+    /// The art file shown and its SAUCE details (EDIT-11).
+    art_info: Option<(String, crate::art::Sauce)>,
     /// Received text waiting to be shown at the modem speed (TERM-17).
     display_queue: std::collections::VecDeque<u8>,
     /// When the queue last released text, and the fraction of a byte owed.
@@ -307,6 +309,7 @@ impl App {
             dropped_file: None,
             drag_hover: false,
             log: None,
+            art_info: None,
             display_queue: std::collections::VecDeque::new(),
             display_last: Instant::now(),
             display_credit: 0.0,
@@ -345,6 +348,11 @@ impl App {
                     entry.ssh_user = user;
                 }
                 app.connect(&cc.egui_ctx, entry);
+                return app;
+            }
+            // Art the extension names a machine for opens with it.
+            if crate::art::machine_for(&path).is_some() {
+                app.open_art(&path);
                 return app;
             }
             match std::fs::read(&path) {
@@ -1111,6 +1119,7 @@ impl App {
             Purpose::SaveBuffer => self.save_buffer(&path),
             Purpose::SaveSelection => self.save_selection(&path),
             Purpose::SavePng => self.save_png(&path),
+            Purpose::OpenArt => self.open_art(&path),
             Purpose::ImportEntry => self.import_entry(&path),
             Purpose::ImportList => self.open_list(&path),
             Purpose::Export(scope) => self.export_entries(scope, &path),
@@ -1157,6 +1166,12 @@ impl App {
                 purpose,
                 "Import a BBS list (syncterm.lst)",
                 &[dialogs::BBS_LISTS],
+            ),
+            Purpose::OpenArt => dialogs::open_file(
+                ctx,
+                purpose,
+                "Open a BBS art file",
+                &[("BBS art", crate::art::EXTENSIONS)],
             ),
             Purpose::SavePng => dialogs::save_file(
                 ctx,
@@ -1229,6 +1244,101 @@ impl App {
             }
             _ => return,
         });
+    }
+
+    /// Show an art file (EDIT-11): on the machine its extension names (else
+    /// the current one), straight away, with its SAUCE details. The bytes
+    /// go in the Buffer too, so Replay draws it again at modem speed.
+    pub(super) fn open_art(&mut self, path: &std::path::Path) {
+        let data = match std::fs::read(path) {
+            Ok(d) => d,
+            Err(e) => {
+                self.status = format!("{}: {e}", path.display());
+                return;
+            }
+        };
+        let (art, sauce) = crate::art::split_sauce(&data);
+        let art = art.to_vec();
+        self.disconnect("");
+        self.replay = None;
+        if let Some(m) = crate::art::machine_for(path) {
+            self.switch_machine(m);
+        }
+        self.reset_screen();
+        if sauce.as_ref().is_some_and(|s| s.ice) && self.machine_id == "ansi" {
+            self.machine.feed(b"\x1b[?33h", &mut self.screen);
+        }
+        self.machine.feed(&art, &mut self.screen);
+        self.machine.take_reply();
+        self.active = art.clone();
+        self.buffer = art;
+        let name = path
+            .file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        self.status = match &sauce {
+            Some(s) => format!("{name}: {}", s.summary()),
+            None => format!("Opened {name} as {}", self.machine.name()),
+        };
+        self.art_info = sauce.map(|s| (name, s));
+    }
+
+    /// The SAUCE details of the art file shown.
+    fn art_window(&mut self, ctx: &egui::Context) {
+        let Some((name, sauce)) = &self.art_info else {
+            return;
+        };
+        let mut open = true;
+        let mut replay = false;
+        egui::Window::new(format!("Art: {name}"))
+            .id(egui::Id::new("art-info"))
+            .open(&mut open)
+            .collapsible(true)
+            .resizable(false)
+            .show(ctx, |ui| {
+                egui::Grid::new("art-grid").num_columns(2).show(ui, |ui| {
+                    let date = sauce.date_text();
+                    let width = sauce.width.map(|w| w.to_string()).unwrap_or_default();
+                    for (label, value) in [
+                        ("Title", sauce.title.as_str()),
+                        ("Author", sauce.author.as_str()),
+                        ("Group", sauce.group.as_str()),
+                        ("Date", date.as_str()),
+                        ("Width", width.as_str()),
+                    ] {
+                        if !value.is_empty() {
+                            ui.label(label);
+                            ui.label(value);
+                            ui.end_row();
+                        }
+                    }
+                    if sauce.ice {
+                        ui.label("Colours");
+                        ui.label("iCE (bright backgrounds)");
+                        ui.end_row();
+                    }
+                });
+                if sauce
+                    .width
+                    .is_some_and(|w| usize::from(w) > self.screen.cols())
+                {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        "Wider than the screen: lines wrap.",
+                    );
+                }
+                for line in &sauce.comments {
+                    ui.weak(line);
+                }
+                if ui.button("Replay at modem speed").clicked() {
+                    replay = true;
+                }
+            });
+        if replay {
+            self.start_replay();
+        }
+        if !open {
+            self.art_info = None;
+        }
     }
 
     /// Save the screen as a PNG at the display scale (EDIT-10).
@@ -1594,6 +1704,11 @@ impl App {
                     self.config.window_size, self.config.window_maximized
                 ),
             },
+            ("art", _) => {
+                let path = command.split_once(' ').map_or("", |(_, p)| p);
+                self.open_art(std::path::Path::new(path));
+                self.status.clone()
+            }
             ("png", _) => {
                 let path = command.split_once(' ').map_or("", |(_, p)| p);
                 self.save_png(std::path::Path::new(path));
@@ -2124,6 +2239,15 @@ impl App {
                         if self.keymap_radios(ui) {
                             self.save_config();
                         }
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(self.dialog.is_none(), egui::Button::new("Open art file…"))
+                        .on_hover_text("Show a .seq, .ans or .vdt file, with its SAUCE details")
+                        .clicked()
+                    {
+                        self.open_dialog(ctx, Purpose::OpenArt);
+                        ui.close();
                     }
                     ui.separator();
                     if ui.button("Settings…").clicked() {
@@ -2729,6 +2853,7 @@ impl eframe::App for App {
             self.address_book(ctx, texture.as_ref());
         }
         self.find_bar(ctx);
+        self.art_window(ctx);
         self.import_window(ctx);
         self.prompt_window(ctx);
         self.drop_window(ctx);

@@ -153,6 +153,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Settings → Modem speed 2400 on an ANSI art board: the art draws in
       like it used to; a download still runs at full speed.
 
+### EDIT-11: art viewer (#24)
+
+- [ ] Open a few art packs' files (16colo.rs `.ans` with SAUCE, a C64
+      `.seq`, a Viewdata `.vdt`) with **Terminal → Open art file…**: each
+      shows on the right machine, and the Art window has the SAUCE details.
+- [ ] After reinstalling, right-click an `.ans` file in the file manager
+      → **Open with NightCarrier**: it opens the art.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

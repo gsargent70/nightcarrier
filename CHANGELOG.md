@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Art viewer: **Terminal → Open art file…** (or Open with NightCarrier, or
+  the command line) shows `.seq`, `.ans` and `.vdt` art on the right
+  machine at once, with ANSI art's SAUCE title, author, group and date, and
+  its iCE colours.
 - **Edit → Save screen as PNG…**: the screen as a picture, in the
   machine's own colours and font.
 - Modem-speed emulation (300–19200 baud) in Settings, for the original

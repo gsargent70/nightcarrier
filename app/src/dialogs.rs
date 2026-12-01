@@ -31,6 +31,8 @@ pub enum Purpose {
     SaveSelection,
     /// Save the screen as a PNG (EDIT-10).
     SavePng,
+    /// Open a BBS art file (EDIT-11).
+    OpenArt,
     /// Choose a machine's font / character ROM (Settings).
     PickFont(&'static str),
     /// Choose the ZMODEM download folder (Settings).

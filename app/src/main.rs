@@ -12,6 +12,7 @@
 use eframe::egui;
 
 mod app;
+mod art;
 #[cfg(feature = "test-control")]
 mod control;
 #[cfg(all(feature = "test-control", not(unix)))]

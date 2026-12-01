@@ -134,7 +134,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Done (unreleased, #16) | Was IDEA-11. Off by default; what reaches the screen, one file per session, named after the board and the UTC time |
 | EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Done (unreleased, #16) | Was IDEA-12. Alt+F; newest match first; matches don't span rows |
 | EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Done (unreleased, #23) | Was IDEA-13. Edit menu; drawn from the cells with the machine font, uncompressed PNG with no new crate |
-| EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Idea | Was IDEA-14. |
+| EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Done (unreleased, #24) | Was IDEA-14. Machine by extension; SAUCE (with comments) read and kept off the screen, iCE flag honoured; the desktop entry passes the file (`%f`) |
 
 ## 6. File transfers (XFER)
 
@@ -208,8 +208,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    MACH-13 (Atari ST, done in #21), MACH-15 (MSX, done in #22). MACH-23 (Apple oracle) whenever Apple IIe
    ROMs are at hand.
 4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
-   emulation), TERM-10 (5× and 8×), done in #23; EDIT-11 (art viewer, which can reuse
-   EDIT-08's logs), TERM-18 (CRT look).
+   emulation), TERM-10 (5× and 8×), done in #23; EDIT-11 (art viewer, done
+   in #24); TERM-18 (CRT look).
 5. **More platforms:** SET-10 (Flatpak), then SET-12 (macOS).
 6. **Large or niche, when wanted:** TERM-19 (tabs; it reshapes the app's
    one-session design, so it gets harder the more per-session features

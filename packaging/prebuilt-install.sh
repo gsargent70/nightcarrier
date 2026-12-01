@@ -18,7 +18,7 @@ echo "Installing to $BIN …"
 mkdir -p "$BIN" "$APPS" "$DOC"
 install -m755 bin/nightcarrier "$BIN/nightcarrier"
 install -m644 share/applications/nightcarrier.desktop "$APPS/nightcarrier.desktop"
-sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier|" "$APPS/nightcarrier.desktop"
+sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier %f|" "$APPS/nightcarrier.desktop"
 for f in share/icons/hicolor/*/apps/nightcarrier.png; do
     install -Dm644 "$f" "$ICONS/${f#share/icons/hicolor/}"
 done

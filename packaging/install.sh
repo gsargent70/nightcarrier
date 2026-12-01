@@ -42,7 +42,7 @@ install -m755 target/release/nightcarrier "$BIN/nightcarrier"
 
 # Desktop launcher (Exec points at the installed binary) and icons.
 install -m644 packaging/nightcarrier.desktop "$APPS/nightcarrier.desktop"
-sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier|" "$APPS/nightcarrier.desktop"
+sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier %f|" "$APPS/nightcarrier.desktop"
 # The app icon at each size, from the artwork in assets/icons (the PNG whose
 # name ends in NxN.png).
 for s in 16 32 48 64 128 256 512; do
