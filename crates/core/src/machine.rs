@@ -202,6 +202,13 @@ pub trait Machine: Send {
         Vec::new()
     }
 
+    /// Whether the host rang the bell since the last call (TERM-12). The
+    /// bell is `$07` on most machines and `$FD` on the Atari; Viewdata has
+    /// none.
+    fn take_bell(&mut self) -> bool {
+        false
+    }
+
     /// Bitmap font for rendering, if one is available.
     fn font(&self) -> Option<&BitmapFont>;
     /// Replace the bitmap font (`None` = draw with [`Machine::fallback_char`]).

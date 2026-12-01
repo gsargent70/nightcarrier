@@ -94,6 +94,10 @@ impl Machine for Apple2 {
         self.interp.feed(bytes, screen);
     }
 
+    fn take_bell(&mut self) -> bool {
+        std::mem::take(&mut self.interp.bell)
+    }
+
     fn key(&mut self, ev: &KeyEvent, _screen: &mut Screen) -> Option<Vec<u8>> {
         keymap::translate(ev).map(|b| vec![b])
     }

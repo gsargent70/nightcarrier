@@ -24,10 +24,17 @@ mod net;
 mod paste;
 mod probe;
 mod render;
+mod session_log;
 mod ssh;
 
 fn main() -> eframe::Result {
     let replay = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    // The window opens at the size it had last time (TERM-13).
+    let saved = nightcarrier_book::Config::default_path()
+        .and_then(|p| nightcarrier_book::Config::load(&p).ok());
+    let (size, maximized) = saved.map_or((None, false), |c| {
+        (c.window_size, cfg!(windows) && c.window_maximized)
+    });
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("NightCarrier")
@@ -35,8 +42,9 @@ fn main() -> eframe::Result {
             // the launcher's name and icon for the window.
             .with_app_id("nightcarrier")
             .with_icon(window_icon())
-            .with_inner_size([700.0, 500.0])
-            .with_min_inner_size([360.0, 260.0]),
+            .with_inner_size(window_size(size))
+            .with_maximized(maximized)
+            .with_min_inner_size(MIN_SIZE),
         ..Default::default()
     };
     // Direct3D 12 through wgpu (see Cargo.toml).
@@ -52,6 +60,20 @@ fn main() -> eframe::Result {
     )
 }
 
+const MIN_SIZE: [f32; 2] = [360.0, 260.0];
+
+/// The size to open at: the saved one, kept within sensible bounds, else
+/// 700 × 500.
+fn window_size(saved: Option<[f32; 2]>) -> [f32; 2] {
+    match saved {
+        Some([w, h]) if w.is_finite() && h.is_finite() => [
+            w.clamp(MIN_SIZE[0], 10_000.0),
+            h.clamp(MIN_SIZE[1], 10_000.0),
+        ],
+        _ => [700.0, 500.0],
+    }
+}
+
 /// The app icon (from `assets/icons`, via `tools/assets/make_assets.py`).
 fn window_icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")).unwrap_or_default()
@@ -59,6 +81,15 @@ fn window_icon() -> egui::IconData {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn window_size_is_bounded() {
+        use super::window_size;
+        assert_eq!(window_size(None), [700.0, 500.0]);
+        assert_eq!(window_size(Some([1024.0, 768.0])), [1024.0, 768.0]);
+        assert_eq!(window_size(Some([10.0, 1e9])), [360.0, 10_000.0]);
+        assert_eq!(window_size(Some([f32::NAN, 400.0])), [700.0, 500.0]);
+    }
+
     #[test]
     fn window_icon_decodes() {
         let icon = super::window_icon();

@@ -82,6 +82,10 @@ impl Machine for Atari {
         self.interp.feed(bytes, screen);
     }
 
+    fn take_bell(&mut self) -> bool {
+        std::mem::take(&mut self.interp.bell)
+    }
+
     fn key(&mut self, ev: &KeyEvent, _screen: &mut Screen) -> Option<Vec<u8>> {
         keymap::translate(&mut self.keys, ev).map(|b| vec![b])
     }

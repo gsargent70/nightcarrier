@@ -11,6 +11,9 @@ pub const MOUSETEXT: u32 = 0x100;
 
 #[derive(Clone, Debug)]
 pub struct Interpreter {
+    /// The host rang the bell (TERM-12); cleared by the machine's
+    /// `take_bell`.
+    pub bell: bool,
     /// Text colour (a palette index).
     pub fg: u8,
     /// Ctrl-O: print in inverse video (Ctrl-N ends it).
@@ -24,6 +27,7 @@ pub struct Interpreter {
 impl Interpreter {
     pub fn new(fg: u8) -> Self {
         Interpreter {
+            bell: false,
             fg,
             inverse: false,
             mousetext: false,
@@ -70,7 +74,8 @@ impl Interpreter {
                 clear_row_from(s, row, col);
             }
             0x1F => s.cursor_up(),
-            // Bell, 40/80 columns, quit and the unused codes.
+            0x07 => self.bell = true,
+            // 40/80 columns, quit and the unused codes.
             0x00..=0x1F => {}
             _ => s.put(self.cell(b)),
         }

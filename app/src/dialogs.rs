@@ -31,6 +31,8 @@ pub enum Purpose {
     PickFont(&'static str),
     /// Choose the ZMODEM download folder (Settings).
     PickDownloadDir,
+    /// Choose the session-log folder (Settings).
+    PickLogDir,
 }
 
 /// Which address-book entries an export writes (BOOK-10 / BOOK-11).

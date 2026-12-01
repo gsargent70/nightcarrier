@@ -120,6 +120,10 @@ impl Machine for C64 {
         self.interp.feed(bytes, screen);
     }
 
+    fn take_bell(&mut self) -> bool {
+        std::mem::take(&mut self.interp.bell)
+    }
+
     fn key(&mut self, ev: &KeyEvent, screen: &mut Screen) -> Option<Vec<u8>> {
         match keymap::translate(self.keymap, &mut self.keys, ev) {
             KeyResult::Send(b) => Some(vec![b]),

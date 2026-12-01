@@ -269,6 +269,27 @@ pub struct Config {
     /// Interface theme: "dark" or "light" (egui's built-in looks).
     #[serde(default = "theme_default")]
     pub theme: String,
+    /// The window's inner size in points when NightCarrier last closed
+    /// (TERM-13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_size: Option<[f32; 2]>,
+    /// The window was maximised when NightCarrier last closed.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub window_maximized: bool,
+    /// The cursor blinks (TERM-11).
+    #[serde(default = "yes")]
+    pub cursor_blink: bool,
+    /// What the bell does: "flash" (the screen flashes, and the taskbar
+    /// asks for attention when the window is in the background) or "off"
+    /// (TERM-12).
+    #[serde(default = "bell_default")]
+    pub bell: String,
+    /// Save every session's received bytes to a file (EDIT-08).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub log_sessions: bool,
+    /// Where session logs go (otherwise `logs` in the data folder).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_dir: Option<PathBuf>,
     #[serde(default = "default_book")]
     pub address_book: Vec<Entry>,
     /// When each board was last called, in seconds since 1970 (UTC), keyed
@@ -306,6 +327,18 @@ pub fn describe_age(then: u64, now: u64) -> String {
     }
 }
 
+/// `secs` (since 1970, UTC) as `2026-11-30_143005`, for file names.
+pub fn file_time(secs: u64) -> String {
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    let t = secs % 86_400;
+    format!(
+        "{y:04}-{m:02}-{d:02}_{:02}{:02}{:02}",
+        t / 3600,
+        t / 60 % 60,
+        t % 60
+    )
+}
+
 /// The calendar date of a day number (days since 1970-01-01).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     // Howard Hinnant's algorithm.
@@ -322,6 +355,10 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 fn theme_default() -> String {
     "dark".into()
+}
+
+fn bell_default() -> String {
+    "flash".into()
 }
 
 fn paste_char_delay_default() -> u32 {
@@ -358,6 +395,12 @@ impl Default for Config {
             paste_char_delay_ms: paste_char_delay_default(),
             paste_line_delay_ms: paste_line_delay_default(),
             theme: theme_default(),
+            window_size: None,
+            window_maximized: false,
+            cursor_blink: true,
+            bell: bell_default(),
+            log_sessions: false,
+            log_dir: None,
             address_book: default_book(),
             last_called: Default::default(),
             ssh_host_keys: Default::default(),
@@ -658,6 +701,27 @@ mod tests {
         assert_eq!(describe_age(now - 40 * 86_400, now), "2025-10-21");
         assert_eq!(describe_age(951_782_400, now), "2000-02-29");
         assert_eq!(describe_age(now + 50, now), "just now", "clock went back");
+        assert_eq!(file_time(now + 3600 * 14 + 65), "2025-11-30_140105");
+        assert_eq!(file_time(0), "1970-01-01_000000");
+    }
+
+    #[test]
+    fn polish_settings_default_and_round_trip() {
+        let c: Config = serde_json::from_str("{}").unwrap();
+        assert!(c.cursor_blink);
+        assert_eq!(c.bell, "flash");
+        assert!(c.window_size.is_none() && !c.window_maximized && !c.log_sessions);
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(!json.contains("windowSize") && !json.contains("logSessions"));
+        let mut c = c;
+        c.window_size = Some([800.0, 600.0]);
+        c.window_maximized = true;
+        c.cursor_blink = false;
+        c.bell = "off".into();
+        c.log_sessions = true;
+        c.log_dir = Some("/logs".into());
+        let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
     }
 
     #[test]

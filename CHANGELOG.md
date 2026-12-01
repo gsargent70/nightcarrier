@@ -5,6 +5,16 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Find in the scrollback: **Edit → Find…** (Alt+F) searches everything
+  kept, newest first, and selects each match.
+- Session logs: turn them on in Settings to save everything each board
+  sends to a file, ready to replay.
+- Drag a file onto the window to upload it (Windows and X11; not yet under
+  Wayland).
+- The bell flashes the screen, and asks for attention when NightCarrier is
+  in the background. It can be turned off in Settings.
+- The cursor blinks (it can be turned off in Settings).
+- The window opens at the size it had last time.
 - Address-book files for every machine: **Export** can now save one entry,
   all the entries for a machine (such as all your Amiga boards) or the whole
   address book to a NightCarrier address book (`.ncbook`), and **Import**

@@ -21,6 +21,9 @@ const TAB_POSITIONS: usize = 120;
 
 #[derive(Clone, Debug)]
 pub struct Interpreter {
+    /// The host rang the bell (TERM-12); cleared by the machine's
+    /// `take_bell`.
+    pub bell: bool,
     /// Text colour (an Atari colour byte).
     pub fg: u8,
     /// The next byte is displayed, not obeyed (after ESC).
@@ -34,6 +37,7 @@ pub struct Interpreter {
 impl Interpreter {
     pub fn new(fg: u8) -> Self {
         Interpreter {
+            bell: false,
             fg,
             escape: false,
             tabs: std::array::from_fn(|p| p % 8 == 7),
@@ -85,7 +89,7 @@ impl Interpreter {
                     self.tabs[pos] = b == 0x9F;
                 }
             }
-            0xFD => {} // bell
+            0xFD => self.bell = true,
             0xFE => self.delete_char(s, row, col),
             0xFF => self.insert_char(s, row, col),
             _ => self.put(b, s),

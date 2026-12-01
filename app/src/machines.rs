@@ -333,6 +333,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_machine_rings_its_own_bell() {
+        for &(id, _) in AVAILABLE {
+            let mut m = new_machine(id);
+            let mut s = m.new_screen(false);
+            let bell: &[u8] = match id {
+                "atari" => &[0xFD],
+                "viewdata" => &[], // no bell; $07 is alphanumeric white
+                _ => &[0x07],
+            };
+            m.feed(b"hello", &mut s);
+            assert!(!m.take_bell(), "{id}: text rang the bell");
+            m.feed(&[0x07, 0xFD], &mut s);
+            let rang = m.take_bell();
+            assert_eq!(rang, !bell.is_empty(), "{id}");
+            if !bell.is_empty() {
+                m.feed(bell, &mut s);
+                assert!(m.take_bell(), "{id}");
+                assert!(!m.take_bell(), "{id}: the bell is taken once");
+            }
+        }
+    }
+
+    #[test]
     fn unknown_ids_fall_back_to_the_c64() {
         assert_eq!(resolve("atari"), "atari");
         assert_eq!(resolve("ti99"), "c64");

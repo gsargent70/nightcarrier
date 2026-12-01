@@ -108,6 +108,10 @@ impl Machine for Ansi {
         self.interp.feed(bytes, screen);
     }
 
+    fn take_bell(&mut self) -> bool {
+        std::mem::take(&mut self.interp.bell)
+    }
+
     fn take_reply(&mut self) -> Vec<u8> {
         self.interp.take_reply()
     }

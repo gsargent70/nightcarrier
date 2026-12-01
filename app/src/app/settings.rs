@@ -17,6 +17,7 @@ impl App {
         let mut changed = false;
         let mut pick_font = None;
         let mut pick_dir = false;
+        let mut pick_log_dir = false;
         egui::Window::new("Settings")
             .open(&mut open)
             .min_width(480.0)
@@ -31,6 +32,9 @@ impl App {
                     changed |= self.transfer_settings(ui, &mut pick_dir)
                 });
                 section(ui, "Paste to BBS", |ui| changed |= self.paste_settings(ui));
+                section(ui, "Session logs", |ui| {
+                    changed |= self.log_settings(ui, &mut pick_log_dir)
+                });
                 ui.add_space(6.0);
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -53,6 +57,9 @@ impl App {
         }
         if pick_dir {
             self.open_dialog(ctx, Purpose::PickDownloadDir);
+        }
+        if pick_log_dir {
+            self.open_dialog(ctx, Purpose::PickLogDir);
         }
         self.show_settings = open;
         if !open {
@@ -84,7 +91,65 @@ impl App {
             changed = true;
         }
         ui.end_row();
+        ui.label("Cursor");
+        changed |= ui
+            .checkbox(&mut self.config.cursor_blink, "Blinking")
+            .changed();
+        ui.end_row();
+        ui.label("Bell");
+        ui.horizontal(|ui| {
+            for (value, label, tip) in [
+                (
+                    "flash",
+                    "Flash the screen",
+                    "When the board rings the bell, the screen flashes; in the \
+                     background, the taskbar asks for attention",
+                ),
+                ("off", "Off", "Ignore the bell"),
+            ] {
+                changed |= ui
+                    .radio_value(&mut self.config.bell, value.to_string(), label)
+                    .on_hover_text(tip)
+                    .changed();
+            }
+        });
+        ui.end_row();
         changed
+    }
+
+    fn log_settings(&mut self, ui: &mut egui::Ui, pick_dir: &mut bool) -> bool {
+        let mut changed = false;
+        ui.label("Logging");
+        changed |= ui
+            .checkbox(
+                &mut self.config.log_sessions,
+                "Save everything each board sends to a file",
+            )
+            .on_hover_text(
+                "One file per session, named after the board and the time (UTC). \
+                 Replay it with Buffer → Load… and Replay.",
+            )
+            .changed();
+        ui.end_row();
+        ui.label("Log folder");
+        ui.horizontal(|ui| {
+            ui.label(self.log_dir().display().to_string());
+            if ui.button("Choose").clicked() {
+                *pick_dir = true;
+            }
+            if self.config.log_dir.is_some() && ui.button("Use default").clicked() {
+                self.config.log_dir = None;
+                changed = true;
+            }
+        });
+        ui.end_row();
+        changed
+    }
+
+    pub(super) fn choose_log_dir(&mut self, path: &std::path::Path) {
+        self.config.log_dir = Some(path.to_path_buf());
+        self.save_config();
+        self.status = format!("Session logs will be saved in {}", path.display());
     }
 
     /// The machine whose settings are shown: the one in use, unless
@@ -351,6 +416,10 @@ impl App {
         self.config.paste_char_delay_ms = d.paste_char_delay_ms;
         self.config.paste_line_delay_ms = d.paste_line_delay_ms;
         self.config.theme = d.theme;
+        self.config.cursor_blink = d.cursor_blink;
+        self.config.bell = d.bell;
+        self.config.log_sessions = d.log_sessions;
+        self.config.log_dir = d.log_dir;
         for &(id, _) in machines::AVAILABLE {
             if self.config.font_choice(id) != FontChoice::Auto {
                 self.use_font_search(id);

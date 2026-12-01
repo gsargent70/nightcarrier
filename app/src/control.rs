@@ -16,6 +16,15 @@
 //! - `buffer` / `buffer-load PATH` / `buffer-save PATH`
 //! - `book` / `import PATH` (`.ncbook` or `.ccgbbs`) / `export INDEX PATH` /
 //!   `export-machine ID PATH` / `export-all PATH` (address book)
+//! - `find TEXT` / `find-step older|newer` / `find-close` (the find bar;
+//!   `find-step` replies with the selected match's row and column)
+//! - `drop PATH` (as if a file were dropped on the window) / `drop-send
+//!   xmodem|xmodem1k|punter|zmodem|cancel` (the protocol window's buttons)
+//! - `window W H` (resize) / `window` (the size saved in the config) /
+//!   `quit` (close the window, as the Quit menu item does)
+//! - `log-sessions on|off [DIR]` / `bell [flash|off]`; `status` also
+//!   reports bells rung, the session log, the find summary and a dropped
+//!   file waiting for a protocol
 //! - `show keys` (Help → Keyboard)
 //! - `show settings` / `close settings`; `settings-machine ID` (pick the
 //!   machine Settings shows); `font ID auto|builtin|PATH` (as if

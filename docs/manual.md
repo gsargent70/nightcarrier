@@ -215,6 +215,13 @@ All transfer directions (Punter and XMODEM, both ways) have been verified
 against CCGMS 2017 running in VICE. See
 [docs/testing-with-vice.md](testing-with-vice.md).
 
+**Drag and drop:** drop a file on the window to upload it. If the board is
+already waiting for a ZMODEM upload, it goes straight away; otherwise
+NightCarrier asks which protocol to send it with (start the upload on the
+board first). Dropping files works on Windows and on X11 desktops, but not
+under Wayland (Hyprland, GNOME or KDE on Wayland), because the windowing
+library NightCarrier uses doesn't receive dropped files there yet.
+
 To test locally, `transfer_peer` (see above) acts as a minimal BBS that sends
 or receives one file over XMODEM or Punter on `127.0.0.1:6465`.
 
@@ -274,6 +281,15 @@ or a port the board lists. Choose **SSH**, or use
   - **Save selection as SEQ…**: the raw PETSCII bytes
   - **Select screen** (Alt+A)
   - **Clear selection**
+
+## Finding text
+
+**Edit → Find…** (Alt+F) opens a find bar above the terminal. It searches
+everything in the scrollback, ignoring case, and starts at the newest
+match. **Enter** (or **Older**) goes to the match before; **Shift+Enter**
+(or **Newer**) to the one after. Each match is selected, so Alt+C copies it.
+**Esc** or **Close** closes the bar. Text is matched as **Copy as text**
+would show it, and a match can't run on from one row to the next.
 
 ## Pasting to the BBS
 
@@ -398,6 +414,29 @@ address book and keyboard choices.
 
 **Theme** switches the interface between egui's Dark (the default) and
 Light looks. The terminal itself always uses the machine's own colours.
+
+**Cursor**: the cursor blinks unless you untick **Blinking**. It stays
+visible while text arrives or you type, and starts blinking again
+afterwards.
+
+**Bell**: when a board rings the bell (`$07`, or `$FD` on the Atari;
+Viewdata has none), the screen flashes. If NightCarrier is in the
+background, the taskbar asks for attention too. NightCarrier doesn't play
+a sound. Choose **Off** to ignore the bell.
+
+**Session logs**: turn on **Save everything each board sends to a file** to
+keep a log of every session. Each log is named after the board and the time
+it started (in UTC), such as `Antidote_2026-12-01_143005.seq`, with the
+machine's own file extension. Logs go in the `logs` folder of NightCarrier's
+data folder (`~/.local/share/nightcarrier/logs`, or
+`%APPDATA%\NightCarrier\logs` on Windows) unless you choose another. The
+log holds exactly what was drawn on screen, so files received with a
+transfer aren't in it. To watch a session again, choose its machine, then
+**Buffer → Load…** the log and **Replay**.
+
+**Window size**: NightCarrier opens at the size it had when you last closed
+it (and maximised, on Windows, if it was). Tiling window managers such as
+Hyprland choose the size themselves.
 
 Everything is stored in
 `$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`),

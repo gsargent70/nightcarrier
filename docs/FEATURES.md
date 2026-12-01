@@ -28,8 +28,8 @@ built before this repository was published, so they have no PR number.
 
 | ID | Idea | Notes |
 |---|---|---|
-
-Empty: every idea so far has been sorted into its section below.
+| IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
+| IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 
 ---
 
@@ -109,9 +109,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-08 | Dark / Light theme | S | Done v1.0.0 | |
 | TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have |
 | TERM-10 | 5× and 8× scaling | S | Idea | README nice-to-have |
-| TERM-11 | Cursor blink | S | Idea | README nice-to-have |
-| TERM-12 | Bell | S | Idea | README nice-to-have |
-| TERM-13 | Remember the window size | S | Idea | README nice-to-have |
+| TERM-11 | Cursor blink | S | Done (unreleased, #16) | 400 ms on and off, restarting on output or typing; Settings → Display |
+| TERM-12 | Bell | S | Done (unreleased, #16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
+| TERM-13 | Remember the window size | S | Done (unreleased, #16) | Maximised state only on Windows (Hyprland calls floating windows maximised); tiling window managers choose the size themselves |
 | TERM-14 | Built-in font for the Commodore machines (Unscii, public domain), so no ROMs are needed; a Built-in choice in Settings | M | Done v1.0.0 | Was IDEA-05. Found ROMs stay the default. Line art and shades adjusted for PETSCII |
 | TERM-15 | Built-in fonts for the Atari, ANSI / PC and Amiga | M | Done v1.0.0 | Was IDEA-05. From Unscii; our own ATASCII ESC symbol and four CP437 glyphs (☼ ⌂ ∙ ⌐) |
 | TERM-16 | Scrollback keeps the most recent 100,000 rows, so a long or flooding session can't use unbounded memory | S | Done v1.0.0 | A selection moves with its text |
@@ -131,8 +131,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | EDIT-05 | Buffer stash and replay | S | Done v1.0.0 | |
 | EDIT-06 | Buffer load / save as `.seq` | S | Done v1.0.0 | |
 | EDIT-07 | Replay a `.seq` file from the command line | S | Done v1.0.0 | |
-| EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Idea | Was IDEA-11. |
-| EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Idea | Was IDEA-12. |
+| EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Done (unreleased, #16) | Was IDEA-11. Off by default; what reaches the screen, one file per session, named after the board and the UTC time |
+| EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Done (unreleased, #16) | Was IDEA-12. Alt+F; newest match first; matches don't span rows |
 | EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Idea | Was IDEA-13. |
 | EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Idea | Was IDEA-14. |
 
@@ -151,7 +151,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | XFER-09 | Received files are limited to 256 MiB; a larger one fails and cancels the transfer | S | Done v1.0.0 | XMODEM, Punter and ZMODEM |
 | XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Idea | Was IDEA-17. |
 | XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Idea | Was IDEA-18. |
-| XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Idea | Was IDEA-19. |
+| XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done (unreleased, #16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
 
 ## 7. Keyboard (KEY)
 
@@ -199,10 +199,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 0. **Release v1.0.3** once the hand tests in `docs/HAND-TESTING.md` for
    SSH, Apple II and the address-book files pass: five features are
    waiting. SET-07 (AUR) goes out whenever registration reopens.
-1. **Everyday polish (small, felt in every session):** TERM-13 (remember
-   the window size), TERM-11 (cursor blink), TERM-12 (bell), EDIT-09 (find
-   in scrollback), XFER-12 (drag a file to upload), EDIT-08 (session
-   logging).
+1. **Everyday polish:** done in #16 (TERM-11 to 13, EDIT-08, EDIT-09,
+   XFER-12).
 2. **The C64 file sections and logins:** XFER-10 (Multi-Punter), since the
    C64 is the main machine and many C64 boards' file sections use it; then
    CONN-05 (macros and auto-login) with CONN-08 (keyring) and TERM-20

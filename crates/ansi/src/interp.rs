@@ -17,6 +17,9 @@ enum State {
 
 #[derive(Clone, Debug)]
 pub struct Interpreter {
+    /// The host rang the bell (TERM-12); cleared by the machine's
+    /// `take_bell`.
+    pub bell: bool,
     state: State,
     params: Vec<u16>,
     private: Option<u8>,
@@ -61,6 +64,7 @@ pub struct Interpreter {
 impl Interpreter {
     pub fn new(default_fg: u8, default_bg: u8) -> Self {
         Interpreter {
+            bell: false,
             state: State::Ground,
             params: Vec::new(),
             private: None,
@@ -193,7 +197,8 @@ impl Interpreter {
             return self.amiga_ground(b, s);
         }
         match b {
-            0x00 | 0x07 => {} // NUL padding, bell
+            0x00 => {} // NUL padding
+            0x07 => self.bell = true,
             0x08 => {
                 self.wrap_pending = false;
                 let (r, c) = cursor(s);
@@ -224,6 +229,7 @@ impl Interpreter {
     /// control bytes are ignored.
     fn amiga_ground(&mut self, b: u8, s: &mut Screen) {
         match b {
+            0x07 => self.bell = true,
             0x0B => {
                 // VT: up a line.
                 self.wrap_pending = false;

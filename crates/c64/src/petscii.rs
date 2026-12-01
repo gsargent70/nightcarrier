@@ -8,6 +8,9 @@ use crate::model::Model;
 /// Interpreter state that persists between bytes.
 #[derive(Clone, Debug)]
 pub struct Interpreter {
+    /// The host rang the bell (TERM-12); cleared by the machine's
+    /// `take_bell`.
+    pub bell: bool,
     pub fg: u8,
     pub reverse: bool,
     /// `true` = lower/upper-case character set.
@@ -50,6 +53,7 @@ impl Interpreter {
     /// `$0E` and assume the terminal is already in that set.
     pub fn new(fg: u8) -> Self {
         Interpreter {
+            bell: false,
             fg,
             reverse: false,
             lower: true,
@@ -129,6 +133,7 @@ impl Interpreter {
             0x14 => s.delete_back(),
             0x94 => s.insert_blank(),
             0x1B if self.esc_codes => self.esc = true,
+            0x07 => self.bell = true,
             0x0E => self.set_charset(true, s),
             0x8E => self.set_charset(false, s),
             _ if b & 0x60 != 0 => {
@@ -147,7 +152,7 @@ impl Interpreter {
                     attrs,
                 });
             }
-            // $07 bell, $08/$09 case lock, $0A, F-key codes, etc.
+            // $08/$09 case lock, $0A, F-key codes, etc.
             _ => {}
         }
     }

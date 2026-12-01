@@ -61,6 +61,28 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       colours and SSH users came across.
 - [ ] Import a `.ccgbbs` file made by another C64 terminal program.
 
+### Everyday polish: TERM-11 to 13, EDIT-08, EDIT-09, XFER-12 (#16)
+
+- [ ] **Cursor blink:** the cursor blinks on every machine, stays on while
+      a board is drawing or you're typing, and stops blinking when
+      **Blinking** is unticked in Settings.
+- [ ] **Bell:** on a board that rings the bell (many ANSI boards do at the
+      login or for a sysop page), the screen flashes once; with
+      NightCarrier in the background, the taskbar or dock shows an alert.
+      **Off** in Settings stops both.
+- [ ] **Window size (on Windows):** resize the window, quit, start again:
+      it opens at the new size. Maximise, quit, start again: it opens
+      maximised.
+- [ ] **Find:** Alt+F, type a word from earlier in a long session: Enter
+      walks back through the matches and the view scrolls to each; Esc
+      closes the bar and typing goes back to the board.
+- [ ] **Drag to upload (on Windows):** start an Xmodem upload on a board,
+      drop a file on the window, pick Xmodem: it uploads. On a ZMODEM board
+      waiting for an upload, the dropped file goes without asking.
+- [ ] **Session logs:** turn on logging, call a board, hang up: the status
+      bar names the log. Load it with Buffer → Load… and Replay: the
+      session plays back.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

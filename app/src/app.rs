@@ -17,8 +17,11 @@ use crate::net::{Connection, NetEvent};
 use crate::paste::Paste;
 use crate::probe::Probe;
 use crate::render::{self, Renderer};
+use crate::session_log::SessionLog;
 
 mod book;
+mod drop;
+mod find;
 mod import;
 mod select;
 mod settings;
@@ -168,7 +171,34 @@ pub struct App {
     /// Set when we asked egui for the clipboard; the `Event::Paste` that
     /// answers it is a paste, while one from Ctrl+V is the C=+V key.
     paste_requested: Option<Instant>,
+    /// When the window's size or maximised state last changed; saved once
+    /// it has settled (TERM-13).
+    window_changed: Option<Instant>,
+    /// Last typing or screen output; the cursor blinks from here, starting
+    /// visible (TERM-11).
+    cursor_activity: Instant,
+    /// The screen flashes for the bell until then (TERM-12).
+    bell_flash_until: Option<Instant>,
+    /// Bells rung this run (for the control socket).
+    bells: u64,
+    /// The find bar, when open (EDIT-09).
+    find: Option<find::Find>,
+    /// Scroll the terminal to show this absolute row on the next frame.
+    scroll_to_row: Option<usize>,
+    /// A file dropped on the window, waiting for a protocol (XFER-12).
+    dropped_file: Option<PathBuf>,
+    /// Files are being dragged over the window.
+    drag_hover: bool,
+    /// This session's log, when logging is on (EDIT-08).
+    log: Option<SessionLog>,
 }
+
+/// How long the cursor stays on, then off, while blinking.
+const CURSOR_BLINK: Duration = Duration::from_millis(400);
+/// How long the screen flashes for the bell.
+const BELL_FLASH: Duration = Duration::from_millis(150);
+/// The window size is saved once it has been still this long.
+const WINDOW_SETTLE: Duration = Duration::from_secs(1);
 
 const BANNER: &[u8] = b"\x93\x0e\x9b\x12                                        \x92\
 \x05  nIGHTcARRIER\x9b  -  \x9frETRO\x9b bbs TERMINAL\r\
@@ -247,6 +277,15 @@ impl App {
             font_cache: HashMap::new(),
             paste: None,
             paste_requested: None,
+            window_changed: None,
+            cursor_activity: Instant::now(),
+            bell_flash_until: None,
+            bells: 0,
+            find: None,
+            scroll_to_row: None,
+            dropped_file: None,
+            drag_hover: false,
+            log: None,
         };
         if let Some(path) = replay {
             // `host:port` that isn't an existing file → quick connect.
@@ -386,6 +425,7 @@ impl App {
 
     fn disconnect(&mut self, why: &str) {
         self.save_zmodem_files();
+        self.dropped_file = None;
         self.transfer = None;
         self.zmodem_detect.reset();
         self.paste = None;
@@ -397,6 +437,28 @@ impl App {
                 self.status = why.to_string();
             }
         }
+        self.end_log();
+    }
+
+    /// Close the log; the status bar says where it went.
+    fn end_log(&mut self) {
+        if let Some(log) = self.log.take() {
+            let note = format!(
+                "Log saved ({} bytes): {}",
+                log.bytes(),
+                log.path().display()
+            );
+            self.status = if self.status.is_empty() {
+                note
+            } else {
+                format!("{} — {note}", self.status)
+            };
+        }
+    }
+
+    /// Where session logs go.
+    fn log_dir(&self) -> PathBuf {
+        log_dir(&self.config)
     }
 
     fn is_connected(&self) -> bool {
@@ -409,6 +471,7 @@ impl App {
         };
         let mut ended = None;
         let mut called = None;
+        let mut log_error = None;
         let mut questions = Vec::new();
         let mut outgoing = Vec::new();
         // A ZMODEM transfer the BBS started, and the data from its header on.
@@ -418,6 +481,20 @@ impl App {
                 NetEvent::Connected => {
                     session.connected = true;
                     called = Some((session.address.clone(), session.port));
+                    // Start the log now: data may follow in this same poll.
+                    if self.config.log_sessions {
+                        let dir = log_dir(&self.config);
+                        let ext = self.machine.native_format().extensions[0];
+                        match SessionLog::start(&dir, &session.name, ext, unix_now()) {
+                            Ok(log) => self.log = Some(log),
+                            Err(e) => {
+                                log_error = Some(format!(
+                                    "Can't start the session log in {}: {e}",
+                                    dir.display()
+                                ))
+                            }
+                        }
+                    }
                     if let Some(t) = &mut session.telnet {
                         let hello = t.start();
                         if let Err(e) = session.conn.send(&hello) {
@@ -458,7 +535,14 @@ impl App {
                         };
                         let shown = found.map_or(bytes.len(), |(_, at)| at);
                         self.active.extend_from_slice(&bytes[..shown]);
+                        if let Some(log) = &mut self.log
+                            && let Err(e) = log.write(&bytes[..shown])
+                        {
+                            self.status = format!("Session log stopped: {e}");
+                            self.log = None;
+                        }
                         self.machine.feed(&bytes[..shown], &mut self.screen);
+                        self.cursor_activity = now;
                         // e.g. ANSI cursor-position reports.
                         outgoing.extend(self.machine.take_reply());
                         if let Some((what, at)) = found {
@@ -471,6 +555,9 @@ impl App {
             }
         }
         self.send_raw(&outgoing);
+        if let Some(e) = log_error {
+            self.status = e;
+        }
         for q in questions {
             self.ask(q);
         }
@@ -486,11 +573,13 @@ impl App {
             let aborted = self.transfer.take().is_some();
             self.session = None;
             self.prompt = None;
+            self.dropped_file = None;
             self.status = if aborted {
                 format!("{why} — transfer aborted")
             } else {
                 why
             };
+            self.end_log();
         }
     }
 
@@ -520,8 +609,13 @@ impl App {
             return;
         }
         self.tx += bytes.len() as u64;
+        self.cursor_activity = Instant::now();
         if session.echo {
             self.machine.feed(bytes, &mut self.screen);
+            // What's shown is what's logged.
+            if let Some(log) = &mut self.log {
+                let _ = log.write(bytes);
+            }
         }
     }
 
@@ -649,6 +743,7 @@ impl App {
             egui::Key::C => self.selection_action(ctx, SelAction::CopyText),
             egui::Key::A => self.selection_action(ctx, SelAction::SelectScreen),
             egui::Key::V => self.request_paste(ctx),
+            egui::Key::F => self.open_find(),
             _ => {}
         }
     }
@@ -863,6 +958,7 @@ impl App {
             Purpose::Export(scope) => self.export_entries(scope, &path),
             Purpose::PickFont(m) => self.choose_font(m, &path),
             Purpose::PickDownloadDir => self.choose_download_dir(&path),
+            Purpose::PickLogDir => self.choose_log_dir(&path),
         }
     }
 
@@ -909,6 +1005,12 @@ impl App {
                 purpose,
                 "Choose the download folder",
                 Some(self.download_dir()),
+            ),
+            Purpose::PickLogDir => dialogs::pick_folder(
+                ctx,
+                purpose,
+                "Choose the session-log folder",
+                Some(self.log_dir()),
             ),
             Purpose::PickFont(m) => dialogs::open_file(
                 ctx,
@@ -1175,7 +1277,7 @@ impl App {
         let rest = words.next().unwrap_or("");
         match (verb, arg) {
             ("status", _) => format!(
-                "status={}|line={}|rx={}|tx={}|active={}|transfer={}|received={}|paste={}",
+                "status={}|line={}|rx={}|tx={}|active={}|transfer={}|received={}|paste={}|bells={}|log={}|find={}|drop={}",
                 self.status,
                 self.session
                     .as_ref()
@@ -1188,7 +1290,88 @@ impl App {
                 self.paste
                     .as_ref()
                     .map_or("none".into(), |p| format!("{}/{}", p.sent(), p.len())),
+                self.bells,
+                self.log.as_ref().map_or("none".into(), |l| format!(
+                    "{}:{}",
+                    l.path().display(),
+                    l.bytes()
+                )),
+                self.find.as_ref().map_or("closed".into(), |f| f.summary()),
+                self.dropped_file
+                    .as_ref()
+                    .map_or("none".into(), |p| p.display().to_string()),
             ),
+            ("find", _) => {
+                let text = command.split_once(' ').map_or("", |(_, t)| t);
+                self.open_find();
+                if let Some(f) = &mut self.find {
+                    f.query = text.to_string();
+                }
+                self.find_step(None);
+                self.find.as_ref().map_or(String::new(), |f| f.summary())
+            }
+            ("find-step", dir) => {
+                self.find_step(Some(if dir == "newer" {
+                    find::Direction::Newer
+                } else {
+                    find::Direction::Older
+                }));
+                let sel = self.selection.map(|s| s.ordered().0);
+                format!(
+                    "{}|at={}",
+                    self.find.as_ref().map_or(String::new(), |f| f.summary()),
+                    sel.map_or("none".into(), |p| format!("{},{}", p.row, p.gap))
+                )
+            }
+            ("find-close", _) => {
+                self.close_find();
+                "ok".into()
+            }
+            ("drop", _) => {
+                let path = command.split_once(' ').map_or("", |(_, p)| p);
+                self.file_dropped(PathBuf::from(path));
+                self.status.clone()
+            }
+            ("drop-send", proto) => {
+                let kind = match proto {
+                    "xmodem" => Some(Kind::XmodemSend),
+                    "xmodem1k" => Some(Kind::Xmodem1kSend),
+                    "punter" => Some(Kind::PunterSend),
+                    "zmodem" => Some(Kind::ZmodemSend),
+                    _ => None,
+                };
+                self.send_dropped(kind);
+                self.status.clone()
+            }
+            ("window", w) => match (w.parse::<f32>(), rest.parse::<f32>()) {
+                (Ok(w), Ok(h)) => {
+                    self.ctx
+                        .send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(w, h)));
+                    "ok".into()
+                }
+                _ => format!(
+                    "size={:?}|maximized={}",
+                    self.config.window_size, self.config.window_maximized
+                ),
+            },
+            ("quit", _) => {
+                self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                "ok".into()
+            }
+            ("log-sessions", on) => {
+                self.config.log_sessions = on == "on";
+                if !rest.is_empty() {
+                    self.config.log_dir = Some(PathBuf::from(rest));
+                }
+                self.save_config();
+                "ok".into()
+            }
+            ("bell", mode) => {
+                if !mode.is_empty() {
+                    self.config.bell = mode.to_string();
+                }
+                self.config.bell.clone()
+            }
             ("screen", _) => {
                 let rows = self.screen.viewport_rows();
                 let text = self.machine.export(&rows, ExportFormat::Text);
@@ -1668,6 +1851,13 @@ impl App {
                         self.request_paste(ctx);
                         ui.close();
                     }
+                    if ui
+                        .add(egui::Button::new("Find…").shortcut_text("Alt+F"))
+                        .clicked()
+                    {
+                        self.open_find();
+                        ui.close();
+                    }
                     ui.separator();
                     let has = self.selection.is_some_and(|s| !s.is_empty());
                     let native = self.machine.native_format();
@@ -1858,6 +2048,70 @@ impl App {
         });
     }
 
+    /// The board rang the bell: flash the screen, and ask for attention
+    /// when the window is in the background (TERM-12). A burst of bells
+    /// gives one flash.
+    fn ring_bell(&mut self, ctx: &egui::Context) {
+        self.bells += 1;
+        if self.config.bell == "off" {
+            return;
+        }
+        let now = Instant::now();
+        if self.bell_flash_until.is_some_and(|t| now < t + BELL_FLASH) {
+            return;
+        }
+        self.bell_flash_until = Some(now + BELL_FLASH);
+        ctx.request_repaint_after(BELL_FLASH);
+        if !ctx.input(|i| i.viewport().focused.unwrap_or(true)) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational,
+            ));
+        }
+    }
+
+    /// Remember the window's size and maximised state (TERM-13): saved
+    /// once it has settled, and when the window closes.
+    fn track_window(&mut self, ctx: &egui::Context) {
+        // The viewport's size, not `inner_rect`: Wayland doesn't report a
+        // window position, and egui gives no `inner_rect` without one.
+        let (size, maximized, closing) = ctx.input(|i| {
+            let v = i.viewport();
+            (
+                i.viewport_rect().size(),
+                // Only Windows reports this reliably: Hyprland, for one,
+                // calls a floating window maximised. Elsewhere the size
+                // itself is remembered.
+                cfg!(windows) && v.maximized.unwrap_or(false),
+                v.close_requested(),
+            )
+        });
+        if size.x < 1.0 || size.y < 1.0 {
+            return;
+        }
+        let size = [size.x.round(), size.y.round()];
+        // While maximised, keep the size to come back to.
+        let changed = if maximized {
+            !self.config.window_maximized
+        } else {
+            self.config.window_maximized || self.config.window_size != Some(size)
+        };
+        if changed {
+            self.config.window_maximized = maximized;
+            if !maximized {
+                self.config.window_size = Some(size);
+            }
+            self.window_changed = Some(Instant::now());
+        }
+        match self.window_changed {
+            Some(t) if closing || t.elapsed() >= WINDOW_SETTLE => {
+                self.window_changed = None;
+                self.save_config();
+            }
+            Some(_) => ctx.request_repaint_after(WINDOW_SETTLE),
+            None => {}
+        }
+    }
+
     /// Does any cell in the viewport blink?
     fn screen_has_blink(&self) -> bool {
         self.screen.viewport().any(|r| {
@@ -1878,6 +2132,20 @@ impl App {
         if self.screen_has_blink() {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
+        // The cursor blinks from the last typing or output, starting on.
+        let cursor_on = !self.config.cursor_blink || {
+            let since = self.cursor_activity.elapsed();
+            let phase = since.as_millis() / CURSOR_BLINK.as_millis();
+            let left = CURSOR_BLINK.as_millis() - since.as_millis() % CURSOR_BLINK.as_millis();
+            ctx.request_repaint_after(Duration::from_millis(left as u64));
+            phase.is_multiple_of(2)
+        };
+        let flash = self.bell_flash_until.is_some_and(|t| Instant::now() < t);
+        let scroll_to = self.scroll_to_row.take();
+        let drop_note = self.drag_hover.then(|| match &self.session {
+            Some(s) if self.is_connected() => format!("Drop the file to upload it to {}", s.name),
+            _ => "Connect to a board to upload a file".to_string(),
+        });
         let renderer = Renderer {
             machine: self.machine.as_ref(),
             texture,
@@ -1898,76 +2166,97 @@ impl App {
                 let total = screen.total_rows();
                 let cols = screen.cols();
                 // Both ways: 80 columns can be wider than the window.
-                egui::ScrollArea::both()
+                let mut area = egui::ScrollArea::both()
                     .auto_shrink([false, false])
-                    .stick_to_bottom(true)
-                    .show_rows(ui, cell.y, total, |ui, range| {
-                        let size = vec2(cell.x * cols as f32, cell.y * range.len() as f32);
-                        let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
-                        let painter = ui.painter_at(rect);
-                        let to_point = |p: egui::Pos2| {
-                            Point::from_pixels(
-                                p.x - rect.min.x,
-                                p.y - rect.min.y,
-                                range.start,
-                                cell.x,
-                                cell.y,
-                                cols,
-                            )
-                        };
-                        // Mouse: drag selects, double-click selects a word,
-                        // a plain click clears.
-                        if resp.drag_started_by(egui::PointerButton::Primary)
-                            && let Some(origin) = ui.input(|i| i.pointer.press_origin())
-                        {
-                            let p = to_point(origin);
-                            *selection = Some(Selection::new(p, p));
-                        } else if resp.dragged_by(egui::PointerButton::Primary)
-                            && let (Some(sel), Some(pos)) =
-                                (selection.as_mut(), resp.interact_pointer_pos())
-                        {
-                            sel.head = to_point(pos);
+                    .stick_to_bottom(true);
+                if let Some(row) = scroll_to {
+                    // Put the row a third of the way down the view.
+                    let y = row as f32 * cell.y - ui.available_height() / 3.0;
+                    area = area.vertical_scroll_offset(y.max(0.0));
+                }
+                area.show_rows(ui, cell.y, total, |ui, range| {
+                    let size = vec2(cell.x * cols as f32, cell.y * range.len() as f32);
+                    let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
+                    let painter = ui.painter_at(rect);
+                    let to_point = |p: egui::Pos2| {
+                        Point::from_pixels(
+                            p.x - rect.min.x,
+                            p.y - rect.min.y,
+                            range.start,
+                            cell.x,
+                            cell.y,
+                            cols,
+                        )
+                    };
+                    // Mouse: drag selects, double-click selects a word,
+                    // a plain click clears.
+                    if resp.drag_started_by(egui::PointerButton::Primary)
+                        && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+                    {
+                        let p = to_point(origin);
+                        *selection = Some(Selection::new(p, p));
+                    } else if resp.dragged_by(egui::PointerButton::Primary)
+                        && let (Some(sel), Some(pos)) =
+                            (selection.as_mut(), resp.interact_pointer_pos())
+                    {
+                        sel.head = to_point(pos);
+                    }
+                    if resp.double_clicked()
+                        && let Some(pos) = resp.interact_pointer_pos()
+                    {
+                        let p = to_point(pos);
+                        let col = ((pos.x - rect.min.x) / cell.x).floor().max(0.0) as usize;
+                        *selection = Selection::word_at(screen, p.row, col);
+                    } else if resp.clicked() {
+                        *selection = None;
+                    }
+                    let (crow, ccol) = screen.cursor();
+                    let highlight = Color32::from_rgba_unmultiplied(0xBB, 0x99, 0xFF, 110);
+                    for (i, r) in range.clone().enumerate() {
+                        let origin = rect.min + vec2(0.0, i as f32 * cell.y);
+                        if let Some(row) = screen.row(r) {
+                            renderer.draw_row(&painter, origin, row, bg);
                         }
-                        if resp.double_clicked()
-                            && let Some(pos) = resp.interact_pointer_pos()
-                        {
-                            let p = to_point(pos);
-                            let col = ((pos.x - rect.min.x) / cell.x).floor().max(0.0) as usize;
-                            *selection = Selection::word_at(screen, p.row, col);
-                        } else if resp.clicked() {
-                            *selection = None;
+                        if r == crow && cursor_on {
+                            let under = screen.row(r).and_then(|row| row.cells.get(ccol));
+                            renderer.draw_cursor(
+                                &painter,
+                                origin + vec2(ccol as f32 * cell.x, 0.0),
+                                under,
+                                bg,
+                            );
                         }
-                        let (crow, ccol) = screen.cursor();
-                        let highlight = Color32::from_rgba_unmultiplied(0xBB, 0x99, 0xFF, 110);
-                        for (i, r) in range.clone().enumerate() {
-                            let origin = rect.min + vec2(0.0, i as f32 * cell.y);
-                            if let Some(row) = screen.row(r) {
-                                renderer.draw_row(&painter, origin, row, bg);
-                            }
-                            if r == crow {
-                                let under = screen.row(r).and_then(|row| row.cells.get(ccol));
-                                renderer.draw_cursor(
-                                    &painter,
-                                    origin + vec2(ccol as f32 * cell.x, 0.0),
-                                    under,
-                                    bg,
-                                );
-                            }
-                            if let Some((a, b)) = selection.and_then(|s| s.span(r, cols)) {
-                                let sel_rect = egui::Rect::from_min_size(
-                                    origin + vec2(a as f32 * cell.x, 0.0),
-                                    vec2((b - a) as f32 * cell.x, cell.y),
-                                );
-                                painter.rect_filled(sel_rect, 0.0, highlight);
-                            }
+                        if let Some((a, b)) = selection.and_then(|s| s.span(r, cols)) {
+                            let sel_rect = egui::Rect::from_min_size(
+                                origin + vec2(a as f32 * cell.x, 0.0),
+                                vec2((b - a) as f32 * cell.x, cell.y),
+                            );
+                            painter.rect_filled(sel_rect, 0.0, highlight);
                         }
-                        let has = selection.is_some_and(|s| !s.is_empty());
-                        resp.context_menu(|ui| {
-                            if let Some(a) = select::menu_items(ui, has, dialog_free, native) {
-                                action = Some(a);
-                            }
-                        });
+                    }
+                    let has = selection.is_some_and(|s| !s.is_empty());
+                    resp.context_menu(|ui| {
+                        if let Some(a) = select::menu_items(ui, has, dialog_free, native) {
+                            action = Some(a);
+                        }
                     });
+                });
+                let whole = ui.max_rect();
+                if flash {
+                    ui.painter()
+                        .rect_filled(whole, 0.0, Color32::from_white_alpha(70));
+                }
+                if let Some(note) = &drop_note {
+                    ui.painter()
+                        .rect_filled(whole, 0.0, Color32::from_black_alpha(170));
+                    ui.painter().text(
+                        whole.center(),
+                        egui::Align2::CENTER_CENTER,
+                        note,
+                        egui::FontId::proportional(20.0),
+                        Color32::WHITE,
+                    );
+                }
             });
         if let Some(a) = action {
             self.selection_action(ctx, a);
@@ -2030,6 +2319,10 @@ impl eframe::App for App {
         if dropped > self.screen_dropped {
             let rows = (dropped - self.screen_dropped) as usize;
             self.selection = self.selection.and_then(|s| s.shifted_up(rows));
+            if let Some(f) = &mut self.find {
+                f.shift_up(rows);
+            }
+            self.scroll_to_row = self.scroll_to_row.and_then(|r| r.checked_sub(rows));
         }
         self.screen_dropped = dropped;
         // egui's own Light / Dark looks; anything else (e.g. an older
@@ -2051,11 +2344,17 @@ impl eframe::App for App {
         self.step_transfer(ctx);
         self.step_paste(ctx);
         self.step_replay(ctx);
+        if self.machine.take_bell() {
+            self.ring_bell(ctx);
+        }
+        self.track_window(ctx);
+        self.poll_drops(ctx);
         let modal = self.show_book
             || self.show_about
             || self.show_settings
             || self.import.is_some()
-            || self.prompt.is_some();
+            || self.prompt.is_some()
+            || self.dropped_file.is_some();
         if self.show_keys {
             self.keys_window(ctx);
         }
@@ -2068,8 +2367,10 @@ impl eframe::App for App {
         if self.show_book {
             self.address_book(ctx, texture.as_ref());
         }
+        self.find_bar(ctx);
         self.import_window(ctx);
         self.prompt_window(ctx);
+        self.drop_window(ctx);
         if self.show_about {
             self.about(ctx);
         }
@@ -2124,6 +2425,16 @@ fn parse_target(arg: &str) -> Option<Target> {
 }
 
 /// Seconds since 1970 (UTC).
+/// Where session logs go: the chosen folder, else `logs` in the data
+/// folder.
+fn log_dir(config: &Config) -> PathBuf {
+    config.log_dir.clone().unwrap_or_else(|| {
+        nightcarrier_core::paths::data_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("logs")
+    })
+}
+
 fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
