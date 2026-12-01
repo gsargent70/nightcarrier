@@ -67,6 +67,8 @@ pub const TARGETS: &[&str] = &[
     "punter-rx",
     "multi-rx",
     "multi-tx",
+    "ymodem-rx",
+    "ymodem-tx",
     "punter-tx",
     "zmodem-rx",
     "zmodem-tx",
@@ -266,7 +268,7 @@ pub fn run(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
     match target {
         "telnet" => telnet(data, rng),
         "xmodem-rx" | "xmodem-tx" | "punter-rx" | "punter-tx" | "multi-rx" | "multi-tx"
-        | "zmodem-rx" | "zmodem-tx" => transfer(target, data, rng),
+        | "ymodem-rx" | "ymodem-tx" | "zmodem-rx" | "zmodem-tx" => transfer(target, data, rng),
         "fonts" => {
             fonts(data);
             Ok(())
@@ -442,6 +444,21 @@ fn start_transfer(target: &str, file: Vec<u8>, now: Instant) -> (Transfer, Vec<u
         "punter-rx" => Transfer::punter_receive(now),
         "punter-tx" => (Transfer::punter_send(&file, 1, now), Vec::new()),
         "multi-rx" => (Transfer::multi_punter_receive(now), Vec::new()),
+        "ymodem-rx" => Transfer::ymodem_receive(file.len() % 2 == 1, now),
+        "ymodem-tx" => {
+            let half = file.len() / 2;
+            let files = vec![
+                nightcarrier_transfer::ymodem::OutgoingFile {
+                    name: "first.bin".into(),
+                    data: file[..half].to_vec(),
+                },
+                nightcarrier_transfer::ymodem::OutgoingFile {
+                    name: "second.txt".into(),
+                    data: file[half..].to_vec(),
+                },
+            ];
+            (Transfer::ymodem_send(files, now), Vec::new())
+        }
         "multi-tx" => {
             let half = file.len() / 2;
             let files = vec![

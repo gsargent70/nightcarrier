@@ -189,6 +189,8 @@ Use the **Transfer** menu, or these shortcuts:
 | Alt+U | Punter Send… (C64 only; `.seq` files are sent as SEQ, everything else as PRG) |
 | Alt+M | Multi-Punter Receive (C64 only; usually starts by itself; see below) |
 | Alt+N | Multi-Punter Send… (C64 only; choose several files) |
+| Alt+B | Ymodem Receive (**Ymodem-G Receive** is in the menu) |
+| Alt+T | Ymodem Send… (choose one or more files) |
 | Alt+Z | Zmodem Receive (usually starts by itself; see below) |
 | Alt+Y | Zmodem Send… |
 | Alt+X or Esc | Cancel transfer |
@@ -216,6 +218,16 @@ directions; see [docs/zmodem.md](zmodem.md).
 All transfer directions (Punter and XMODEM, both ways) have been verified
 against CCGMS 2017 running in VICE. See
 [docs/testing-with-vice.md](testing-with-vice.md).
+
+**YMODEM** sends several files in one go, each with its name and size, in
+1K blocks. Start the board's YMODEM download, then **Ymodem Receive**
+(Alt+B): every file goes into your Downloads folder like ZMODEM's. Over
+Telnet or SSH, **Ymodem-G Receive** is faster: it streams without waiting
+for each block to be acknowledged, so a damaged block stops the transfer
+instead of being sent again. To upload, start the board's YMODEM upload,
+then **Ymodem Send…** (Alt+T) and pick the files; NightCarrier follows the
+board's choice of YMODEM or YMODEM-G. YMODEM has been checked against
+`lrzsz` (`sb` / `rb`), both ways and in both modes.
 
 **Multi-Punter**, the batch version of Punter that many C64 boards' file
 sections use, sends several files in one go. When a C64 board starts a

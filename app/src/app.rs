@@ -619,18 +619,27 @@ impl App {
             self.zmodem_autostart(what, &rest);
         }
         if let Some(why) = ended {
+            // A board often hangs up the moment a transfer ends.
+            if let Some(t) = &mut self.transfer {
+                t.on_hangup();
+            }
             self.save_zmodem_files();
             self.save_punter_files();
+            if let Some(t) = self.transfer.take_if(|t| t.status() == &Status::Complete) {
+                self.finish_transfer(t);
+                let done = std::mem::take(&mut self.status);
+                self.status = format!("{done} — {why}");
+            }
             let aborted = self.transfer.take().is_some();
             self.session = None;
             self.prompt = None;
             self.login = None;
             self.dropped_file = None;
-            self.status = if aborted {
-                format!("{why} — transfer aborted")
-            } else {
-                why
-            };
+            if aborted {
+                self.status = format!("{why} — transfer aborted");
+            } else if !self.status.ends_with(&why) {
+                self.status = why;
+            }
             self.end_log();
         }
     }
@@ -789,6 +798,8 @@ impl App {
             egui::Key::P => self.start_receive(Kind::PunterReceive),
             egui::Key::U => self.choose_send_file(ctx, Kind::PunterSend),
             egui::Key::M => self.start_receive(Kind::MultiPunterReceive),
+            egui::Key::B => self.start_receive(Kind::YmodemReceive),
+            egui::Key::T => self.choose_send_file(ctx, Kind::YmodemSend),
             egui::Key::N => self.choose_send_file(ctx, Kind::MultiPunterSend),
             egui::Key::Z => self.start_receive(Kind::ZmodemReceive),
             egui::Key::Y => self.choose_send_file(ctx, Kind::ZmodemSend),
@@ -916,6 +927,8 @@ impl App {
                 (Transfer::multi_punter_receive(Instant::now()), Vec::new())
             }
             Kind::ZmodemReceive => Transfer::zmodem_receive(Instant::now()),
+            Kind::YmodemReceive => Transfer::ymodem_receive(false, Instant::now()),
+            Kind::YmodemGReceive => Transfer::ymodem_receive(true, Instant::now()),
             _ => Transfer::xmodem_receive(Instant::now()),
         };
         self.status = t.progress_text();
@@ -983,39 +996,56 @@ impl App {
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
-        self.dialog = Some(if kind == Kind::MultiPunterSend {
-            dialogs::open_files(
-                ctx,
-                Purpose::SendMulti,
-                "Multi-Punter: choose the files to send",
-            )
-        } else {
-            dialogs::open_file(ctx, Purpose::Send(kind), kind.label(), &[])
-        });
+        self.dialog = Some(
+            if matches!(kind, Kind::MultiPunterSend | Kind::YmodemSend) {
+                dialogs::open_files(
+                    ctx,
+                    Purpose::SendBatch(kind),
+                    &format!("{}: choose the files to send", kind.protocol()),
+                )
+            } else {
+                dialogs::open_file(ctx, Purpose::Send(kind), kind.label(), &[])
+            },
+        );
     }
 
-    /// Send `paths` as one Multi-Punter batch.
-    pub(super) fn start_multi_send(&mut self, paths: &[PathBuf]) {
-        if paths.is_empty()
-            || !self.protocol_available(Kind::MultiPunterSend)
-            || !self.can_start_transfer()
-        {
+    /// Send `paths` as one batch: Multi-Punter or YMODEM.
+    pub(super) fn start_batch_send(&mut self, kind: Kind, paths: &[PathBuf]) {
+        if paths.is_empty() || !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
         let mut files = Vec::new();
         for path in paths {
             match std::fs::read(path) {
-                Ok(data) => {
-                    let (name, kind) = downloads::punter_name(path);
-                    files.push(multi::OutgoingFile { name, kind, data });
-                }
+                Ok(data) => files.push((path.as_path(), data)),
                 Err(e) => {
                     self.status = format!("{}: {e}", path.display());
                     return;
                 }
             }
         }
-        let (t, out) = Transfer::multi_punter_send(files, Instant::now());
+        let now = Instant::now();
+        let (t, out) = if kind == Kind::YmodemSend {
+            let files = files
+                .into_iter()
+                .map(|(path, data)| nightcarrier_transfer::ymodem::OutgoingFile {
+                    name: path
+                        .file_name()
+                        .map_or("file".into(), |n| n.to_string_lossy().into_owned()),
+                    data,
+                })
+                .collect();
+            (Transfer::ymodem_send(files, now), Vec::new())
+        } else {
+            let files = files
+                .into_iter()
+                .map(|(path, data)| {
+                    let (name, kind) = downloads::punter_name(path);
+                    multi::OutgoingFile { name, kind, data }
+                })
+                .collect();
+            Transfer::multi_punter_send(files, now)
+        };
         self.status = t.progress_text();
         self.transfer = Some(t);
         self.send_raw(&out);
@@ -1050,15 +1080,15 @@ impl App {
             return;
         };
         let purpose = self.dialog.take().expect("dialog").purpose;
-        if purpose == Purpose::SendMulti {
-            return self.start_multi_send(&result);
+        if let Purpose::SendBatch(kind) = purpose {
+            return self.start_batch_send(kind, &result);
         }
         let Some(path) = result.into_iter().next() else {
             return; // cancelled
         };
         match purpose {
             Purpose::Send(kind) => self.start_send(kind, &path),
-            Purpose::SendMulti => {}
+            Purpose::SendBatch(_) => {}
             Purpose::SaveReceived => self.save_received(&path),
             Purpose::LoadBuffer => self.load_buffer(&path),
             Purpose::SaveBuffer => self.save_buffer(&path),
@@ -1273,6 +1303,9 @@ impl App {
 
     /// Start uploading the file at `path`.
     fn start_send(&mut self, kind: Kind, path: &std::path::Path) {
+        if matches!(kind, Kind::YmodemSend | Kind::MultiPunterSend) {
+            return self.start_batch_send(kind, &[path.to_path_buf()]);
+        }
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
@@ -1326,6 +1359,12 @@ impl App {
             return;
         }
         let t = self.transfer.take().expect("transfer");
+        self.finish_transfer(t);
+    }
+
+    /// A transfer has finished: report it, keep a received file.
+    fn finish_transfer(&mut self, t: Transfer) {
+        self.status = t.progress_text();
         // Drain after an abort (packets in flight), and after any Punter
         // transfer: real CCGMS repeats its closing S/B / SYN codes, which
         // would otherwise print on the terminal.
@@ -1339,7 +1378,13 @@ impl App {
         if kind.is_receive() && t.status() == &Status::Complete && self.config.notify_downloads {
             self.notify("Download finished".into(), t.progress_text());
         }
-        if matches!(kind, Kind::ZmodemReceive | Kind::MultiPunterReceive) {
+        if matches!(
+            kind,
+            Kind::ZmodemReceive
+                | Kind::MultiPunterReceive
+                | Kind::YmodemReceive
+                | Kind::YmodemGReceive
+        ) {
             // Files were saved as they arrived (save_zmodem_files,
             // save_punter_files).
             self.status = self.zmodem_summary(&t);
@@ -1355,7 +1400,8 @@ impl App {
             self.status = format!("{} received {} bytes", kind.protocol(), data.len());
             self.received = Some(data);
             if self.config.prompt_after_receive {
-                self.choose_save_received(ctx);
+                let ctx = self.ctx.clone();
+                self.choose_save_received(&ctx);
             }
         }
     }
@@ -1538,6 +1584,25 @@ impl App {
                 self.start_receive(Kind::MultiPunterReceive);
                 self.status.clone()
             }
+            ("recv", "ymodem" | "ymodem-g") => {
+                self.start_receive(if arg == "ymodem" {
+                    Kind::YmodemReceive
+                } else {
+                    Kind::YmodemGReceive
+                });
+                self.status.clone()
+            }
+            ("send-ymodem", _) => {
+                let paths: Vec<PathBuf> = command
+                    .split_once(' ')
+                    .map_or("", |(_, p)| p)
+                    .split('|')
+                    .filter(|p| !p.is_empty())
+                    .map(PathBuf::from)
+                    .collect();
+                self.start_batch_send(Kind::YmodemSend, &paths);
+                self.status.clone()
+            }
             ("send-multi", _) => {
                 let paths: Vec<PathBuf> = command
                     .split_once(' ')
@@ -1546,7 +1611,7 @@ impl App {
                     .filter(|p| !p.is_empty())
                     .map(PathBuf::from)
                     .collect();
-                self.start_multi_send(&paths);
+                self.start_batch_send(Kind::MultiPunterSend, &paths);
                 self.status.clone()
             }
             ("saved", _) => self
@@ -2085,6 +2150,14 @@ impl App {
                         self.start_receive(Kind::MultiPunterReceive);
                         ui.close();
                     }
+                    if item(ui, idle, "Ymodem Receive", "Alt+B") {
+                        self.start_receive(Kind::YmodemReceive);
+                        ui.close();
+                    }
+                    if item(ui, idle, "Ymodem-G Receive", "") {
+                        self.start_receive(Kind::YmodemGReceive);
+                        ui.close();
+                    }
                     if item(ui, idle, "Zmodem Receive", "Alt+Z") {
                         self.start_receive(Kind::ZmodemReceive);
                         ui.close();
@@ -2104,6 +2177,10 @@ impl App {
                     }
                     if punter && item(ui, idle, "Multi-Punter Send…", "Alt+N") {
                         self.choose_send_file(ctx, Kind::MultiPunterSend);
+                        ui.close();
+                    }
+                    if item(ui, idle, "Ymodem Send…", "Alt+T") {
+                        self.choose_send_file(ctx, Kind::YmodemSend);
                         ui.close();
                     }
                     if item(ui, idle, "Zmodem Send…", "Alt+Y") {

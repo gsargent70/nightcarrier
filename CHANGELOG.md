@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- YMODEM and YMODEM-G: batch downloads into the Downloads folder, and
+  batch uploads (Transfer → Ymodem Send…).
+- A transfer that finishes just as the board hangs up now reports what it
+  did, instead of "transfer aborted".
 - Auto-login: an address-book entry can wait for its board's prompts and
   send your user name and password, with the password kept in the desktop
   keyring (never in NightCarrier's files).

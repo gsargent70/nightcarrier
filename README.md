@@ -30,9 +30,9 @@ running in emulators; the ANSI screen against tmux.
 - **No ROMs needed:** every machine has a built-in font. Your own character
   ROMs (for example VICE's) or font files can be chosen in Settings for the
   original look.
-- **File transfers:** XMODEM (CRC, checksum and 1K), Punter and
-  Multi-Punter for the C64, and ZMODEM; batch downloads start by
-  themselves.
+- **File transfers:** XMODEM (CRC, checksum and 1K), YMODEM and YMODEM-G,
+  Punter and Multi-Punter for the C64, and ZMODEM; ZMODEM and
+  Multi-Punter downloads start by themselves.
 - **Address book** with screenshot previews, one group per machine, a
   filter, and import/export of one entry, a machine's group or the whole
   book (NightCarrier's `.ncbook` files, or `.ccgbbs` for C64 entries).
@@ -168,7 +168,7 @@ MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
 | `crates/atari` (`nightcarrier-atari`) | Atari 8-bit profile: ATASCII screen-editor interpreter, computed 256-colour palette, keymap, ATASCII/text export, font loading (`docs/atari-atascii-spec.md`) | core |
 | `crates/apple2` (`nightcarrier-apple2`) | Apple II profile (40 and 80 columns): IIe / IIc firmware text output with inverse and MouseText, keymap, text export, video-ROM loading (`docs/apple2-spec.md`) | core |
 | `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
-| `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), Punter, Multi-Punter and ZMODEM (batch receive, send) | none |
+| `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), YMODEM / YMODEM-G, Punter, Multi-Punter and ZMODEM (batch receive, send) | none |
 | `crates/telnet` (`nightcarrier-telnet`) | Sans-IO Telnet client codec: IAC escaping, option negotiation (BINARY, SGA, ECHO, TTYPE, NAWS) | none |
 | `crates/book` (`nightcarrier-book`) | Address book (`.ccgbbs`-compatible, and `.ncbook` files of many entries), config | serde, base64 |
 | `crates/fuzz` (`nightcarrier-fuzz`) | Fuzzer for everything that reads BBS data or files (`docs/fuzzing.md`) | all of the above |

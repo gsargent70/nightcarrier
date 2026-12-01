@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use crate::{Status, TIMEOUT_MS, multi, punter, xmodem, zmodem};
+use crate::{Status, TIMEOUT_MS, multi, punter, xmodem, ymodem, zmodem};
 
 /// ZMODEM waits longer before re-asking: senders may pause between files.
 const ZMODEM_TIMEOUT_MS: u64 = 5000;
@@ -19,6 +19,9 @@ pub enum Kind {
     PunterSend,
     MultiPunterReceive,
     MultiPunterSend,
+    YmodemReceive,
+    YmodemGReceive,
+    YmodemSend,
     ZmodemReceive,
     ZmodemSend,
 }
@@ -33,6 +36,9 @@ impl Kind {
             Kind::PunterSend => "Punter send",
             Kind::MultiPunterReceive => "Multi-Punter receive",
             Kind::MultiPunterSend => "Multi-Punter send",
+            Kind::YmodemReceive => "Ymodem receive",
+            Kind::YmodemGReceive => "Ymodem-G receive",
+            Kind::YmodemSend => "Ymodem send",
             Kind::ZmodemReceive => "Zmodem receive",
             Kind::ZmodemSend => "Zmodem send",
         }
@@ -43,6 +49,8 @@ impl Kind {
         match self {
             Kind::PunterReceive | Kind::PunterSend => "Punter",
             Kind::MultiPunterReceive | Kind::MultiPunterSend => "Multi-Punter",
+            Kind::YmodemReceive | Kind::YmodemSend => "Ymodem",
+            Kind::YmodemGReceive => "Ymodem-G",
             Kind::ZmodemReceive | Kind::ZmodemSend => "Zmodem",
             _ => "Xmodem",
         }
@@ -54,6 +62,8 @@ impl Kind {
             Kind::XmodemReceive
                 | Kind::PunterReceive
                 | Kind::MultiPunterReceive
+                | Kind::YmodemReceive
+                | Kind::YmodemGReceive
                 | Kind::ZmodemReceive
         )
     }
@@ -78,6 +88,8 @@ enum Engine {
     PunterSend(punter::Sender),
     MultiReceive(multi::Receiver),
     MultiSend(multi::Sender),
+    YmodemReceive(ymodem::Receiver),
+    YmodemSend(ymodem::Sender),
     ZmodemReceive(zmodem::Receiver),
     ZmodemSend(zmodem::Sender),
 }
@@ -92,6 +104,8 @@ macro_rules! each {
             Engine::PunterSend($e) => $body,
             Engine::MultiReceive($e) => $body,
             Engine::MultiSend($e) => $body,
+            Engine::YmodemReceive($e) => $body,
+            Engine::YmodemSend($e) => $body,
             Engine::ZmodemReceive($e) => $body,
             Engine::ZmodemSend($e) => $body,
         }
@@ -167,6 +181,26 @@ impl Transfer {
         (t, out)
     }
 
+    /// Start a YMODEM batch receive (`g`: YMODEM-G). Returns the transfer
+    /// and the opening `C` / `G`. Files come out of [`Transfer::take_files`].
+    pub fn ymodem_receive(g: bool, now: Instant) -> (Transfer, Vec<u8>) {
+        let mut rx = ymodem::Receiver::new(g);
+        let out = rx.start();
+        let kind = if g {
+            Kind::YmodemGReceive
+        } else {
+            Kind::YmodemReceive
+        };
+        let t = Transfer::new(kind, Engine::YmodemReceive(rx), now);
+        (t, out)
+    }
+
+    /// Start a YMODEM batch send; the receiver's `C` or `G` starts it.
+    pub fn ymodem_send(files: Vec<ymodem::OutgoingFile>, now: Instant) -> Transfer {
+        let engine = Engine::YmodemSend(ymodem::Sender::new(files));
+        Transfer::new(Kind::YmodemSend, engine, now)
+    }
+
     /// Start a ZMODEM receive (batch). Returns the transfer and our
     /// `ZRINIT`. Finished files come out of [`Transfer::take_files`].
     pub fn zmodem_receive(now: Instant) -> (Transfer, Vec<u8>) {
@@ -198,10 +232,19 @@ impl Transfer {
         }
     }
 
-    /// ZMODEM files finished since the last call (each has a safe name).
+    /// ZMODEM and YMODEM files finished since the last call (each has a
+    /// safe name).
     pub fn take_files(&mut self) -> Vec<zmodem::ReceivedFile> {
         match &mut self.engine {
             Engine::ZmodemReceive(r) => r.take_completed(),
+            Engine::YmodemReceive(r) => r
+                .take_completed()
+                .into_iter()
+                .map(|f| zmodem::ReceivedFile {
+                    name: f.name,
+                    data: f.data,
+                })
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -240,6 +283,14 @@ impl Transfer {
         }
         self.last_activity = now;
         each!(&mut self.engine, e => e.on_timeout())
+    }
+
+    /// The connection closed. A YMODEM receive between files (the sender
+    /// hung up instead of sending the end block) counts as complete.
+    pub fn on_hangup(&mut self) {
+        if let Engine::YmodemReceive(r) = &mut self.engine {
+            r.on_hangup();
+        }
     }
 
     /// Abort; returns the cancel sequence to transmit (none for Punter).
@@ -284,6 +335,7 @@ impl Transfer {
             Engine::XmodemSend(s) => (s.sent(), s.remaining()),
             Engine::PunterSend(s) => (s.sent(), s.remaining()),
             Engine::MultiSend(s) => (s.sent(), s.progress().3),
+            Engine::YmodemSend(s) => (s.sent(), s.progress().3),
             Engine::ZmodemSend(s) => (s.sent(), s.remaining()),
             _ => (0, 0),
         }
@@ -295,6 +347,8 @@ impl Transfer {
             Engine::ZmodemReceive(r) => return zmodem_receive_text(r),
             Engine::MultiReceive(r) => return multi_receive_text(r),
             Engine::MultiSend(s) => return multi_send_text(s),
+            Engine::YmodemReceive(r) => return ymodem_receive_text(self.kind.protocol(), r),
+            Engine::YmodemSend(s) => return ymodem_send_text(s),
             _ => {}
         }
         let p = self.kind.protocol();
@@ -368,6 +422,42 @@ fn multi_send_text(s: &multi::Sender) -> String {
             sent + 1
         ),
         (_, None) => format!("Multi-Punter send; {sent} of {total} sent"),
+    }
+}
+
+fn ymodem_receive_text(p: &str, r: &ymodem::Receiver) -> String {
+    let (files, bytes) = r.totals();
+    let done = if files > 0 {
+        format!(" ({} done, {bytes} bytes)", files_text(files))
+    } else {
+        String::new()
+    };
+    match (r.status(), r.progress()) {
+        (Status::CancelledByRemote, _) => format!("{p} cancelled by endpoint{done}"),
+        (Status::CancelledByUser, _) => format!("{p} cancelled by user{done}"),
+        (Status::Failed(why), _) => format!("{p} failed: {why}{done}"),
+        (Status::Complete, _) => format!("{p} received {}, {bytes} bytes", files_text(files)),
+        (_, Some((name, got, Some(size)))) => {
+            format!("{p} receiving {name}: {got} of {size} bytes{done}")
+        }
+        (_, Some((name, got, None))) => format!("{p} receiving {name}: {got} bytes{done}"),
+        (_, None) => format!("{p} receive; waiting for the sender{done}"),
+    }
+}
+
+fn ymodem_send_text(s: &ymodem::Sender) -> String {
+    let (sent, total, name, left) = s.progress();
+    match (s.status(), name) {
+        (Status::CancelledByRemote, _) => "Ymodem cancelled by endpoint".into(),
+        (Status::CancelledByUser, _) => "Ymodem cancelled by user".into(),
+        (Status::Failed(why), _) => format!("Ymodem failed: {why} ({sent} of {total} sent)"),
+        (Status::Complete, _) => format!("Ymodem sent {}, {} bytes", files_text(sent), s.sent()),
+        (Status::Handshaking, _) => "Ymodem send; waiting for the receiver".into(),
+        (_, Some(name)) => format!(
+            "Ymodem sending {name} ({} of {total}): {left} bytes left",
+            sent + 1
+        ),
+        (_, None) => format!("Ymodem send; {sent} of {total} sent"),
     }
 }
 
@@ -527,6 +617,43 @@ mod tests {
         );
         assert_eq!(got.len(), 2);
         assert_eq!(got[1].data, data(10));
+    }
+
+    #[test]
+    fn ymodem_sessions_complete() {
+        let t0 = Instant::now();
+        let files = vec![
+            ymodem::OutgoingFile {
+                name: "A.BIN".into(),
+                data: data(3000),
+            },
+            ymodem::OutgoingFile {
+                name: "B.TXT".into(),
+                data: data(5),
+            },
+        ];
+        for g in [false, true] {
+            let (mut rx, mut to_tx) = Transfer::ymodem_receive(g, t0);
+            let mut tx = Transfer::ymodem_send(files.clone(), t0);
+            assert_eq!(tx.progress_text(), "Ymodem send; waiting for the receiver");
+            let mut got = Vec::new();
+            for _ in 0..1000 {
+                let to_rx = tx.on_bytes(&to_tx, t0);
+                to_tx = rx.on_bytes(&to_rx, t0);
+                got.extend(rx.take_files());
+                if rx.is_finished() && tx.is_finished() {
+                    break;
+                }
+            }
+            assert_eq!(tx.progress_text(), "Ymodem sent 2 files, 3005 bytes");
+            let p = if g { "Ymodem-G" } else { "Ymodem" };
+            assert_eq!(
+                rx.progress_text(),
+                format!("{p} received 2 files, 3005 bytes")
+            );
+            assert_eq!(got[0].data, data(3000));
+            assert_eq!(got[1].name, "B.TXT");
+        }
     }
 
     #[test]

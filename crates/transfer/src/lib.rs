@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! File-transfer protocols (XMODEM, Punter, Multi-Punter, ZMODEM) as sans-IO
+//! File-transfer protocols (XMODEM, YMODEM, Punter, Multi-Punter, ZMODEM) as sans-IO
 //! state machines.
 //!
 //! Each engine consumes received bytes (`on_bytes`) and timer ticks
@@ -11,6 +11,7 @@ pub mod multi;
 pub mod punter;
 pub mod session;
 pub mod xmodem;
+pub mod ymodem;
 pub mod zmodem;
 
 pub use session::{Kind, Transfer};

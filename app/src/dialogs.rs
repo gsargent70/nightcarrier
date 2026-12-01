@@ -13,8 +13,8 @@ use nightcarrier_transfer::Kind;
 pub enum Purpose {
     /// Pick a file to upload with this protocol.
     Send(Kind),
-    /// Pick the files for a Multi-Punter upload.
-    SendMulti,
+    /// Pick the files for a batch upload (Multi-Punter or YMODEM).
+    SendBatch(Kind),
     /// Save the last received file.
     SaveReceived,
     /// Load a SEQ (or any) file into the Buffer.

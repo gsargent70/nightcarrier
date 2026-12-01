@@ -13,6 +13,7 @@ pub(super) fn upload_kinds(punter: bool) -> Vec<Kind> {
         Kind::XmodemSend,
         Kind::Xmodem1kSend,
         Kind::PunterSend,
+        Kind::YmodemSend,
         Kind::ZmodemSend,
     ]
     .into_iter()
@@ -111,6 +112,7 @@ pub(super) fn protocol_name(kind: Kind) -> &'static str {
     match kind {
         Kind::Xmodem1kSend => "Xmodem-1k",
         Kind::PunterSend => "Punter",
+        Kind::YmodemSend => "Ymodem",
         Kind::ZmodemSend => "Zmodem",
         _ => "Xmodem",
     }
@@ -128,6 +130,7 @@ mod tests {
                 Kind::XmodemSend,
                 Kind::Xmodem1kSend,
                 Kind::PunterSend,
+                Kind::YmodemSend,
                 Kind::ZmodemSend
             ]
         );

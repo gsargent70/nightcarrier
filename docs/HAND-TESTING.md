@@ -113,6 +113,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] **Covered window (NVIDIA + Wayland):** start a large download, cover
       NightCarrier with another window: the download keeps going.
 
+### XFER-11: YMODEM (#19)
+
+- [ ] On a PC board with YMODEM (Synchronet, Mystic), tag two files and
+      download them with **Ymodem Receive**, then with **Ymodem-G
+      Receive** over Telnet: both files land in Downloads, byte for byte.
+- [ ] Upload two files with **Ymodem Send…**.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:
