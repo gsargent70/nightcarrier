@@ -14,7 +14,7 @@ pub fn translate(flavour: Flavour, ev: &KeyEvent) -> Option<Vec<u8>> {
         return None;
     }
     let arrow = |vt52: u8, adm: u8| match flavour {
-        Flavour::Dec => vec![0x1B, vt52],
+        Flavour::Dec | Flavour::AtariSt => vec![0x1B, vt52],
         Flavour::Kaypro => vec![adm],
     };
     Some(match ev.logical {

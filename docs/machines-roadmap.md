@@ -84,6 +84,8 @@ Done in MACH-11 (`docs/apple2-spec.md`).
 
 ## Atari ST
 
+Done in MACH-13 (`docs/vt52-spec.md`).
+
 - **Callers saw:** VT52 escape codes with the ST's own character set
   (Atari ST "graphic" emulation). Screens were 80×25 monochrome or
   40/80-column colour.

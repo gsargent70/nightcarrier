@@ -7,6 +7,11 @@
 //! - [`Flavour::Kaypro`]: the ADM-3A codes CP/M programs use (`ESC = row
 //!   col`, Ctrl-Z clears, Ctrl-K / Ctrl-L / Ctrl-H move), with the Kaypro's
 //!   extras (insert and delete line, erase, attributes); it wraps.
+//! - [`Flavour::AtariSt`]: the Atari ST's VT52 (TOS's console): the DEC
+//!   codes plus colours (`ESC b` / `ESC c`), reverse video, insert and
+//!   delete line, more erasing, a hideable cursor and optional wrap
+//!   (`ESC v` / `ESC w`, off at the start). Every byte from `$20` up prints
+//!   in the ST character set.
 
 use nightcarrier_core::{Attrs, Cell, Screen};
 
@@ -15,6 +20,7 @@ use nightcarrier_core::{Attrs, Cell, Screen};
 pub enum Flavour {
     Dec,
     Kaypro,
+    AtariSt,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,11 +35,19 @@ enum State {
     Attr(bool),
     /// Bytes to skip (Kaypro pixel and line-drawing parameters).
     Skip(u8),
+    /// Atari ST `ESC b` (text) / `ESC c` (background): the colour next.
+    Colour(bool),
 }
 
 pub struct Interpreter {
     pub flavour: Flavour,
     pub fg: u8,
+    /// Background colour of new text (Atari ST; 0 elsewhere).
+    pub bg: u8,
+    /// Colours `ESC b` / `ESC c` can choose: their low bits (Atari ST).
+    pub colour_mask: u8,
+    /// Wrap at the right edge (Atari ST `ESC v` / `ESC w`).
+    wrap: bool,
     state: State,
     /// VT52 graphics mode (`ESC F` … `ESC G`).
     graphics: bool,
@@ -66,11 +80,25 @@ pub fn clear_row_from(s: &mut Screen, row: usize, col: usize) {
     }
 }
 
+/// Erase from the start of viewport row `row` through column `col`.
+fn clear_row_to(s: &mut Screen, row: usize, col: usize) {
+    let r = s.top() + row;
+    let len = s.row(r).map_or(0, |x| x.cells.len());
+    for c in 0..=col.min(len.saturating_sub(1)) {
+        if c < len {
+            *s.cell_mut(r, c) = Cell::EMPTY;
+        }
+    }
+}
+
 impl Interpreter {
     pub fn new(flavour: Flavour, fg: u8) -> Self {
         Interpreter {
             flavour,
             fg,
+            bg: 0,
+            colour_mask: 3,
+            wrap: false,
             state: State::Ground,
             graphics: false,
             attrs: Attrs::NONE,
@@ -90,7 +118,11 @@ impl Interpreter {
 
     /// Wrap at the right edge? (VT52: no, the last column is overwritten.)
     fn wraps(&self) -> bool {
-        self.flavour == Flavour::Kaypro
+        match self.flavour {
+            Flavour::Dec => false,
+            Flavour::Kaypro => true,
+            Flavour::AtariSt => self.wrap,
+        }
     }
 
     fn put(&mut self, code: u8, s: &mut Screen) {
@@ -102,7 +134,7 @@ impl Interpreter {
         let cell = Cell {
             code: u32::from(code),
             fg: self.fg,
-            bg: 0,
+            bg: self.bg,
             attrs,
         };
         let (r, c) = s.cursor();
@@ -121,6 +153,7 @@ impl Interpreter {
                 match self.flavour {
                     Flavour::Dec => self.dec_escape(b, s),
                     Flavour::Kaypro => self.kaypro_escape(b, s),
+                    Flavour::AtariSt => self.st_escape(b, s),
                 }
             }
             State::Row => self.state = State::Col(b),
@@ -143,6 +176,15 @@ impl Interpreter {
                 } else {
                     State::Ground
                 };
+            }
+            State::Colour(text) => {
+                self.state = State::Ground;
+                let c = b & self.colour_mask;
+                if text {
+                    self.fg = c;
+                } else {
+                    self.bg = c;
+                }
             }
         }
     }
@@ -174,6 +216,9 @@ impl Interpreter {
             (Flavour::Kaypro, 0x1E) => s.home(),
             (Flavour::Kaypro, 0x17) => self.clear_to_end_of_screen(s),
             (Flavour::Kaypro, 0x18) => clear_row_from(s, row, col),
+            // TOS: VT and FF are line feeds too; everything from $20 prints.
+            (Flavour::AtariSt, 0x0B | 0x0C) => s.line_feed(),
+            (Flavour::AtariSt, 0x20..=0xFF) => self.put(b, s),
             (_, 0x20..=0x7E) => self.put(b, s),
             _ => {} // other controls, DEL and 8-bit bytes
         }
@@ -225,6 +270,47 @@ impl Interpreter {
             b'Z' => self.reply.extend_from_slice(b"\x1b/K"),
             // Keypad modes, hold screen, ANSI mode: nothing to draw.
             _ => {}
+        }
+    }
+
+    /// `ESC` + `b` on an Atari ST.
+    fn st_escape(&mut self, b: u8, s: &mut Screen) {
+        let (row, col) = (row_of(s), s.cursor().1);
+        match b {
+            b'E' => {
+                s.clear();
+                s.home();
+            }
+            b'L' => s.insert_line(),
+            b'M' => s.delete_line(),
+            b'b' => self.state = State::Colour(true),
+            b'c' => self.state = State::Colour(false),
+            b'd' => {
+                for r in 0..row {
+                    clear_row_from(s, r, 0);
+                }
+                clear_row_to(s, row, col);
+            }
+            b'e' => self.cursor_visible = true,
+            b'f' => self.cursor_visible = false,
+            b'j' => self.saved = Some((row, col)),
+            b'k' => {
+                if let Some((r, c)) = self.saved {
+                    s.goto(r, c);
+                }
+            }
+            b'l' => {
+                clear_row_from(s, row, 0);
+                s.carriage_return();
+            }
+            b'o' => clear_row_to(s, row, col),
+            b'p' => self.attrs.insert(Attrs::REVERSE),
+            b'q' => self.attrs.remove(Attrs::REVERSE),
+            b'v' => self.wrap = true,
+            b'w' => self.wrap = false,
+            // The DEC codes, without graphics mode or identify.
+            b'F' | b'G' | b'Z' => {}
+            _ => self.dec_escape(b, s),
         }
     }
 
@@ -347,6 +433,53 @@ mod tests {
     fn tabs_go_to_the_next_eighth_column() {
         let (s, _) = run(Flavour::Dec, b"a\tb\tc");
         assert_eq!(text(&s, 0), "a       b       c");
+    }
+
+    #[test]
+    fn atari_st_extras() {
+        // Colours: the low two bits of the byte after ESC b / ESC c.
+        let (s, _) = run(Flavour::AtariSt, b"\x1bb1R\x1bc2\x1bb3X");
+        let cells = &s.rows()[0].cells;
+        assert_eq!((cells[0].fg, cells[0].bg), (1, 0));
+        assert_eq!((cells[1].fg, cells[1].bg), (3, 2));
+        // Reverse video; 8-bit characters print.
+        let (s, _) = run(Flavour::AtariSt, b"\x1bpa\x1bqb\x9e");
+        let cells = &s.rows()[0].cells;
+        assert!(cells[0].attrs.contains(Attrs::REVERSE));
+        assert!(!cells[1].attrs.contains(Attrs::REVERSE));
+        assert_eq!(cells[2].code, 0x9E);
+        // Clear and home; insert and delete line.
+        let (s, _) = run(Flavour::AtariSt, b"junk\x1bEone\r\ntwo\x1bH\x1bL");
+        assert_eq!(
+            (text(&s, 0), text(&s, 1), text(&s, 2)),
+            ("".into(), "one".into(), "two".into())
+        );
+        let (s, _) = run(Flavour::AtariSt, b"one\r\ntwo\x1bH\x1bM");
+        assert_eq!(text(&s, 0), "two");
+        // Erase to the cursor (line, screen); erase the line.
+        let (s, _) = run(Flavour::AtariSt, b"hello\x1bD\x1bD\x1bo");
+        assert_eq!(text(&s, 0), "    o");
+        let (s, _) = run(Flavour::AtariSt, b"one\r\ntwo\x1bD\x1bD\x1bd");
+        assert_eq!((text(&s, 0), text(&s, 1)), ("".into(), "  o".into()));
+        let (s, _) = run(Flavour::AtariSt, b"one\x1blX");
+        assert_eq!(text(&s, 0), "X");
+        // Cursor off / on; save and restore.
+        let (_, i) = run(Flavour::AtariSt, b"\x1bf");
+        assert!(!i.cursor_visible);
+        let (s, _) = run(Flavour::AtariSt, b"ab\x1bj\r\nxyz\x1bkQ");
+        assert_eq!(text(&s, 0), "abQ");
+        // Wrap is off until ESC v.
+        let (s, _) = run(Flavour::AtariSt, &[b'x'; 81]);
+        assert_eq!(s.cursor(), (0, 79));
+        let mut wrapped = b"\x1bv".to_vec();
+        wrapped.extend_from_slice(&[b'x'; 81]);
+        let (s, _) = run(Flavour::AtariSt, &wrapped);
+        assert_eq!(s.cursor(), (1, 1));
+        // VT and FF are line feeds; no identify, no graphics mode.
+        let (s, i) = run(Flavour::AtariSt, b"a\x0bb\x1bZ\x1bFa");
+        assert_eq!(text(&s, 1), " ba");
+        assert!(i.reply.is_empty());
+        assert!(!s.rows()[1].cells[2].attrs.contains(Attrs::ALT_CHARSET));
     }
 
     #[test]

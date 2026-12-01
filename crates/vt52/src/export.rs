@@ -39,6 +39,65 @@ pub fn graphics_glyph(code: u8) -> u8 {
     }
 }
 
+/// An Atari ST cell's character for a plain-text copy.
+pub fn st_char(cell: &Cell) -> char {
+    if cell.is_empty() {
+        ' '
+    } else {
+        crate::st::TABLE[usize::from(cell.code as u8)]
+    }
+}
+
+/// Atari ST rows as text.
+pub fn st_text(rows: &[Row]) -> String {
+    let mut out = String::new();
+    for row in rows {
+        let line: String = row.cells.iter().map(st_char).collect();
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+/// Atari ST rows as the bytes that draw them: colours (`ESC b` / `ESC c`
+/// with `'0'` + the colour) and reverse video (`ESC p` / `ESC q`) as they
+/// change, CR LF between rows. It starts from the entry's colours.
+pub fn st_stream(rows: &[Row], fg: u8, bg: u8) -> Vec<u8> {
+    let mut out = Vec::new();
+    let (mut cur_fg, mut cur_bg, mut rev) = (fg, bg, false);
+    for (i, row) in rows.iter().enumerate() {
+        let end = row
+            .cells
+            .iter()
+            .rposition(|c| !c.is_empty())
+            .map_or(0, |p| p + 1);
+        for cell in &row.cells[..end] {
+            if cell.is_empty() {
+                out.push(b' ');
+                continue;
+            }
+            if cell.fg != cur_fg {
+                out.extend_from_slice(&[0x1B, b'b', b'0' + cell.fg]);
+                cur_fg = cell.fg;
+            }
+            if cell.bg != cur_bg {
+                out.extend_from_slice(&[0x1B, b'c', b'0' + cell.bg]);
+                cur_bg = cell.bg;
+            }
+            let r = cell.attrs.contains(Attrs::REVERSE);
+            if r != rev {
+                out.extend_from_slice(if r { b"\x1bp" } else { b"\x1bq" });
+                rev = r;
+            }
+            out.push(cell.code as u8);
+        }
+        if i + 1 < rows.len() {
+            out.extend_from_slice(b"\r\n");
+        }
+    }
+    out
+}
+
 /// The rows as text, one line each.
 pub fn to_text(rows: &[Row]) -> String {
     let mut out = String::new();

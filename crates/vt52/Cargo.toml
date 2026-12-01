@@ -1,6 +1,6 @@
 [package]
 name = "nightcarrier-vt52"
-description = "VT52-family machine profiles (VT52, CP/M) for NightCarrier"
+description = "VT52-family machine profiles (VT52, CP/M, Atari ST) for NightCarrier"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

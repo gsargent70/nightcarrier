@@ -129,6 +129,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] An Atari ST board's VT52 mode with the **VT52** profile (until the
       Atari ST profile exists).
 
+### MACH-13: Atari ST (#21)
+
+- [ ] Call an Atari ST board (DarkForce! BBS, The Cellar, Guardian of
+      Forever, Hawaii BBS's "Atari ST Graphic" mode) with **Atari ST**:
+      menus, colours and reverse bars look right.
+- [ ] If you have a TOS ROM (or Hatari's EmuTOS `tos.img`), choose it in
+      Settings: the text switches to the ST's own font.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

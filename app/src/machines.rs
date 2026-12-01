@@ -16,6 +16,7 @@ pub const AVAILABLE: &[(&str, &str)] = &[
     ("pet80", "Commodore PET 8032 (80 columns)"),
     ("c128", "Commodore 128 (80 columns)"),
     ("atari", "Atari 8-bit"),
+    ("atarist", "Atari ST"),
     ("apple2", "Apple II (40 columns)"),
     ("apple2-80", "Apple II (80 columns)"),
     ("ansi", "ANSI / PC"),
@@ -46,7 +47,7 @@ pub fn default_colours(id: &str) -> (u8, u8) {
         "atari" => (0x0A, 0x94), // the Atari's own blue screen
         "apple2" | "apple2-80" => (nightcarrier_apple2::DEFAULT_FG, 0), // green screen
         "ansi" => (7, 0),        // light grey on black
-        "vt52" | "cpm" => (nightcarrier_vt52::default_fg(vt52_flavour(id)), 0),
+        "vt52" | "cpm" | "atarist" => (nightcarrier_vt52::default_fg(vt52_flavour(id)), 0),
         "amiga" => (7, 0),         // white on black
         "viewdata" => (7, 0),      // white on black
         "vic20" => (1, 0),         // white on black (BBSes send white text)
@@ -59,10 +60,10 @@ pub fn default_colours(id: &str) -> (u8, u8) {
 
 /// The VT52 crate's flavour for `id`.
 fn vt52_flavour(id: &str) -> nightcarrier_vt52::Flavour {
-    if resolve(id) == "cpm" {
-        nightcarrier_vt52::Flavour::Kaypro
-    } else {
-        nightcarrier_vt52::Flavour::Dec
+    match resolve(id) {
+        "cpm" => nightcarrier_vt52::Flavour::Kaypro,
+        "atarist" => nightcarrier_vt52::Flavour::AtariSt,
+        _ => nightcarrier_vt52::Flavour::Dec,
     }
 }
 
@@ -71,6 +72,7 @@ pub fn short_name(id: &str) -> &'static str {
     match resolve(id) {
         "vt52" => "VT52",
         "cpm" => "CP/M",
+        "atarist" => "Atari ST",
         "atari" => "Atari",
         "apple2" => "Apple II",
         "apple2-80" => "Apple 80",
@@ -95,6 +97,7 @@ pub fn new_machine(id: &str) -> Box<dyn Machine> {
         "ansi" => Box::new(nightcarrier_ansi::Ansi::new()),
         "vt52" => Box::new(nightcarrier_vt52::Vt52::new()),
         "cpm" => Box::new(nightcarrier_vt52::Vt52::cpm()),
+        "atarist" => Box::new(nightcarrier_vt52::Vt52::atari_st()),
         "amiga" => Box::new(nightcarrier_ansi::Ansi::amiga()),
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
         "vic20" => Box::new(nightcarrier_c64::C64::vic20()),
@@ -180,6 +183,11 @@ pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
             "Atari character set",
             nightcarrier_atari::font::load,
             nightcarrier_atari::font::find,
+        ),
+        "atarist" => (
+            "Atari ST TOS ROM",
+            nightcarrier_vt52::st::load,
+            nightcarrier_vt52::st::find,
         ),
         "apple2" | "apple2-80" => (
             "Apple II video ROM",
@@ -276,6 +284,10 @@ pub fn builtin_font(id: &str) -> Option<(&'static str, BitmapFont)> {
             "Atari (Unscii, public domain)",
             nightcarrier_atari::font::builtin(),
         )),
+        "atarist" => Some((
+            "Atari ST (Unscii, public domain)",
+            nightcarrier_vt52::st::builtin(),
+        )),
         "apple2" | "apple2-80" => Some((
             "Apple II (Unscii, public domain)",
             nightcarrier_apple2::font::builtin(),
@@ -317,6 +329,7 @@ pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
     match resolve(id) {
         "atari" => nightcarrier_atari::font::load(path).map(drop),
         "apple2" | "apple2-80" => nightcarrier_apple2::font::load(path).map(drop),
+        "atarist" => nightcarrier_vt52::st::load(path).map(drop),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::load(path).map(drop),
         "amiga" => nightcarrier_ansi::amiga::load(path).map(drop),
         "viewdata" => return Err("Viewdata uses its built-in font".into()),
@@ -333,6 +346,7 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
     match resolve(id) {
         "atari" => nightcarrier_atari::font::search_paths(),
         "apple2" | "apple2-80" => nightcarrier_apple2::font::search_paths(),
+        "atarist" => nightcarrier_vt52::st::search_paths(),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::search_paths(),
         "amiga" => nightcarrier_ansi::amiga::search_paths(),
         "viewdata" => Vec::new(),

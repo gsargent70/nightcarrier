@@ -1,8 +1,9 @@
 # VT52 family: what the profiles do
 
-The VT52 and CP/M profiles (`crates/vt52`) follow the terminals' published
-documentation: DEC's VT52 manuals for the VT52, and the Lear Siegler
-ADM-3A manual plus Kaypro's video documentation for CP/M. They haven't been
+The VT52, CP/M and Atari ST profiles (`crates/vt52`) follow the terminals'
+published documentation: DEC's VT52 manuals for the VT52, the Lear Siegler
+ADM-3A manual plus Kaypro's video documentation for CP/M, and Atari's TOS
+documentation (the VT52 console's codes) for the ST. They haven't been
 compared with real hardware or an emulator (there's no free ROM-less
 reference to check against), so anything a board shows differently is
 worth a bug report.
@@ -64,3 +65,36 @@ Text wraps at the right edge.
 
 **Keys:** the arrows send the ADM-3A's Ctrl-K / Ctrl-J / Ctrl-H / Ctrl-L,
 which WordStar-style CP/M programs also understand.
+
+## Atari ST (`atarist`)
+
+TOS's VT52 console: 80×25 (medium resolution) in the ST's own character
+set, with its four default colours (0 white, 1 red, 2 green, 3 black);
+text starts black on white, or in the entry's colours.
+
+Everything the VT52 does, except graphics mode (`ESC F` / `ESC G`) and
+identify (`ESC Z`), which TOS ignores, plus:
+
+| Code | Action |
+|---|---|
+| `$0B`, `$0C` | Line feed, like `$0A` |
+| `$20`–`$FF` | Print, in the ST character set |
+| `ESC E` | Clear the screen and home |
+| `ESC L` / `ESC M` | Insert / delete a line |
+| `ESC b` *c* / `ESC c` *c* | Text / background colour: the low two bits of *c* |
+| `ESC d` | Erase from the top of the screen through the cursor |
+| `ESC e` / `ESC f` | Show / hide the cursor |
+| `ESC j` / `ESC k` | Save / restore the cursor position |
+| `ESC l` | Erase the line, cursor to column 0 |
+| `ESC o` | Erase from the start of the line through the cursor |
+| `ESC p` / `ESC q` | Reverse video on / off |
+| `ESC v` / `ESC w` | Wrap at the right edge on / off (off at the start) |
+
+**Font:** the "8x16 system font" from the user's TOS ROM (192, 256 or
+512 KiB; EmuTOS works too), found by its name in the GEM font headers.
+Otherwise a built-in font made from Unscii's PC glyphs: characters the PC
+has are the PC's, ã õ Ã Õ À Ø ø ¨ ´ ¯ are built from them, β ϕ ∈ use the
+PC's look-alikes, and the rest (Hebrew, œ Œ ĳ Ĳ © ® ™ † ∧ ∮ ³) show a
+small box. Copies always use the right Unicode characters.
+
+**Keys:** the arrows send `ESC A`–`ESC D`.

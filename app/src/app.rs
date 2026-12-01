@@ -1158,6 +1158,7 @@ impl App {
                 match m {
                     "atari" => "Choose an Atari font (.fnt) or OS ROM",
                     "apple2" | "apple2-80" => "Choose an Apple II video ROM (2, 4 or 8 KiB)",
+                    "atarist" => "Choose an Atari ST TOS ROM (or EmuTOS)",
                     "ansi" => "Choose a PC font (.psf / .psf.gz, 8 pixels wide)",
                     "amiga" => "Choose a Kickstart ROM (for Topaz) or an Amiga font file",
                     "vic20" => "Choose a VIC-20 character ROM (4 KiB)",

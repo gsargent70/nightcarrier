@@ -1,11 +1,14 @@
 #![forbid(unsafe_code)]
 //! VT52-family machine profiles for NightCarrier (`docs/vt52-spec.md`):
-//! DEC's VT52, and CP/M machines with ADM-3A / Kaypro codes. Both draw
-//! plain ASCII with a PC font (shared with the ANSI / PC profile).
+//! DEC's VT52 and CP/M machines with ADM-3A / Kaypro codes, which draw
+//! plain ASCII with a PC font (shared with the ANSI / PC profile), and the
+//! Atari ST, with its own character set and colours.
 
 pub mod export;
 pub mod interp;
 pub mod keymap;
+pub mod st;
+mod st_font;
 
 use nightcarrier_core::{
     Attrs, BitmapFont, Cell, Cursor, CursorColour, CursorShape, ExportFormat, Geometry, KeyEvent,
@@ -18,6 +21,15 @@ use interp::Interpreter;
 pub const COLS: usize = 80;
 pub const ROWS: usize = 24;
 
+/// The Atari ST's medium-resolution colours as TOS sets them: white,
+/// red, green and black.
+pub const ST_PALETTE: [Rgb; 4] = [
+    [0xFF, 0xFF, 0xFF],
+    [0xFF, 0x00, 0x00],
+    [0x00, 0xFF, 0x00],
+    [0x00, 0x00, 0x00],
+];
+
 /// Monitor colours: black, white, green and amber.
 pub const PALETTE: [Rgb; 4] = [
     [0x00, 0x00, 0x00],
@@ -29,6 +41,7 @@ pub const PALETTE: [Rgb; 4] = [
 pub struct Vt52 {
     interp: Interpreter,
     default_fg: u8,
+    default_bg: u8,
     font: Option<BitmapFont>,
 }
 
@@ -43,11 +56,21 @@ impl Vt52 {
         Vt52::with(Flavour::Kaypro)
     }
 
+    /// The Atari ST: 80 × 25 in its own character set, black on white.
+    pub fn atari_st() -> Self {
+        Vt52::with(Flavour::AtariSt)
+    }
+
+    fn flavour(&self) -> Flavour {
+        self.interp.flavour
+    }
+
     fn with(flavour: Flavour) -> Self {
         let fg = default_fg(flavour);
         Vt52 {
             interp: Interpreter::new(flavour, fg),
             default_fg: fg,
+            default_bg: 0,
             font: None,
         }
     }
@@ -58,6 +81,7 @@ pub fn default_fg(flavour: Flavour) -> u8 {
     match flavour {
         Flavour::Dec => 1,
         Flavour::Kaypro => 2,
+        Flavour::AtariSt => 3,
     }
 }
 
@@ -72,22 +96,32 @@ impl Machine for Vt52 {
         match self.interp.flavour {
             Flavour::Dec => "vt52",
             Flavour::Kaypro => "cpm",
+            Flavour::AtariSt => "atarist",
         }
     }
     fn name(&self) -> &'static str {
         match self.interp.flavour {
             Flavour::Dec => "VT52",
             Flavour::Kaypro => "CP/M (ADM-3A / Kaypro)",
+            Flavour::AtariSt => "Atari ST",
         }
     }
     fn geometry(&self) -> Geometry {
         Geometry {
             cols: COLS,
-            rows: ROWS,
+            rows: if self.flavour() == Flavour::AtariSt {
+                25
+            } else {
+                ROWS
+            },
         }
     }
     fn palette(&self) -> &[Rgb] {
-        &PALETTE
+        if self.flavour() == Flavour::AtariSt {
+            &ST_PALETTE
+        } else {
+            &PALETTE
+        }
     }
 
     fn feed(&mut self, bytes: &[u8], screen: &mut Screen) {
@@ -128,6 +162,14 @@ impl Machine for Vt52 {
                 ("Ctrl+A … Ctrl+Z", "Control characters"),
                 ("Alt+C / Alt+V", "Copy selection / Paste to BBS"),
             ],
+            Flavour::AtariSt => &[
+                ("Enter", "RETURN (CR)"),
+                ("Arrows", "ESC A / B / C / D"),
+                ("Backspace / Delete", "BACKSPACE / DELETE"),
+                ("Esc / Tab", "ESC / TAB"),
+                ("Ctrl+A … Ctrl+Z", "Control characters"),
+                ("Alt+C / Alt+V", "Copy selection / Paste to BBS"),
+            ],
             Flavour::Kaypro => &[
                 ("Enter", "RETURN (CR)"),
                 ("Arrows", "Ctrl-K / Ctrl-J / Ctrl-H / Ctrl-L (ADM-3A)"),
@@ -141,7 +183,7 @@ impl Machine for Vt52 {
 
     fn telnet_terminal_type(&self) -> &'static str {
         match self.interp.flavour {
-            Flavour::Dec => "VT52",
+            Flavour::Dec | Flavour::AtariSt => "VT52",
             Flavour::Kaypro => "ADM3A",
         }
     }
@@ -149,6 +191,13 @@ impl Machine for Vt52 {
     fn set_default_foreground(&mut self, fg: u8) {
         self.default_fg = fg;
         self.interp.fg = fg;
+    }
+
+    fn set_default_background(&mut self, bg: u8) {
+        if self.flavour() == Flavour::AtariSt {
+            self.default_bg = bg;
+            self.interp.bg = bg;
+        }
     }
 
     fn cursor(&self) -> Cursor {
@@ -176,25 +225,36 @@ impl Machine for Vt52 {
             return None;
         }
         let code = cell.code as u8;
-        Some(u16::from(if cell.attrs.contains(Attrs::ALT_CHARSET) {
+        Some(u16::from(if self.flavour() == Flavour::AtariSt {
+            code
+        } else if cell.attrs.contains(Attrs::ALT_CHARSET) {
             export::graphics_glyph(code)
         } else {
             code
         }))
     }
     fn fallback_char(&self, cell: &Cell) -> char {
-        export::fallback_char(cell)
+        if self.flavour() == Flavour::AtariSt {
+            export::st_char(cell)
+        } else {
+            export::fallback_char(cell)
+        }
     }
 
     fn export(&self, rows: &[Row], format: ExportFormat) -> Vec<u8> {
-        match format {
-            ExportFormat::Native => export::to_stream(rows, self.interp.flavour == Flavour::Dec),
-            ExportFormat::Text => export::to_text(rows).into_bytes(),
+        match (format, self.flavour()) {
+            (ExportFormat::Native, Flavour::AtariSt) => {
+                export::st_stream(rows, self.default_fg, self.default_bg)
+            }
+            (ExportFormat::Native, f) => export::to_stream(rows, f == Flavour::Dec),
+            (ExportFormat::Text, Flavour::AtariSt) => export::st_text(rows).into_bytes(),
+            (ExportFormat::Text, _) => export::to_text(rows).into_bytes(),
         }
     }
 
     fn reset(&mut self) {
-        self.interp = Interpreter::new(self.interp.flavour, self.default_fg);
+        self.interp = Interpreter::new(self.flavour(), self.default_fg);
+        self.interp.bg = self.default_bg;
     }
 }
 
@@ -223,6 +283,32 @@ mod tests {
         let mut s = c.new_screen(false);
         c.feed(b"\x1bC4", &mut s);
         assert_eq!(c.cursor().shape, CursorShape::Hidden);
+    }
+
+    #[test]
+    fn atari_st_profile() {
+        let mut st = Vt52::atari_st();
+        assert_eq!(
+            (st.id(), st.geometry().rows, st.palette().len()),
+            ("atarist", 25, 4)
+        );
+        let mut s = st.new_screen(false);
+        st.feed(b"\x1bb1\xb0\x9e", &mut s);
+        let cells = &s.rows()[0].cells;
+        assert_eq!(
+            (st.glyph(&cells[0]), st.fallback_char(&cells[0])),
+            (Some(0xB0), 'ã')
+        );
+        assert_eq!(st.fallback_char(&cells[1]), 'ß');
+        assert_eq!(cells[0].fg, 1);
+        let rows = s.viewport_rows();
+        assert_eq!(st.export(&rows[..1], ExportFormat::Text), "ãß\n".as_bytes());
+        // The native copy redraws the same cells.
+        let stream = st.export(&rows[..1], ExportFormat::Native);
+        let mut again = Vt52::atari_st();
+        let mut s2 = again.new_screen(false);
+        again.feed(&stream, &mut s2);
+        assert_eq!(s2.viewport_rows()[0], rows[0]);
     }
 
     #[test]

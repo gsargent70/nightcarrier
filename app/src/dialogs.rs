@@ -57,7 +57,7 @@ pub const BOOK_FILES: Filter = ("Address books and entries", &["ncbook", "ccgbbs
 pub const BBS_LISTS: Filter = ("SyncTERM BBS lists", &["lst"]);
 pub const ROM_FILES: Filter = (
     "ROM and font files",
-    &["bin", "rom", "fnt", "psf", "psfu", "gz"],
+    &["bin", "rom", "img", "fnt", "psf", "psfu", "gz"],
 );
 
 fn dialog(title: &str, filters: &[Filter]) -> rfd::FileDialog {

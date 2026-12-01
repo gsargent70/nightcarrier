@@ -131,6 +131,22 @@ match the profile.
 
 Every code each profile follows is in [docs/vt52-spec.md](vt52-spec.md).
 
+## Atari ST
+
+**Atari ST** is for Atari ST boards (FoReM ST, Michtron, STadel) in their
+"Atari ST" or "VT52" mode:
+
+- 80×25 in the ST's own character set (accented letters, Greek, Hebrew),
+  black text on white with the ST's red and green, as TOS shows them.
+- The ST's VT52 codes: colours, reverse video, inserting and deleting
+  lines, erasing and a hideable cursor. Lines don't wrap unless the board
+  turns wrapping on, as on the ST.
+- **Font:** for the ST's own look, choose a TOS ROM (or EmuTOS) in
+  **Terminal → Settings…**; NightCarrier also finds Hatari's `tos.img`.
+  The built-in font draws most characters; the Hebrew letters and a few
+  symbols show as boxes, though copying them gives the right text.
+- **Keys:** the arrows send `ESC A`–`ESC D`.
+
 ## ANSI / PC
 
 Pick **ANSI / PC** as an entry's machine for PC-style BBSes (Synchronet,

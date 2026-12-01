@@ -287,6 +287,9 @@ pub struct Config {
     /// Explicit Atari font: a 1 KiB `.fnt` or an OS ROM (otherwise searched).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atari_font: Option<PathBuf>,
+    /// Explicit Atari ST TOS ROM, for its font (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atarist_rom: Option<PathBuf>,
     /// Explicit Apple II video ROM, for both Apple IIs (otherwise searched).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub apple2_rom: Option<PathBuf>,
@@ -453,6 +456,7 @@ impl Default for Config {
             c64_chargen: None,
             atari_font: None,
             apple2_rom: None,
+            atarist_rom: None,
             ansi_font: None,
             amiga_font: None,
             vic20_chargen: None,
@@ -524,7 +528,10 @@ impl Config {
     pub fn scale_for(&self, id: &str) -> u8 {
         // 80-column machines with tall cells, and Viewdata's 12 × 20 cells,
         // start at 1×.
-        let fallback = if matches!(id, "ansi" | "amiga" | "viewdata" | "c128" | "vt52" | "cpm") {
+        let fallback = if matches!(
+            id,
+            "ansi" | "amiga" | "viewdata" | "c128" | "vt52" | "cpm" | "atarist"
+        ) {
             1
         } else {
             self.scale
@@ -541,6 +548,7 @@ impl Config {
         match id {
             "atari" => self.atari_font.as_deref(),
             "apple2" | "apple2-80" => self.apple2_rom.as_deref(),
+            "atarist" => self.atarist_rom.as_deref(),
             "ansi" | "vt52" | "cpm" => self.ansi_font.as_deref(),
             "amiga" => self.amiga_font.as_deref(),
             "vic20" => self.vic20_chargen.as_deref(),
@@ -558,6 +566,7 @@ impl Config {
         match id {
             "atari" => self.atari_font = path,
             "apple2" | "apple2-80" => self.apple2_rom = path,
+            "atarist" => self.atarist_rom = path,
             "ansi" | "vt52" | "cpm" => self.ansi_font = path,
             "amiga" => self.amiga_font = path,
             "vic20" => self.vic20_chargen = path,

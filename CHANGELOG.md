@@ -5,6 +5,8 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- New machine: **Atari ST**, the ST's VT52 with its colours and character
+  set, using your TOS ROM's font or a built-in one.
 - Two new machines: **VT52**, and **CP/M (ADM-3A / Kaypro)** for CP/M
   boards, both 80×24.
 - YMODEM and YMODEM-G: batch downloads into the Downloads folder, and
