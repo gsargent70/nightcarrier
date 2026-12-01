@@ -196,9 +196,33 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Next:** MACH-12 (VT52), which unlocks MACH-13 (Atari ST), MACH-14
-   (CP/M) and MACH-15 (MSX).
-2. **Any time:** the small TERM ideas (TERM-10 to TERM-13) and CONN-05.
+0. **Release v1.0.3** once the hand tests in `docs/HAND-TESTING.md` for
+   SSH, Apple II and the address-book files pass: five features are
+   waiting. SET-07 (AUR) goes out whenever registration reopens.
+1. **Everyday polish (small, felt in every session):** TERM-13 (remember
+   the window size), TERM-11 (cursor blink), TERM-12 (bell), EDIT-09 (find
+   in scrollback), XFER-12 (drag a file to upload), EDIT-08 (session
+   logging).
+2. **The C64 file sections and logins:** XFER-10 (Multi-Punter), since the
+   C64 is the main machine and many C64 boards' file sections use it; then
+   CONN-05 (macros and auto-login) with CONN-08 (keyring) and TERM-20
+   (notifications), which share one "watch for this text" engine; then
+   XFER-11 (YMODEM).
+3. **The VT52 family:** MACH-12, then MACH-14 (CP/M, the simplest), MACH-13
+   (Atari ST) and MACH-15 (MSX). MACH-23 (Apple oracle) whenever Apple IIe
+   ROMs are at hand.
+4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
+   emulation), TERM-10 (5× and 8×), EDIT-11 (art viewer, which can reuse
+   EDIT-08's logs), TERM-18 (CRT look).
+5. **More platforms:** SET-10 (Flatpak), then SET-12 (macOS).
+6. **Large or niche, when wanted:** TERM-19 (tabs; it reshapes the app's
+   one-session design, so it gets harder the more per-session features
+   exist), CONN-07 (serial port), MACH-16 to 18 (Spectrum, TI-99/4A,
+   TRS-80 / CoCo; check what their boards send first), MACH-21 (ANSI
+   music), TERM-09 (view buffer; the scrollback already covers most of it),
+   MACH-19 (RIPscrip, about one board).
+7. **Waiting on something outside:** MACH-20 (a board written for a real
+   PET) and MACH-22 (a description of ProTERM's codes).
 
 ## Done by release
 
