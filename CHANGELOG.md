@@ -5,6 +5,7 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- A Flatpak bundle with each release (`flatpak install --user …`).
 - A CRT look in Settings: scanlines, phosphor glow and darker edges.
 - Art viewer: **Terminal → Open art file…** (or Open with NightCarrier, or
   the command line) shows `.seq`, `.ans` and `.vdt` art on the right

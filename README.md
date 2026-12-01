@@ -60,8 +60,8 @@ running in emulators; the ANSI screen against tmux.
 
 ### Download (x86_64 Linux)
 
-Each release on the GitHub **Releases** page has an AppImage and a tarball,
-with `SHA256SUMS`. Both need glibc 2.35 or newer (Ubuntu 22.04, Debian 12,
+Each release on the GitHub **Releases** page has an AppImage, a Flatpak and
+a tarball, with `SHA256SUMS`. Both need glibc 2.35 or newer (Ubuntu 22.04, Debian 12,
 Fedora 36 and later) and a Wayland or X11 desktop. No ROMs or Rust are
 needed.
 
@@ -76,6 +76,19 @@ chmod +x nightcarrier-*-x86_64.AppImage
 It needs FUSE, which most desktops have; without it, run it with
 `--appimage-extract-and-run`. To add it to your app menu, use a tool such
 as Gear Lever or AppImageLauncher, or install the tarball instead.
+
+**Flatpak** (`nightcarrier-<version>-x86_64.flatpak`): installs into
+Flatpak, sandboxed, with an app-menu entry; Flatpak fetches the freedesktop
+runtime from Flathub the first time.
+
+```sh
+flatpak install --user nightcarrier-*-x86_64.flatpak
+flatpak run io.github.gsargent70.NightCarrier
+```
+
+In the Flatpak, ROMs and fonts are chosen in Settings (NightCarrier can't
+look in your home folder for them), and downloads go to your Downloads
+folder.
 
 **Tarball** (`nightcarrier-<version>-x86_64-linux.tar.gz`): installs for
 your user, with an app-menu entry and icon.

@@ -167,6 +167,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       and Darker edges on a C64 and an ANSI board; they look good and the
       text stays readable. Check on Windows too.
 
+### SET-10: Flatpak (#26)
+
+- [ ] From the next release (or the `flatpak` artifact of the release
+      workflow), `flatpak install --user nightcarrier-*.flatpak`, start it
+      from the app menu: it shows its icon, connects to a board, downloads
+      into Downloads, and a ROM chosen in Settings works.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

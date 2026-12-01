@@ -45,6 +45,11 @@ first machine profile. Private notes that must stay out of the repo are in
   pushes the release's tarball, Windows zip and AppImage to
   `gsargent/night-carrier` channels `linux`, `windows` and `linux-appimage`.
   The page text lives in `~/Pictures/nightcarrier-itch/description.md`.
+- **Flatpak:** `packaging/flatpak/` (manifest and AppStream metadata) and
+  `packaging/build-flatpak.sh` package the tarball's binary; release.yml's
+  `flatpak` job builds it with Flathub's `org.flatpak.Builder` and checks it
+  (`packaging/check-flatpak.sh`). CI only: it downloads the runtime. Update
+  the `<release>` in the metainfo when releasing.
 - **Windows:** `packaging/build-windows.sh` (Git Bash on Windows) makes
   `dist/nightcarrier-<ver>-x86_64-windows.zip`; `packaging/check-windows.ps1`
   starts it on a clean Windows. Both run only in CI (`release.yml`'s
