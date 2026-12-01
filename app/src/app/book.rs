@@ -451,7 +451,12 @@ impl App {
                         ui.end_row();
                     }
                     ui.weak("Protocol");
-                    ui.label(if e.telnet { "Telnet" } else { "Raw" });
+                    ui.label(match e.protocol() {
+                        Protocol::Ssh if !e.ssh_user.is_empty() => {
+                            format!("SSH, as {}", e.ssh_user)
+                        }
+                        p => p.label().to_string(),
+                    });
                     ui.end_row();
                     ui.weak("Status");
                     match self.status_text(&e) {
@@ -535,8 +540,17 @@ impl App {
                     ui.end_row();
                 }
                 ui.weak("Protocol");
-                ui.checkbox(&mut self.manual_telnet, "Telnet");
+                protocol_combo(ui, "quick-protocol", &mut self.manual_protocol);
                 ui.end_row();
+                if self.manual_protocol == Protocol::Ssh {
+                    ui.weak("SSH user");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.manual_user)
+                            .hint_text("ask when connecting")
+                            .desired_width(220.0),
+                    );
+                    ui.end_row();
+                }
             });
         ui.add_space(6.0);
         if ui.button("Connect").clicked()
@@ -544,7 +558,8 @@ impl App {
         {
             let host = self.manual_host.trim().to_string();
             let mut entry = Entry::new(&host, &host, port);
-            entry.telnet = self.manual_telnet;
+            entry.set_protocol(self.manual_protocol);
+            entry.ssh_user = self.manual_user.trim().to_string();
             entry.machine = self.manual_machine.clone();
             entry.charset = self.manual_charset.clone();
             (entry.foreground, entry.background) = machines::default_colours(&entry.machine);
@@ -633,11 +648,26 @@ impl App {
                     ui.checkbox(&mut edit.entry.echo, "Show what I type");
                     ui.end_row();
                     ui.label("Protocol");
-                    ui.checkbox(&mut edit.entry.telnet, "Telnet").on_hover_text(
-                        "Negotiate Telnet (8-bit binary mode). Leave off for raw \
-                         BBSes, e.g. behind tcpser.",
+                    let mut protocol = edit.entry.protocol();
+                    protocol_combo(ui, "entry-protocol", &mut protocol).on_hover_text(
+                        "Raw for most PETSCII boards and tcpser; Telnet (8-bit binary \
+                         mode) for boards that negotiate it; SSH for boards that offer it.",
                     );
+                    edit.entry.set_protocol(protocol);
                     ui.end_row();
+                    if protocol == Protocol::Ssh {
+                        ui.label("SSH user");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut edit.entry.ssh_user)
+                                .hint_text("ask when connecting")
+                                .desired_width(260.0),
+                        )
+                        .on_hover_text(
+                            "Many boards take any name (or \"new\") and run their own \
+                             login. The password is asked for when needed and never saved.",
+                        );
+                        ui.end_row();
+                    }
                 });
         }
         ui.add_space(4.0);
@@ -867,6 +897,18 @@ fn colour_preview(ui: &mut egui::Ui, palette: &[Rgb], background: u8, text: u8) 
         egui::FontId::monospace(14.0),
         rgb(text),
     );
+}
+
+/// Raw / Telnet / SSH.
+fn protocol_combo(ui: &mut egui::Ui, id: &str, protocol: &mut Protocol) -> egui::Response {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(protocol.label())
+        .show_ui(ui, |ui| {
+            for p in Protocol::ALL {
+                ui.selectable_value(protocol, p, p.label());
+            }
+        })
+        .response
 }
 
 /// A combo box over the available machines.

@@ -71,7 +71,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-03 | Opt-in Telnet: binary mode, TTYPE, NAWS, server echo | M | Done v1.0.0 | Terminal type per machine; transfers verified over Telnet |
 | CONN-04 | Local echo per entry | S | Done v1.0.0 | |
 | CONN-05 | Macros and auto-login | M | Idea | README nice-to-have |
-| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Idea | Was IDEA-20. |
+| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Done (unreleased, #11) | Was IDEA-20. russh (ring); host keys trusted on first use; password asked, never stored |
 | CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
 | CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Idea | Was IDEA-24. Goes with CONN-05. |
 

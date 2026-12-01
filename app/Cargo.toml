@@ -20,6 +20,8 @@ eframe = "0.33.3"
 rfd = "0.17"
 base64 = "0.23"
 nightcarrier-telnet = { path = "../crates/telnet" }
+russh = { version = "0.65", default-features = false, features = ["ring", "flate2", "rsa"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "sync", "time", "macros"] }
 
 # On Windows, draw with wgpu (Direct3D 12, with a software fallback) rather
 # than OpenGL, which many Windows machines and VMs only offer in old versions.

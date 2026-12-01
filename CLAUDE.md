@@ -88,7 +88,12 @@ first machine profile. Private notes that must stay out of the repo are in
 - `crates/fuzz`: stable-Rust fuzzer for everything that reads BBS data or
   user files (`docs/fuzzing.md`); a short run is part of `cargo test`.
 - `app`: egui GUI. `machines.rs` is the profile registry; `control.rs` is
-  the test-control socket (feature `test-control`).
+  the test-control socket (feature `test-control`). `net.rs` runs raw TCP
+  and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
+  the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys and
+  logins. SSH tests run against an in-process russh server. When testing
+  against public boards, go no further than their login: never guess
+  passwords or sign up.
 
 ## Rules
 

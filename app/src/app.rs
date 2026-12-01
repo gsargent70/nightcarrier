@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, Sense, TextureHandle, Vec2, vec2};
-use nightcarrier_book::{Config, Entry};
+use nightcarrier_book::{Config, Entry, Protocol};
 use nightcarrier_core::{ExportFormat, Key, KeyEvent, Machine, Mods, Screen};
 use nightcarrier_transfer::{Kind, Status, Transfer, punter};
 
@@ -22,6 +22,7 @@ mod book;
 mod import;
 mod select;
 mod settings;
+mod ssh_prompt;
 use book::{Confirm, EditState, Preview};
 use nightcarrier_core::{Point, Selection};
 use select::SelAction;
@@ -40,6 +41,8 @@ struct Session {
     /// The board's address and port, to note when it was last called.
     address: String,
     port: u16,
+    /// An SSH session (Telnet is never layered on SSH).
+    ssh: bool,
     echo: bool,
     connected: bool,
     /// Telnet codec when the entry asks for Telnet; `None` = raw bytes.
@@ -58,6 +61,7 @@ impl Session {
     /// Short description of the line for the status bar.
     fn line_mode(&self) -> String {
         match &self.telnet {
+            None if self.ssh => "ssh".into(),
             None => "raw".into(),
             Some(t) => format!(
                 "telnet{}",
@@ -125,7 +129,11 @@ pub struct App {
     selected: usize,
     manual_host: String,
     manual_port: String,
-    manual_telnet: bool,
+    manual_protocol: Protocol,
+    /// SSH user name for quick connect (empty: ask).
+    manual_user: String,
+    /// A question from an SSH connection, waiting for the user.
+    prompt: Option<ssh_prompt::Prompt>,
     manual_machine: String,
     manual_charset: String,
     /// Address-book list filter.
@@ -217,7 +225,9 @@ impl App {
             selected: 0,
             manual_host: String::new(),
             manual_port: "6400".into(),
-            manual_telnet: false,
+            manual_protocol: Protocol::Raw,
+            manual_user: String::new(),
+            prompt: None,
             manual_machine: "c64".into(),
             manual_charset: String::new(),
             book_filter: String::new(),
@@ -241,14 +251,15 @@ impl App {
         if let Some(path) = replay {
             // `host:port` that isn't an existing file → quick connect.
             let arg = path.to_string_lossy().into_owned();
-            let (telnet, target) = match arg.strip_prefix("telnet://") {
-                Some(rest) => (true, rest.trim_end_matches('/').to_string()),
-                None => (false, arg.clone()),
-            };
             if !path.exists()
-                && let Some((host, port)) = target.rsplit_once(':')
-                && let Ok(port) = port.parse()
+                && let Some(Target {
+                    protocol,
+                    user,
+                    host,
+                    port,
+                }) = parse_target(&arg)
             {
+                let host = host.as_str();
                 // An address-book entry for the same board brings its
                 // machine, Telnet and colour settings.
                 let mut entry = app
@@ -258,7 +269,12 @@ impl App {
                     .find(|e| e.address.eq_ignore_ascii_case(host) && e.port == port)
                     .cloned()
                     .unwrap_or_else(|| Entry::new(host, host, port));
-                entry.telnet |= telnet;
+                if let Some(p) = protocol {
+                    entry.set_protocol(p);
+                }
+                if !user.is_empty() {
+                    entry.ssh_user = user;
+                }
                 app.connect(&cc.egui_ctx, entry);
                 return app;
             }
@@ -303,12 +319,21 @@ impl App {
         self.rx = 0;
         self.tx = 0;
         let ctx2 = ctx.clone();
-        let conn = Connection::open(entry.address.clone(), entry.port, move || {
-            ctx2.request_repaint()
-        });
-        self.status = format!("Connecting to {}:{}", entry.address, entry.port);
+        let wake = move || ctx2.request_repaint();
         let g = self.machine.geometry();
-        let telnet = entry.telnet.then(|| {
+        let conn = if entry.ssh {
+            let params = crate::ssh::SshParams {
+                user: entry.ssh_user.trim().to_string(),
+                term: self.machine.telnet_terminal_type().to_string(),
+                cols: g.cols as u32,
+                rows: g.rows as u32,
+            };
+            Connection::open_ssh(entry.address.clone(), entry.port, params, wake)
+        } else {
+            Connection::open(entry.address.clone(), entry.port, wake)
+        };
+        self.status = format!("Connecting to {}:{}", entry.address, entry.port);
+        let telnet = (entry.telnet && !entry.ssh).then(|| {
             nightcarrier_telnet::Telnet::new(
                 self.machine.telnet_terminal_type(),
                 g.cols as u16,
@@ -320,6 +345,7 @@ impl App {
             name: entry.name,
             address: entry.address,
             port: entry.port,
+            ssh: entry.ssh,
             echo: entry.echo,
             connected: false,
             telnet,
@@ -363,6 +389,8 @@ impl App {
         self.transfer = None;
         self.zmodem_detect.reset();
         self.paste = None;
+        // Dropping an open question answers "no".
+        self.prompt = None;
         if let Some(mut s) = self.session.take() {
             s.conn.close();
             if !why.is_empty() {
@@ -381,6 +409,7 @@ impl App {
         };
         let mut ended = None;
         let mut called = None;
+        let mut questions = Vec::new();
         let mut outgoing = Vec::new();
         // A ZMODEM transfer the BBS started, and the data from its header on.
         let mut autostart: Option<(Autostart, Vec<u8>)> = None;
@@ -438,9 +467,13 @@ impl App {
                     }
                 }
                 NetEvent::Closed(why) | NetEvent::Failed(why) => ended = Some(why),
+                NetEvent::Ask(q) => questions.push(q),
             }
         }
         self.send_raw(&outgoing);
+        for q in questions {
+            self.ask(q);
+        }
         if let Some((address, port)) = called {
             self.config.record_call(&address, port, unix_now());
             self.save_config();
@@ -452,6 +485,7 @@ impl App {
             self.save_zmodem_files();
             let aborted = self.transfer.take().is_some();
             self.session = None;
+            self.prompt = None;
             self.status = if aborted {
                 format!("{why} — transfer aborted")
             } else {
@@ -1216,6 +1250,28 @@ impl App {
                 None => "error: no list".into(),
             },
             ("import-add", _) => format!("added={}", self.finish_import()),
+            ("prompt", _) => match &self.prompt {
+                None => "none".into(),
+                Some(ssh_prompt::Prompt::HostKey {
+                    board, key, old, ..
+                }) => {
+                    format!("hostkey|{board}|{key}|changed={}", old.is_some())
+                }
+                Some(ssh_prompt::Prompt::Login { user, failed, .. }) => {
+                    format!("login|{user}|failed={failed}")
+                }
+            },
+            ("hostkey", answer) => match self.answer_host_key(answer == "trust") {
+                Ok(()) => "ok".into(),
+                Err(e) => format!("error: {e}"),
+            },
+            ("login", user) => {
+                let login = (user != "-cancel").then(|| (user.to_string(), rest.to_string()));
+                match self.answer_login(login) {
+                    Ok(()) => "ok".into(),
+                    Err(e) => format!("error: {e}"),
+                }
+            }
             ("book-check", _) => {
                 self.check_boards(None);
                 "checking".into()
@@ -1921,8 +1977,11 @@ impl eframe::App for App {
         self.step_transfer(ctx);
         self.step_paste(ctx);
         self.step_replay(ctx);
-        let modal =
-            self.show_book || self.show_about || self.show_settings || self.import.is_some();
+        let modal = self.show_book
+            || self.show_about
+            || self.show_settings
+            || self.import.is_some()
+            || self.prompt.is_some();
         if self.show_keys {
             self.keys_window(ctx);
         }
@@ -1936,6 +1995,7 @@ impl eframe::App for App {
             self.address_book(ctx, texture.as_ref());
         }
         self.import_window(ctx);
+        self.prompt_window(ctx);
         if self.show_about {
             self.about(ctx);
         }
@@ -1947,6 +2007,48 @@ impl eframe::App for App {
 }
 
 /// Whether a transfer kind is offered for a machine (Punter is C64-only).
+/// A board named on the command line.
+#[derive(Debug, PartialEq, Eq)]
+struct Target {
+    /// From a `telnet://` or `ssh://` prefix; `None` for plain `host:port`.
+    protocol: Option<Protocol>,
+    user: String,
+    host: String,
+    port: u16,
+}
+
+/// `host:port`, `telnet://host[:port]` or `ssh://[user@]host[:port]`.
+fn parse_target(arg: &str) -> Option<Target> {
+    let (protocol, rest) = if let Some(r) = arg.strip_prefix("telnet://") {
+        (Some(Protocol::Telnet), r)
+    } else if let Some(r) = arg.strip_prefix("ssh://") {
+        (Some(Protocol::Ssh), r)
+    } else {
+        (None, arg)
+    };
+    let rest = rest.trim_end_matches('/');
+    let (user, rest) = match rest.rsplit_once('@') {
+        Some((u, r)) if protocol == Some(Protocol::Ssh) => (u.to_string(), r),
+        _ => (String::new(), rest),
+    };
+    let (host, port) = match rest.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse().ok()?),
+        None => (
+            rest,
+            match protocol? {
+                Protocol::Ssh => 22,
+                _ => 23,
+            },
+        ),
+    };
+    (!host.is_empty() && !host.contains(char::is_whitespace)).then(|| Target {
+        protocol,
+        user,
+        host: host.to_string(),
+        port,
+    })
+}
+
 /// Seconds since 1970 (UTC).
 fn unix_now() -> u64 {
     std::time::SystemTime::now()
@@ -1992,7 +2094,38 @@ fn file_stem(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, file_stem, kind_available};
+    use super::{Kind, Protocol, Target, file_stem, kind_available, parse_target};
+
+    #[test]
+    fn command_line_targets() {
+        let t = |protocol, user: &str, host: &str, port| {
+            Some(Target {
+                protocol,
+                user: user.into(),
+                host: host.into(),
+                port,
+            })
+        };
+        assert_eq!(
+            parse_target("bbs.example.org:6400"),
+            t(None, "", "bbs.example.org", 6400)
+        );
+        assert_eq!(parse_target("bbs.example.org"), None, "a port is needed");
+        assert_eq!(
+            parse_target("telnet://bbs.example.org/"),
+            t(Some(Protocol::Telnet), "", "bbs.example.org", 23)
+        );
+        assert_eq!(
+            parse_target("ssh://guest@bbs.example.org:2222"),
+            t(Some(Protocol::Ssh), "guest", "bbs.example.org", 2222)
+        );
+        assert_eq!(
+            parse_target("ssh://bbs.example.org"),
+            t(Some(Protocol::Ssh), "", "bbs.example.org", 22)
+        );
+        assert_eq!(parse_target("ssh://h:notaport"), None);
+        assert_eq!(parse_target("my file.seq"), None);
+    }
 
     #[test]
     fn punter_only_where_the_machine_offers_it() {

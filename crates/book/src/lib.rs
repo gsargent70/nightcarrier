@@ -68,6 +68,35 @@ pub struct Entry {
     /// written only when set.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub charset: String,
+    /// Connect over SSH (it takes precedence over `telnet`). NightCarrier's
+    /// own field; written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ssh: bool,
+    /// The SSH user name; empty means "ask when connecting". The password
+    /// is never stored. NightCarrier's own field; written only when set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ssh_user: String,
+}
+
+/// How an entry connects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Protocol {
+    /// A plain byte stream (PETSCII boards, tcpser).
+    Raw,
+    Telnet,
+    Ssh,
+}
+
+impl Protocol {
+    pub const ALL: [Protocol; 3] = [Protocol::Raw, Protocol::Telnet, Protocol::Ssh];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Protocol::Raw => "Raw",
+            Protocol::Telnet => "Telnet",
+            Protocol::Ssh => "SSH",
+        }
+    }
 }
 
 impl Entry {
@@ -86,7 +115,24 @@ impl Entry {
             machine: c64(),
             telnet: false,
             charset: String::new(),
+            ssh: false,
+            ssh_user: String::new(),
         }
+    }
+
+    pub fn protocol(&self) -> Protocol {
+        if self.ssh {
+            Protocol::Ssh
+        } else if self.telnet {
+            Protocol::Telnet
+        } else {
+            Protocol::Raw
+        }
+    }
+
+    pub fn set_protocol(&mut self, p: Protocol) {
+        self.ssh = p == Protocol::Ssh;
+        self.telnet = p == Protocol::Telnet;
     }
 
     pub fn screenshot_bytes(&self) -> Result<Vec<u8>, base64::DecodeError> {
@@ -226,6 +272,10 @@ pub struct Config {
     /// unchanged.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub last_called: std::collections::BTreeMap<String, u64>,
+    /// The SSH host key trusted for each board, keyed by [`board_key`]:
+    /// its type and SHA-256 fingerprint, e.g. `ssh-ed25519 SHA256:…`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub ssh_host_keys: std::collections::BTreeMap<String, String>,
 }
 
 /// The key that identifies a board: `host:port`, the host in lower case.
@@ -305,6 +355,7 @@ impl Default for Config {
             theme: theme_default(),
             address_book: default_book(),
             last_called: Default::default(),
+            ssh_host_keys: Default::default(),
         }
     }
 }
@@ -506,6 +557,27 @@ mod tests {
         let json = e.to_ccgbbs();
         assert!(json.contains(r#""charset":"pc""#));
         assert_eq!(Entry::from_ccgbbs(&json).unwrap().charset, "pc");
+    }
+
+    #[test]
+    fn ssh_fields_only_written_when_set() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert_eq!(e.protocol(), Protocol::Raw);
+        e.set_protocol(Protocol::Ssh);
+        assert!(e.ssh && !e.telnet);
+        e.ssh_user = "guest".into();
+        let json = e.to_ccgbbs();
+        assert!(
+            json.ends_with(r#","ssh":true,"sshUser":"guest"}"#),
+            "{json}"
+        );
+        let back = Entry::from_ccgbbs(&json).unwrap();
+        assert_eq!(back.protocol(), Protocol::Ssh);
+        assert_eq!(back.ssh_user, "guest");
+        e.set_protocol(Protocol::Telnet);
+        e.ssh_user.clear();
+        assert!(!e.to_ccgbbs().contains("ssh"));
+        assert_eq!(e.protocol(), Protocol::Telnet);
     }
 
     #[test]

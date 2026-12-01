@@ -1,7 +1,5 @@
-//! Raw TCP connection on a background thread.
-//!
-//! Raw by default: bytes pass through untouched (Telnet is opt-in).
-//! TODO: opt-in Telnet negotiation for BBSes that require it.
+//! Connections on a background thread: raw TCP (bytes pass through
+//! untouched; Telnet is layered on top by the caller) or SSH (`ssh.rs`).
 
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
@@ -17,11 +15,35 @@ pub enum NetEvent {
     Data(Vec<u8>),
     Closed(String),
     Failed(String),
+    /// The connection is waiting for the user's answer.
+    Ask(Question),
+}
+
+/// Something only the user can decide; dropping `reply` answers "no".
+pub enum Question {
+    /// Trust this SSH host key (`type SHA256:fingerprint`)?
+    HostKey {
+        key: String,
+        reply: tokio::sync::oneshot::Sender<bool>,
+    },
+    /// The SSH user name and password (`None` cancels). `failed` when the
+    /// last ones were refused.
+    Login {
+        user: String,
+        failed: bool,
+        reply: tokio::sync::oneshot::Sender<Option<(String, String)>>,
+    },
+}
+
+/// Where typed bytes go.
+enum Writer {
+    Tcp(TcpStream),
+    Ssh(tokio::sync::mpsc::UnboundedSender<Vec<u8>>),
 }
 
 pub struct Connection {
-    writer: Option<TcpStream>,
-    writer_rx: Receiver<TcpStream>,
+    writer: Option<Writer>,
+    writer_rx: Receiver<Writer>,
     events: Receiver<NetEvent>,
 }
 
@@ -66,7 +88,7 @@ impl Connection {
             };
             s.set_nodelay(true).ok();
             let Ok(w) = s.try_clone() else { return };
-            if wtx.send(w).is_err() {
+            if wtx.send(Writer::Tcp(w)).is_err() {
                 return; // UI side went away (cancelled)
             }
             if !send(NetEvent::Connected) {
@@ -99,6 +121,33 @@ impl Connection {
         }
     }
 
+    /// Start an SSH session; see [`crate::ssh`].
+    pub fn open_ssh(
+        host: String,
+        port: u16,
+        params: crate::ssh::SshParams,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> Connection {
+        let (tx, events) = mpsc::channel();
+        let (wtx, writer_rx) = mpsc::channel();
+        let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
+        wtx.send(Writer::Ssh(out_tx)).ok();
+        let tx = std::sync::Mutex::new(tx);
+        let send: crate::ssh::Send = std::sync::Arc::new(move |ev| {
+            let ok = tx.lock().is_ok_and(|tx| tx.send(ev).is_ok());
+            wake();
+            ok
+        });
+        thread::spawn(move || {
+            crate::ssh::run(host, port, params, CONNECT_TIMEOUT, send, out_rx);
+        });
+        Connection {
+            writer: None,
+            writer_rx,
+            events,
+        }
+    }
+
     pub fn poll(&mut self) -> Vec<NetEvent> {
         if self.writer.is_none()
             && let Ok(w) = self.writer_rx.try_recv()
@@ -110,14 +159,21 @@ impl Connection {
 
     pub fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
         match &mut self.writer {
-            Some(w) => w.write_all(bytes),
+            Some(Writer::Tcp(w)) => w.write_all(bytes),
+            Some(Writer::Ssh(out)) => out
+                .send(bytes.to_vec())
+                .map_err(|_| io::Error::new(io::ErrorKind::NotConnected, "session ended")),
             None => Ok(()),
         }
     }
 
     pub fn close(&mut self) {
-        if let Some(w) = self.writer.take() {
-            w.shutdown(Shutdown::Both).ok();
+        match self.writer.take() {
+            Some(Writer::Tcp(w)) => {
+                w.shutdown(Shutdown::Both).ok();
+            }
+            // Dropping the sender ends the session.
+            Some(Writer::Ssh(_)) | None => {}
         }
     }
 }

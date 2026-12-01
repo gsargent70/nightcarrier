@@ -14,7 +14,8 @@ For what each machine's screen does in detail, see the machine notes:
   (or double-click it). **Quick connect** dials a host and port without
   saving an entry.
 - From the command line: `nightcarrier host:port` connects straight away
-  (raw), `nightcarrier telnet://host:port` uses Telnet, and
+  (raw), `nightcarrier telnet://host:port` uses Telnet,
+  `nightcarrier ssh://user@host:port` uses SSH, and
   `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
   entry has the same host and port, its machine and colours are used.
 - Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
@@ -193,13 +194,15 @@ against CCGMS 2017 running in VICE. See
 To test locally, `transfer_peer` (see above) acts as a minimal BBS that sends
 or receives one file over XMODEM or Punter on `127.0.0.1:6465`.
 
-## Raw or Telnet
+## Raw, Telnet or SSH
+
+Each address-book entry, and Quick connect, has a **Protocol**: Raw, Telnet
+or SSH.
 
 Connections are **raw** by default: bytes pass through untouched. That's
 what C64 BBSes behind tcpser and most PETSCII boards expect, and PETSCII uses
-`$FF` (π), which Telnet treats as a command byte. Tick **Telnet** on an
-address-book entry or in Quick connect, or use `telnet://host:port`, for
-boards that speak Telnet. NightCarrier then:
+`$FF` (π), which Telnet treats as a command byte. Choose **Telnet**, or use
+`telnet://host:port`, for boards that speak Telnet. NightCarrier then:
 
 - negotiates **8-bit binary mode** both ways, so PETSCII and XMODEM/Punter
   transfers pass through intact (`$FF` is escaped on the wire);
@@ -207,8 +210,34 @@ boards that speak Telnet. NightCarrier then:
   and window size (40×25 or 40×24);
 - lets the server echo, and refuses options it doesn't support.
 
-The status bar shows the line mode: `raw`, `telnet`, or `telnet 8-bit` once
-binary mode is agreed.
+The status bar shows the line mode: `raw`, `telnet`, `telnet 8-bit` once
+binary mode is agreed, or `ssh`.
+
+### SSH
+
+Many Synchronet, Mystic and ENiGMA boards also take SSH, usually on port 22
+or a port the board lists. Choose **SSH**, or use
+`ssh://user@host:port` (port 22 when left out).
+
+- **User name:** an entry can keep one (**SSH user**). Leave it empty to be
+  asked each time. Some boards let anyone in and run their own login screen;
+  most want your BBS user name and password.
+- **Password:** asked for when the board wants one, in a small window, and
+  never saved. A refused password lets you try again (three times).
+  NightCarrier tries, in order, no password, then the password, then
+  keyboard-interactive, using only the methods the board offers.
+- **Host key:** the first time you connect to a board, NightCarrier shows
+  its key fingerprint and asks whether to trust it. The key is then
+  remembered (in the settings file, by address and port) and checked on every
+  later connection. If it ever changes, you get a warning and the choice to
+  stop (the default) or trust the new key: boards do change keys when they're
+  reinstalled, but so would someone listening in.
+- The board gets a terminal of the machine's size and its terminal type
+  (`ANSI` for ANSI / PC boards). SSH carries every byte unchanged, so file
+  transfers work as they do on raw connections.
+- SSH needs a board that offers it; older BBS SSH servers often use older
+  algorithms, which NightCarrier still accepts after the modern ones.
+  Logging in with SSH keys isn't supported.
 
 ## Selecting and copying
 
@@ -283,8 +312,9 @@ A window lists every board in the file:
   C64, C128, Atari or Prestel screen mode, and to ANSI / PC otherwise.
   **Machine for the ticked boards** sets them all at once (tick the C64
   boards, choose Commodore 64, **Set**).
-- Boards reached over SSH or RLogin, and boards already in your address
-  book (same address and port), are shown but can't be ticked.
+- Boards reached over RLogin, and boards already in your address book (same
+  address and port), are shown but can't be ticked. SSH boards are added
+  with the SSH protocol.
 
 **Add N boards** adds them at the end of the address book, with Telnet on
 for boards the list marks as Telnet, the list's comment as the
