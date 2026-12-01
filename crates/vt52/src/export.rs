@@ -98,6 +98,50 @@ pub fn st_stream(rows: &[Row], fg: u8, bg: u8) -> Vec<u8> {
     out
 }
 
+/// An MSX cell's character for a plain-text copy.
+pub fn msx_char(cell: &Cell) -> char {
+    if cell.is_empty() {
+        ' '
+    } else {
+        crate::msx::TABLE[usize::from(cell.code as u8)]
+    }
+}
+
+/// MSX rows as text.
+pub fn msx_text(rows: &[Row]) -> String {
+    let mut out = String::new();
+    for row in rows {
+        let line: String = row.cells.iter().map(msx_char).collect();
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+/// MSX rows as the bytes that draw them: graphic characters as `$01` +
+/// `$40`–`$5F`, CR LF between rows.
+pub fn msx_stream(rows: &[Row]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let end = row
+            .cells
+            .iter()
+            .rposition(|c| !c.is_empty())
+            .map_or(0, |p| p + 1);
+        for cell in &row.cells[..end] {
+            match cell.code as u8 {
+                0 => out.push(b' '),
+                c @ 0x01..=0x1F => out.extend_from_slice(&[0x01, c + 0x40]),
+                c => out.push(c),
+            }
+        }
+        if i + 1 < rows.len() {
+            out.extend_from_slice(b"\r\n");
+        }
+    }
+    out
+}
+
 /// The rows as text, one line each.
 pub fn to_text(rows: &[Row]) -> String {
     let mut out = String::new();

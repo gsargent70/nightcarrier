@@ -85,9 +85,10 @@ first machine profile. Private notes that must stay out of the repo are in
   Amiga ANSI (`src/amiga.rs`: Latin-1, Topaz from a Kickstart ROM).
 - `crates/apple2`: Apple II, 40 and 80 columns (`docs/apple2-spec.md`): the
   IIe / IIc firmware's `COUT` codes, inverse and MouseText.
-- `crates/vt52`: VT52, CP/M (ADM-3A / Kaypro) and Atari ST profiles: one
-  interpreter with flavours (`docs/vt52-spec.md`). VT52 and CP/M share the
-  ANSI / PC font setting (`font_owner`); the ST reads a TOS ROM's font.
+- `crates/vt52`: VT52, CP/M (ADM-3A / Kaypro), Atari ST and MSX profiles:
+  one interpreter with flavours (`docs/vt52-spec.md`). VT52 and CP/M share
+  the ANSI / PC font setting (`font_owner`); the ST reads a TOS ROM's font,
+  the MSX its BIOS's.
 - `crates/viewdata`: Viewdata / Videotex (teletext pages, mosaics, double
   height); the SAA5050 font is built in from Bedstead (CC0) via
   `tools/viewdata-font/extract_bedstead.py` (`docs/viewdata-spec.md`).
@@ -115,7 +116,8 @@ first machine profile. Private notes that must stay out of the repo are in
   domain (CC0) data such as Bedstead's or Unscii's glyphs may be built in
   (never `unscii-16-full`, which is GPL). Don't trace ROM glyphs.
 - The built-in fonts (`unscii.rs` in `crates/c64`, `crates/atari`,
-  `crates/apple2` and `crates/ansi`, and `crates/vt52/src/st_font.rs`) are
+  `crates/apple2` and `crates/ansi`, and `st_font.rs` / `msx_font.rs` in
+  `crates/vt52`) are
   generated: change `tools/unscii-fonts/extract_unscii.py`, not the tables.
 - `.ccgbbs` output must stay byte-compatible with the format. NightCarrier-only
   fields (`machine`, `telnet`, `charset`) are written only when they differ

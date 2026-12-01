@@ -61,6 +61,7 @@ pub const TARGETS: &[&str] = &[
     "vt52",
     "cpm",
     "atarist",
+    "msx",
     "amiga",
     "amiga-pc",
     "viewdata",
@@ -108,7 +109,7 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
                 d.push(vec![0x0F, 0x1B, l]);
             }
         }
-        "vt52" | "cpm" | "atarist" => {
+        "vt52" | "cpm" | "atarist" | "msx" => {
             add(&[
                 b"\x1bY", b"\x1b=", b"\x1bF", b"\x1bG", b"\x1bI", b"\x1bJ", b"\x1bK", b"\x1bZ",
                 b"\x1bE", b"\x1bR", b"\x1bT", b"\x1bB0", b"\x1bC4", b"\x1bB6", b"\x1bB7", b"\x1b*",
@@ -116,6 +117,8 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
                 b"\x0d", b"\x0a", // Atari ST
                 b"\x1bb", b"\x1bc", b"\x1bp", b"\x1bq", b"\x1bv", b"\x1bw", b"\x1bd", b"\x1be",
                 b"\x1bf", b"\x1bj", b"\x1bk", b"\x1bl", b"\x1bo", b"\x1bM", b"\x1bH",
+                // MSX
+                b"\x01", b"\x1c", b"\x1d", b"\x1f", b"\x1bx5", b"\x1by5", b"\x1bj",
             ]);
         }
         "ansi" | "amiga" | "amiga-pc" => {
@@ -317,6 +320,7 @@ fn new_machine(target: &str) -> Box<dyn Machine> {
         "vt52" => Box::new(nightcarrier_vt52::Vt52::new()),
         "cpm" => Box::new(nightcarrier_vt52::Vt52::cpm()),
         "atarist" => Box::new(nightcarrier_vt52::Vt52::atari_st()),
+        "msx" => Box::new(nightcarrier_vt52::Vt52::msx80()),
         other => panic!("unknown target {other}"),
     }
 }
@@ -590,6 +594,7 @@ fn fonts(data: &[u8]) {
     let _ = nightcarrier_atari::font::from_bytes(data);
     let _ = nightcarrier_apple2::font::from_bytes(data);
     let _ = nightcarrier_vt52::st::from_rom(data);
+    let _ = nightcarrier_vt52::msx::from_bytes(data);
     let _ = nightcarrier_c64::chargen::from_bytes(data);
     let _ = nightcarrier_c64::chargen::plus4_from_bytes(data);
     let _ = nightcarrier_c64::chargen::c128_from_bytes(data);

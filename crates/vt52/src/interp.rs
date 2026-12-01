@@ -12,6 +12,9 @@
 //!   delete line, more erasing, a hideable cursor and optional wrap
 //!   (`ESC v` / `ESC w`, off at the start). Every byte from `$20` up prints
 //!   in the ST character set.
+//! - [`Flavour::Msx`]: the MSX BIOS's screen output (`CHPUT`): VT52-style
+//!   escapes plus its own control codes (`$0B` home, `$0C` clear, `$1C`–`$1F`
+//!   cursor moves, `$01` before a graphic character); it wraps.
 
 use nightcarrier_core::{Attrs, Cell, Screen};
 
@@ -21,6 +24,7 @@ pub enum Flavour {
     Dec,
     Kaypro,
     AtariSt,
+    Msx,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +41,10 @@ enum State {
     Skip(u8),
     /// Atari ST `ESC b` (text) / `ESC c` (background): the colour next.
     Colour(bool),
+    /// MSX `$01`: a graphic character next (`$41`–`$5F` → `$01`–`$1F`).
+    Graphic,
+    /// MSX `ESC x` (true) / `ESC y`: the cursor setting next.
+    MsxCursor(bool),
 }
 
 pub struct Interpreter {
@@ -120,7 +128,7 @@ impl Interpreter {
     fn wraps(&self) -> bool {
         match self.flavour {
             Flavour::Dec => false,
-            Flavour::Kaypro => true,
+            Flavour::Kaypro | Flavour::Msx => true,
             Flavour::AtariSt => self.wrap,
         }
     }
@@ -154,6 +162,7 @@ impl Interpreter {
                     Flavour::Dec => self.dec_escape(b, s),
                     Flavour::Kaypro => self.kaypro_escape(b, s),
                     Flavour::AtariSt => self.st_escape(b, s),
+                    Flavour::Msx => self.msx_escape(b, s),
                 }
             }
             State::Row => self.state = State::Col(b),
@@ -176,6 +185,19 @@ impl Interpreter {
                 } else {
                     State::Ground
                 };
+            }
+            State::Graphic => {
+                self.state = State::Ground;
+                // Graphic 0 is a blank: a space keeps the cell drawn.
+                let code = b.wrapping_sub(0x40) & 0x1F;
+                self.put(if code == 0 { b' ' } else { code }, s);
+            }
+            State::MsxCursor(x) => {
+                self.state = State::Ground;
+                // ESC x 5: cursor off; ESC y 5: on (4: its shape).
+                if b == b'5' {
+                    self.cursor_visible = !x;
+                }
             }
             State::Colour(text) => {
                 self.state = State::Ground;
@@ -218,6 +240,22 @@ impl Interpreter {
             (Flavour::Kaypro, 0x18) => clear_row_from(s, row, col),
             // TOS: VT and FF are line feeds too; everything from $20 prints.
             (Flavour::AtariSt, 0x0B | 0x0C) => s.line_feed(),
+            // MSX CHPUT.
+            (Flavour::Msx, 0x01) => self.state = State::Graphic,
+            (Flavour::Msx, 0x0B) => s.home(),
+            (Flavour::Msx, 0x0C) => {
+                s.clear();
+                s.home();
+            }
+            (Flavour::Msx, 0x1C) => s.cursor_right(),
+            (Flavour::Msx, 0x1D) => s.cursor_left(),
+            (Flavour::Msx, 0x1E) => s.cursor_up(),
+            (Flavour::Msx, 0x1F) => {
+                if row + 1 < s.height() {
+                    s.goto(row + 1, col);
+                }
+            }
+            (Flavour::Msx, 0x20..=0x7E | 0x80..=0xFF) => self.put(b, s),
             (Flavour::AtariSt, 0x20..=0xFF) => self.put(b, s),
             (_, 0x20..=0x7E) => self.put(b, s),
             _ => {} // other controls, DEL and 8-bit bytes
@@ -311,6 +349,24 @@ impl Interpreter {
             // The DEC codes, without graphics mode or identify.
             b'F' | b'G' | b'Z' => {}
             _ => self.dec_escape(b, s),
+        }
+    }
+
+    /// `ESC` + `b` on an MSX.
+    fn msx_escape(&mut self, b: u8, s: &mut Screen) {
+        let row = row_of(s);
+        match b {
+            b'j' | b'E' => {
+                s.clear();
+                s.home();
+            }
+            b'L' => s.insert_line(),
+            b'M' => s.delete_line(),
+            b'l' => clear_row_from(s, row, 0),
+            b'x' => self.state = State::MsxCursor(true),
+            b'y' => self.state = State::MsxCursor(false),
+            b'A' | b'B' | b'C' | b'D' | b'H' | b'J' | b'K' | b'Y' => self.dec_escape(b, s),
+            _ => {}
         }
     }
 
@@ -480,6 +536,32 @@ mod tests {
         assert_eq!(text(&s, 1), " ba");
         assert!(i.reply.is_empty());
         assert!(!s.rows()[1].cells[2].attrs.contains(Attrs::ALT_CHARSET));
+    }
+
+    #[test]
+    fn msx_codes() {
+        // $01 + $41-$5F prints graphics $01-$1F; $40 a blank.
+        let (s, _) = run(Flavour::Msx, b"\x01\x41\x01\x5f\x01\x40x");
+        let codes: Vec<u32> = s.rows()[0].cells.iter().map(|c| c.code).collect();
+        assert_eq!(codes, [1, 0x1F, 0x20, u32::from(b'x')]);
+        // Home, clear, cursor moves.
+        let (s, _) = run(Flavour::Msx, b"junk\x0cab\x0bZ\x1c\x1cQ\x1f\x1dR\x1eS");
+        assert_eq!((text(&s, 0), text(&s, 1)), ("Zb QS".into(), "   R".into()));
+        // VT52-style escapes and its own.
+        let (s, _) = run(Flavour::Msx, b"x\x1bjone\r\ntwo\x1bH\x1bL\x1bY\x22\x20Z");
+        assert_eq!(
+            (text(&s, 0), text(&s, 1), text(&s, 2)),
+            ("".into(), "one".into(), "Zwo".into())
+        );
+        let (s, _) = run(Flavour::Msx, b"hello\x1bl!");
+        assert_eq!(text(&s, 0), "     !");
+        let (_, i) = run(Flavour::Msx, b"\x1bx5");
+        assert!(!i.cursor_visible);
+        let (_, i) = run(Flavour::Msx, b"\x1bx5\x1by5");
+        assert!(i.cursor_visible);
+        // It wraps; 8-bit characters print.
+        let (s, _) = run(Flavour::Msx, &[0xA4; 81]);
+        assert_eq!(s.cursor(), (1, 1));
     }
 
     #[test]

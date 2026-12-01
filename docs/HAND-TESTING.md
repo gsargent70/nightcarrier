@@ -137,6 +137,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] If you have a TOS ROM (or Hatari's EmuTOS `tos.img`), choose it in
       Settings: the text switches to the ST's own font.
 
+### MACH-15: MSX (#22)
+
+- [ ] Call an MSX board (Sotano MSX BBS) with **MSX (40 columns)** or
+      **(80 columns)**, whichever it uses: boxes, accents and colours look
+      right, and the arrow keys work.
+- [ ] If you have an MSX BIOS ROM, choose it in Settings: the text
+      switches to the MSX's own 6-pixel font.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:

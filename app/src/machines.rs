@@ -22,6 +22,8 @@ pub const AVAILABLE: &[(&str, &str)] = &[
     ("ansi", "ANSI / PC"),
     ("vt52", "VT52"),
     ("cpm", "CP/M (ADM-3A / Kaypro)"),
+    ("msx", "MSX (40 columns)"),
+    ("msx-80", "MSX (80 columns)"),
     ("amiga", "Amiga ANSI"),
     ("viewdata", "Viewdata"),
 ];
@@ -48,8 +50,9 @@ pub fn default_colours(id: &str) -> (u8, u8) {
         "apple2" | "apple2-80" => (nightcarrier_apple2::DEFAULT_FG, 0), // green screen
         "ansi" => (7, 0),        // light grey on black
         "vt52" | "cpm" | "atarist" => (nightcarrier_vt52::default_fg(vt52_flavour(id)), 0),
-        "amiga" => (7, 0),         // white on black
-        "viewdata" => (7, 0),      // white on black
+        "msx" | "msx-80" => nightcarrier_vt52::MSX_COLOURS, // white on dark blue
+        "amiga" => (7, 0),                                  // white on black
+        "viewdata" => (7, 0),                               // white on black
         "vic20" => (1, 0),         // white on black (BBSes send white text)
         "plus4" => (0x71, 0),      // white on black
         "pet" | "pet80" => (1, 0), // green phosphor
@@ -63,6 +66,7 @@ fn vt52_flavour(id: &str) -> nightcarrier_vt52::Flavour {
     match resolve(id) {
         "cpm" => nightcarrier_vt52::Flavour::Kaypro,
         "atarist" => nightcarrier_vt52::Flavour::AtariSt,
+        "msx" | "msx-80" => nightcarrier_vt52::Flavour::Msx,
         _ => nightcarrier_vt52::Flavour::Dec,
     }
 }
@@ -73,6 +77,8 @@ pub fn short_name(id: &str) -> &'static str {
         "vt52" => "VT52",
         "cpm" => "CP/M",
         "atarist" => "Atari ST",
+        "msx" => "MSX",
+        "msx-80" => "MSX 80",
         "atari" => "Atari",
         "apple2" => "Apple II",
         "apple2-80" => "Apple 80",
@@ -98,6 +104,8 @@ pub fn new_machine(id: &str) -> Box<dyn Machine> {
         "vt52" => Box::new(nightcarrier_vt52::Vt52::new()),
         "cpm" => Box::new(nightcarrier_vt52::Vt52::cpm()),
         "atarist" => Box::new(nightcarrier_vt52::Vt52::atari_st()),
+        "msx" => Box::new(nightcarrier_vt52::Vt52::msx()),
+        "msx-80" => Box::new(nightcarrier_vt52::Vt52::msx80()),
         "amiga" => Box::new(nightcarrier_ansi::Ansi::amiga()),
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
         "vic20" => Box::new(nightcarrier_c64::C64::vic20()),
@@ -184,6 +192,11 @@ pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
             nightcarrier_atari::font::load,
             nightcarrier_atari::font::find,
         ),
+        "msx" | "msx-80" => (
+            "MSX BIOS ROM",
+            nightcarrier_vt52::msx::load,
+            nightcarrier_vt52::msx::find,
+        ),
         "atarist" => (
             "Atari ST TOS ROM",
             nightcarrier_vt52::st::load,
@@ -262,6 +275,7 @@ pub fn font_owner(id: &str) -> &'static str {
     match resolve(id) {
         "pet80" => "pet",
         "apple2-80" => "apple2",
+        "msx-80" => "msx",
         // Plain ASCII: the ANSI / PC profile's font.
         "vt52" | "cpm" => "ansi",
         other => other,
@@ -283,6 +297,10 @@ pub fn builtin_font(id: &str) -> Option<(&'static str, BitmapFont)> {
         "atari" => Some((
             "Atari (Unscii, public domain)",
             nightcarrier_atari::font::builtin(),
+        )),
+        "msx" | "msx-80" => Some((
+            "MSX (Unscii, public domain)",
+            nightcarrier_vt52::msx::builtin(),
         )),
         "atarist" => Some((
             "Atari ST (Unscii, public domain)",
@@ -330,6 +348,7 @@ pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
         "atari" => nightcarrier_atari::font::load(path).map(drop),
         "apple2" | "apple2-80" => nightcarrier_apple2::font::load(path).map(drop),
         "atarist" => nightcarrier_vt52::st::load(path).map(drop),
+        "msx" | "msx-80" => nightcarrier_vt52::msx::load(path).map(drop),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::load(path).map(drop),
         "amiga" => nightcarrier_ansi::amiga::load(path).map(drop),
         "viewdata" => return Err("Viewdata uses its built-in font".into()),
@@ -347,6 +366,7 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
         "atari" => nightcarrier_atari::font::search_paths(),
         "apple2" | "apple2-80" => nightcarrier_apple2::font::search_paths(),
         "atarist" => nightcarrier_vt52::st::search_paths(),
+        "msx" | "msx-80" => nightcarrier_vt52::msx::search_paths(),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::search_paths(),
         "amiga" => nightcarrier_ansi::amiga::search_paths(),
         "viewdata" => Vec::new(),

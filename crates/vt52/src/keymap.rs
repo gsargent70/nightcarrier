@@ -13,9 +13,10 @@ pub fn translate(flavour: Flavour, ev: &KeyEvent) -> Option<Vec<u8>> {
     if !ev.pressed {
         return None;
     }
-    let arrow = |vt52: u8, adm: u8| match flavour {
+    let arrow = |vt52: u8, adm: u8, msx: u8| match flavour {
         Flavour::Dec | Flavour::AtariSt => vec![0x1B, vt52],
         Flavour::Kaypro => vec![adm],
+        Flavour::Msx => vec![msx],
     };
     Some(match ev.logical {
         Key::Enter | Key::NumpadEnter => vec![0x0D],
@@ -23,10 +24,10 @@ pub fn translate(flavour: Flavour, ev: &KeyEvent) -> Option<Vec<u8>> {
         Key::Tab => vec![0x09],
         Key::Backspace => vec![0x08],
         Key::Delete => vec![0x7F],
-        Key::ArrowUp => arrow(b'A', 0x0B),
-        Key::ArrowDown => arrow(b'B', 0x0A),
-        Key::ArrowRight => arrow(b'C', 0x0C),
-        Key::ArrowLeft => arrow(b'D', 0x08),
+        Key::ArrowUp => arrow(b'A', 0x0B, 0x1E),
+        Key::ArrowDown => arrow(b'B', 0x0A, 0x1F),
+        Key::ArrowRight => arrow(b'C', 0x0C, 0x1C),
+        Key::ArrowLeft => arrow(b'D', 0x08, 0x1D),
         Key::Letter(l) if ev.mods.ctrl => vec![l - b'A' + 1],
         Key::BracketLeft if ev.mods.ctrl => vec![0x1B],
         Key::Backslash if ev.mods.ctrl => vec![0x1C],

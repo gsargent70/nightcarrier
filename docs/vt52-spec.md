@@ -1,9 +1,11 @@
 # VT52 family: what the profiles do
 
-The VT52, CP/M and Atari ST profiles (`crates/vt52`) follow the terminals'
-published documentation: DEC's VT52 manuals for the VT52, the Lear Siegler
-ADM-3A manual plus Kaypro's video documentation for CP/M, and Atari's TOS
-documentation (the VT52 console's codes) for the ST. They haven't been
+The VT52, CP/M, Atari ST and MSX profiles (`crates/vt52`) follow the
+terminals' published documentation: DEC's VT52 manuals for the VT52, the
+Lear Siegler ADM-3A manual plus Kaypro's video documentation for CP/M,
+Atari's TOS documentation (the VT52 console's codes) for the ST, and the
+MSX BIOS's `CHPUT` documentation (the MSX Red Book) for the MSX, with the
+character set from Wikipedia's "MSX character set". They haven't been
 compared with real hardware or an emulator (there's no free ROM-less
 reference to check against), so anything a board shows differently is
 worth a bug report.
@@ -98,3 +100,41 @@ PC's look-alikes, and the rest (Hebrew, œ Œ ĳ Ĳ © ® ™ † ∧ ∮ ³) sh
 small box. Copies always use the right Unicode characters.
 
 **Keys:** the arrows send `ESC A`–`ESC D`.
+
+## MSX (`msx`, `msx-80`)
+
+The MSX BIOS's screen output (`CHPUT`): 40×24 (MSX1, `WIDTH 40`) or 80×24
+(MSX2), white on dark blue by default, with the TMS9918's 16 colours for
+the entry's text and background. Text wraps at the right edge.
+
+| Code | Action |
+|---|---|
+| `$01` *c* | Graphic character *c*−`$40` (`$41`–`$5F` → ☺ ☻ ♥ … and box lines) |
+| `$07` | Bell |
+| `$08` | Left (no erase) |
+| `$09` | Next multiple of 8 |
+| `$0A` | Down; scrolls at the bottom |
+| `$0B` | Home |
+| `$0C` | Clear the screen and home |
+| `$0D` | Column 0 |
+| `$1C` / `$1D` | Right / left (wrapping between rows) |
+| `$1E` / `$1F` | Up / down (stopping at the edges) |
+| `$20`–`$7E`, `$80`–`$FF` | Print, in the international MSX character set |
+| `ESC A`–`D`, `H`, `J`, `K`, `Y` *r* *c* | As on a VT52 |
+| `ESC E`, `ESC j` | Clear the screen and home |
+| `ESC L` / `ESC M` | Insert / delete a line |
+| `ESC l` | Erase the line |
+| `ESC x 5` / `ESC y 5` | Hide / show the cursor (`4` sets its shape: ignored) |
+
+`$7F` and the other control codes do nothing.
+
+**Font:** the 2 KiB font in the user's MSX BIOS ROM (where its `CGTABL`
+pointer at `$0004` says), or a raw 2 KiB font file; text mode shows each
+character's left 6 pixels. Otherwise a built-in 8 × 8 font made from
+Unscii (public domain): Latin-1 glyphs where they exist, the PC's 8 × 16
+glyphs halved for the rest, and the MSX's block graphics drawn exactly;
+ten rare characters (Ű ű Ĳ ĳ ∽ ◊ ‰ Δ ‡ ω) show a box. Only the
+international character set is covered (not the Japanese, Brazilian,
+Arabic, Korean or Russian ones).
+
+**Keys:** the arrows send the MSX's cursor codes, `$1E` `$1F` `$1D` `$1C`.

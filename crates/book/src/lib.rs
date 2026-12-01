@@ -287,6 +287,9 @@ pub struct Config {
     /// Explicit Atari font: a 1 KiB `.fnt` or an OS ROM (otherwise searched).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atari_font: Option<PathBuf>,
+    /// Explicit MSX BIOS ROM or 2 KiB font, for both MSXes (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub msx_rom: Option<PathBuf>,
     /// Explicit Atari ST TOS ROM, for its font (otherwise searched).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atarist_rom: Option<PathBuf>,
@@ -457,6 +460,7 @@ impl Default for Config {
             atari_font: None,
             apple2_rom: None,
             atarist_rom: None,
+            msx_rom: None,
             ansi_font: None,
             amiga_font: None,
             vic20_chargen: None,
@@ -490,6 +494,7 @@ fn font_key(id: &str) -> &str {
         "pet80" => "pet",
         "apple2-80" => "apple2",
         "vt52" | "cpm" => "ansi",
+        "msx-80" => "msx",
         _ => id,
     }
 }
@@ -530,7 +535,7 @@ impl Config {
         // start at 1×.
         let fallback = if matches!(
             id,
-            "ansi" | "amiga" | "viewdata" | "c128" | "vt52" | "cpm" | "atarist"
+            "ansi" | "amiga" | "viewdata" | "c128" | "vt52" | "cpm" | "atarist" | "msx-80"
         ) {
             1
         } else {
@@ -549,6 +554,7 @@ impl Config {
             "atari" => self.atari_font.as_deref(),
             "apple2" | "apple2-80" => self.apple2_rom.as_deref(),
             "atarist" => self.atarist_rom.as_deref(),
+            "msx" | "msx-80" => self.msx_rom.as_deref(),
             "ansi" | "vt52" | "cpm" => self.ansi_font.as_deref(),
             "amiga" => self.amiga_font.as_deref(),
             "vic20" => self.vic20_chargen.as_deref(),
@@ -567,6 +573,7 @@ impl Config {
             "atari" => self.atari_font = path,
             "apple2" | "apple2-80" => self.apple2_rom = path,
             "atarist" => self.atarist_rom = path,
+            "msx" | "msx-80" => self.msx_rom = path,
             "ansi" | "vt52" | "cpm" => self.ansi_font = path,
             "amiga" => self.amiga_font = path,
             "vic20" => self.vic20_chargen = path,

@@ -2,11 +2,13 @@
 //! VT52-family machine profiles for NightCarrier (`docs/vt52-spec.md`):
 //! DEC's VT52 and CP/M machines with ADM-3A / Kaypro codes, which draw
 //! plain ASCII with a PC font (shared with the ANSI / PC profile), and the
-//! Atari ST, with its own character set and colours.
+//! Atari ST and MSX, with their own character sets and colours.
 
 pub mod export;
 pub mod interp;
 pub mod keymap;
+pub mod msx;
+mod msx_font;
 pub mod st;
 mod st_font;
 
@@ -38,7 +40,31 @@ pub const PALETTE: [Rgb; 4] = [
     [0xFF, 0xB0, 0x00],
 ];
 
+/// The MSX's 16 colours (the TMS9918's; 0, transparent, shows black).
+pub const MSX_PALETTE: [Rgb; 16] = [
+    [0x00, 0x00, 0x00],
+    [0x00, 0x00, 0x00],
+    [0x21, 0xC8, 0x42],
+    [0x5E, 0xDC, 0x78],
+    [0x54, 0x55, 0xED],
+    [0x7D, 0x76, 0xFC],
+    [0xD4, 0x52, 0x4D],
+    [0x42, 0xEB, 0xF5],
+    [0xFC, 0x55, 0x54],
+    [0xFF, 0x79, 0x78],
+    [0xD4, 0xC1, 0x54],
+    [0xE6, 0xCE, 0x80],
+    [0x21, 0xB0, 0x3B],
+    [0xC9, 0x5B, 0xBA],
+    [0xCC, 0xCC, 0xCC],
+    [0xFF, 0xFF, 0xFF],
+];
+
+/// The MSX's screen at the start: white text on dark blue.
+pub const MSX_COLOURS: (u8, u8) = (15, 4);
+
 pub struct Vt52 {
+    cols: usize,
     interp: Interpreter,
     default_fg: u8,
     default_bg: u8,
@@ -61,6 +87,19 @@ impl Vt52 {
         Vt52::with(Flavour::AtariSt)
     }
 
+    /// An MSX in 40 columns (`SCREEN 0, WIDTH 40`).
+    pub fn msx() -> Self {
+        Vt52 {
+            cols: 40,
+            ..Vt52::with(Flavour::Msx)
+        }
+    }
+
+    /// An MSX2 in 80 columns.
+    pub fn msx80() -> Self {
+        Vt52::with(Flavour::Msx)
+    }
+
     fn flavour(&self) -> Flavour {
         self.interp.flavour
     }
@@ -68,6 +107,7 @@ impl Vt52 {
     fn with(flavour: Flavour) -> Self {
         let fg = default_fg(flavour);
         Vt52 {
+            cols: COLS,
             interp: Interpreter::new(flavour, fg),
             default_fg: fg,
             default_bg: 0,
@@ -82,6 +122,7 @@ pub fn default_fg(flavour: Flavour) -> u8 {
         Flavour::Dec => 1,
         Flavour::Kaypro => 2,
         Flavour::AtariSt => 3,
+        Flavour::Msx => MSX_COLOURS.0,
     }
 }
 
@@ -97,6 +138,8 @@ impl Machine for Vt52 {
             Flavour::Dec => "vt52",
             Flavour::Kaypro => "cpm",
             Flavour::AtariSt => "atarist",
+            Flavour::Msx if self.cols == 40 => "msx",
+            Flavour::Msx => "msx-80",
         }
     }
     fn name(&self) -> &'static str {
@@ -104,11 +147,13 @@ impl Machine for Vt52 {
             Flavour::Dec => "VT52",
             Flavour::Kaypro => "CP/M (ADM-3A / Kaypro)",
             Flavour::AtariSt => "Atari ST",
+            Flavour::Msx if self.cols == 40 => "MSX (40 columns)",
+            Flavour::Msx => "MSX (80 columns)",
         }
     }
     fn geometry(&self) -> Geometry {
         Geometry {
-            cols: COLS,
+            cols: self.cols,
             rows: if self.flavour() == Flavour::AtariSt {
                 25
             } else {
@@ -117,10 +162,10 @@ impl Machine for Vt52 {
         }
     }
     fn palette(&self) -> &[Rgb] {
-        if self.flavour() == Flavour::AtariSt {
-            &ST_PALETTE
-        } else {
-            &PALETTE
+        match self.flavour() {
+            Flavour::AtariSt => &ST_PALETTE,
+            Flavour::Msx => &MSX_PALETTE,
+            _ => &PALETTE,
         }
     }
 
@@ -162,6 +207,14 @@ impl Machine for Vt52 {
                 ("Ctrl+A … Ctrl+Z", "Control characters"),
                 ("Alt+C / Alt+V", "Copy selection / Paste to BBS"),
             ],
+            Flavour::Msx => &[
+                ("Enter", "RETURN (CR)"),
+                ("Arrows", "MSX cursor keys ($1C–$1F)"),
+                ("Backspace / Delete", "BS / DEL"),
+                ("Esc / Tab", "ESC / TAB"),
+                ("Ctrl+A … Ctrl+Z", "Control characters"),
+                ("Alt+C / Alt+V", "Copy selection / Paste to BBS"),
+            ],
             Flavour::AtariSt => &[
                 ("Enter", "RETURN (CR)"),
                 ("Arrows", "ESC A / B / C / D"),
@@ -185,6 +238,7 @@ impl Machine for Vt52 {
         match self.interp.flavour {
             Flavour::Dec | Flavour::AtariSt => "VT52",
             Flavour::Kaypro => "ADM3A",
+            Flavour::Msx => "MSX",
         }
     }
 
@@ -194,7 +248,7 @@ impl Machine for Vt52 {
     }
 
     fn set_default_background(&mut self, bg: u8) {
-        if self.flavour() == Flavour::AtariSt {
+        if matches!(self.flavour(), Flavour::AtariSt | Flavour::Msx) {
             self.default_bg = bg;
             self.interp.bg = bg;
         }
@@ -218,24 +272,32 @@ impl Machine for Vt52 {
         self.font = font;
     }
     fn cell_size(&self) -> (u8, u8) {
-        (8, 16)
+        if self.flavour() == Flavour::Msx {
+            (6, 8)
+        } else {
+            (8, 16)
+        }
     }
     fn glyph(&self, cell: &Cell) -> Option<u16> {
         if cell.is_empty() {
             return None;
         }
         let code = cell.code as u8;
-        Some(u16::from(if self.flavour() == Flavour::AtariSt {
-            code
-        } else if cell.attrs.contains(Attrs::ALT_CHARSET) {
-            export::graphics_glyph(code)
-        } else {
-            code
-        }))
+        Some(u16::from(
+            if matches!(self.flavour(), Flavour::AtariSt | Flavour::Msx) {
+                code
+            } else if cell.attrs.contains(Attrs::ALT_CHARSET) {
+                export::graphics_glyph(code)
+            } else {
+                code
+            },
+        ))
     }
     fn fallback_char(&self, cell: &Cell) -> char {
         if self.flavour() == Flavour::AtariSt {
             export::st_char(cell)
+        } else if self.flavour() == Flavour::Msx {
+            export::msx_char(cell)
         } else {
             export::fallback_char(cell)
         }
@@ -246,8 +308,10 @@ impl Machine for Vt52 {
             (ExportFormat::Native, Flavour::AtariSt) => {
                 export::st_stream(rows, self.default_fg, self.default_bg)
             }
+            (ExportFormat::Native, Flavour::Msx) => export::msx_stream(rows),
             (ExportFormat::Native, f) => export::to_stream(rows, f == Flavour::Dec),
             (ExportFormat::Text, Flavour::AtariSt) => export::st_text(rows).into_bytes(),
+            (ExportFormat::Text, Flavour::Msx) => export::msx_text(rows).into_bytes(),
             (ExportFormat::Text, _) => export::to_text(rows).into_bytes(),
         }
     }
@@ -309,6 +373,29 @@ mod tests {
         let mut s2 = again.new_screen(false);
         again.feed(&stream, &mut s2);
         assert_eq!(s2.viewport_rows()[0], rows[0]);
+    }
+
+    #[test]
+    fn msx_profiles() {
+        let m = Vt52::msx();
+        assert_eq!(
+            (m.id(), m.geometry().cols, m.geometry().rows),
+            ("msx", 40, 24)
+        );
+        let mut m = Vt52::msx80();
+        assert_eq!(
+            (m.id(), m.palette().len(), m.cell_size()),
+            ("msx-80", 16, (6, 8))
+        );
+        let mut s = m.new_screen(false);
+        m.feed(b"\x01\x58ok\xe0", &mut s);
+        let rows = s.viewport_rows();
+        assert_eq!(
+            m.export(&rows[..1], ExportFormat::Text),
+            "┌okα\n".as_bytes()
+        );
+        let stream = m.export(&rows[..1], ExportFormat::Native);
+        assert_eq!(stream, b"\x01\x58ok\xe0");
     }
 
     #[test]

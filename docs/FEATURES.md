@@ -54,7 +54,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Done (unreleased, #20) | `crates/vt52`, with a plain VT52 profile (80×24, no wrap, graphics mode, `ESC Z` answered). From DEC's documentation; not compared with an emulator |
 | MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Done (unreleased, #21) | About 5 boards. TOS's VT52 codes (colours, reverse, insert / delete line, erasing, wrap); font from a TOS / EmuTOS ROM by its GEM header, or built in (Hebrew and a few symbols are boxes). Not compared with Hatari: no ROM here |
 | MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Done (unreleased, #20) | About 5 boards. The ADM-3A codes plus the Kaypro's (insert / delete line, erase, attributes); CP/M boards that use VT52 take the VT52 profile |
-| MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Planned | Needs MACH-12 |
+| MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Done (unreleased, #22) | 40 and 80 columns; the BIOS's CHPUT codes, `$01` graphics, international set only; font from the BIOS's `CGTABL` or a 2 KiB file, else built in (10 rare characters boxed). Not compared with openMSX: no ROM here |
 | MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | First check what Spectrum boards actually send |
 | MACH-17 | TI-99/4A | S | Idea | Mostly ASCII |
 | MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
@@ -205,7 +205,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    #17); CONN-05, CONN-08 and TERM-20 (done in #18); XFER-11 (YMODEM, done
    in #19).
 3. **The VT52 family:** MACH-12 and MACH-14 (VT52 and CP/M, done in #20),
-   MACH-13 (Atari ST, done in #21), then MACH-15 (MSX). MACH-23 (Apple oracle) whenever Apple IIe
+   MACH-13 (Atari ST, done in #21), MACH-15 (MSX, done in #22). MACH-23 (Apple oracle) whenever Apple IIe
    ROMs are at hand.
 4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
    emulation), TERM-10 (5× and 8×), EDIT-11 (art viewer, which can reuse

@@ -5,6 +5,9 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- New machines: **MSX (40 columns)** and **MSX (80 columns)**, with the
+  international MSX character set and your BIOS ROM's font or a built-in
+  one.
 - New machine: **Atari ST**, the ST's VT52 with its colours and character
   set, using your TOS ROM's font or a built-in one.
 - Two new machines: **VT52**, and **CP/M (ADM-3A / Kaypro)** for CP/M

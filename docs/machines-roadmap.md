@@ -111,6 +111,8 @@ Done in MACH-12 / MACH-14, with a plain VT52 profile (`docs/vt52-spec.md`).
 
 ## MSX
 
+Done in MACH-15 (`docs/vt52-spec.md`).
+
 - **Callers saw:** the MSX character set (box drawing and Japanese/Latin
   extras) with VT52-style codes.
 - **Profile needs:**

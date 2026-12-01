@@ -147,6 +147,20 @@ Every code each profile follows is in [docs/vt52-spec.md](vt52-spec.md).
   symbols show as boxes, though copying them gives the right text.
 - **Keys:** the arrows send `ESC A`–`ESC D`.
 
+## MSX
+
+**MSX (40 columns)** and **MSX (80 columns)** are for MSX boards (Sotano
+MSX BBS, and boards in Brazil and Europe):
+
+- White text on dark blue, or the entry's colours from the MSX's 16.
+- The international MSX character set: accented letters, Greek, block
+  graphics and the box-drawing characters boards send with `$01`.
+- **Font:** for the MSX's own look, choose your MSX BIOS ROM (or a 2 KiB
+  MSX font) in **Terminal → Settings…**; NightCarrier also looks in
+  openMSX's `systemroms`. The built-in font draws all but ten rare
+  characters, which show as boxes.
+- **Keys:** the arrows send the MSX's cursor codes.
+
 ## ANSI / PC
 
 Pick **ANSI / PC** as an entry's machine for PC-style BBSes (Synchronet,
