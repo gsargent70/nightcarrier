@@ -1,10 +1,10 @@
-//! Where NightCarrier keeps its files, on Linux and on Windows.
+//! Where NightCarrier keeps its files, on Linux, Windows and macOS.
 //!
-//! | | Linux | Windows |
-//! |---|---|---|
-//! | [`home`] | `$HOME` | `%USERPROFILE%` |
-//! | [`config_dir`] (settings, address book) | `$XDG_CONFIG_HOME/nightcarrier`, else `~/.config/nightcarrier` | `%APPDATA%\NightCarrier` |
-//! | [`data_dir`] (the user's ROMs and fonts) | `$XDG_DATA_HOME/nightcarrier`, else `~/.local/share/nightcarrier` | `%APPDATA%\NightCarrier` |
+//! | | Linux | Windows | macOS |
+//! |---|---|---|---|
+//! | [`home`] | `$HOME` | `%USERPROFILE%` | `$HOME` |
+//! | [`config_dir`] (settings, address book) | `$XDG_CONFIG_HOME/nightcarrier`, else `~/.config/nightcarrier` | `%APPDATA%\NightCarrier` | `~/Library/Application Support/NightCarrier` |
+//! | [`data_dir`] (the user's ROMs and fonts) | `$XDG_DATA_HOME/nightcarrier`, else `~/.local/share/nightcarrier` | `%APPDATA%\NightCarrier` | `~/Library/Application Support/NightCarrier` |
 //!
 //! Each function has a `*_in` twin that takes the platform and the
 //! environment, so both platforms' rules are tested everywhere.
@@ -19,6 +19,8 @@ pub enum Platform {
     Unix,
     /// Windows (`%APPDATA%`, `%USERPROFILE%`).
     Windows,
+    /// macOS (`~/Library/Application Support`).
+    Mac,
 }
 
 impl Platform {
@@ -26,6 +28,8 @@ impl Platform {
     pub const fn current() -> Platform {
         if cfg!(windows) {
             Platform::Windows
+        } else if cfg!(target_os = "macos") {
+            Platform::Mac
         } else {
             Platform::Unix
         }
@@ -51,7 +55,7 @@ pub fn home() -> Option<PathBuf> {
 /// [`home`] for `platform`, reading `env`.
 pub fn home_in(platform: Platform, env: Env) -> Option<PathBuf> {
     match platform {
-        Platform::Unix => var(env, "HOME"),
+        Platform::Unix | Platform::Mac => var(env, "HOME"),
         Platform::Windows => var(env, "USERPROFILE").or_else(|| var(env, "HOME")),
     }
 }
@@ -68,6 +72,7 @@ pub fn config_dir_in(platform: Platform, env: Env) -> Option<PathBuf> {
             .or_else(|| Some(home_in(platform, env)?.join(".config")))
             .map(|d| d.join("nightcarrier")),
         Platform::Windows => appdata(env),
+        Platform::Mac => application_support(env),
     }
 }
 
@@ -83,7 +88,18 @@ pub fn data_dir_in(platform: Platform, env: Env) -> Option<PathBuf> {
             .or_else(|| Some(home_in(platform, env)?.join(".local").join("share")))
             .map(|d| d.join("nightcarrier")),
         Platform::Windows => appdata(env),
+        Platform::Mac => application_support(env),
     }
+}
+
+/// `~/Library/Application Support/NightCarrier` (settings and data both).
+fn application_support(env: Env) -> Option<PathBuf> {
+    Some(
+        home_in(Platform::Mac, env)?
+            .join("Library")
+            .join("Application Support")
+            .join("NightCarrier"),
+    )
 }
 
 /// `%APPDATA%\NightCarrier`, else the same under the home folder.
@@ -146,6 +162,15 @@ mod tests {
             Some("/home/u/.config/nightcarrier".into())
         );
         assert_eq!(config_dir_in(Platform::Unix, &env_of(&[])), None);
+    }
+
+    #[test]
+    fn mac_uses_application_support() {
+        let env = env_of(&[("HOME", "/Users/u"), ("XDG_CONFIG_HOME", "/ignored")]);
+        let want = PathBuf::from("/Users/u/Library/Application Support/NightCarrier");
+        assert_eq!(config_dir_in(Platform::Mac, &env), Some(want.clone()));
+        assert_eq!(data_dir_in(Platform::Mac, &env), Some(want));
+        assert_eq!(config_dir_in(Platform::Mac, &env_of(&[])), None);
     }
 
     #[test]

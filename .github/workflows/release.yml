@@ -1,5 +1,5 @@
-# Build the prebuilt Linux tarball, AppImage and Flatpak and the Windows
-# zip, and check them on clean systems.
+# Build the prebuilt Linux tarball, AppImage and Flatpak, the Windows zip
+# and the macOS zip, and check them on clean systems.
 #
 # - Pushing a tag `vX.Y.Z` builds it and attaches it, with SHA-256 sums, to
 #   the GitHub release for that tag (creating a draft-free release if needed),
@@ -107,6 +107,49 @@ jobs:
           path: dist/*.flatpak
           if-no-files-found: error
 
+  # Build the macOS zip (a universal NightCarrier.app) after the tests.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.90.0
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Build the zip
+        run: sh packaging/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # Start the package on both kinds of Mac.
+  macos-check:
+    needs: macos
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - name: Check the package
+        run: sh packaging/check-macos.sh dist/*.zip screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-${{ matrix.runner }}
+          path: screenshots
+
   # Build the Windows zip, and start it on a clean Windows with empty settings.
   windows:
     runs-on: windows-2022
@@ -141,7 +184,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build, check, flatpak, windows]
+    needs: [build, check, flatpak, macos, macos-check, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -157,6 +200,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: flatpak
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
           path: dist
       - name: Checksums
         working-directory: dist
