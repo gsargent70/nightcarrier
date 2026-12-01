@@ -62,7 +62,7 @@ fn be32(rom: &[u8], at: usize) -> Option<usize> {
 /// its data at an address inside the ROM (TOS 1.x sits at `$FC0000`,
 /// 2.x / 4.x and EmuTOS at `$E00000`: both multiples of the ROM's size).
 pub fn from_rom(rom: &[u8]) -> Result<BitmapFont, String> {
-    if rom.len() < 64 * 1024 || rom.len() % (64 * 1024) != 0 {
+    if rom.len() < 64 * 1024 || !rom.len().is_multiple_of(64 * 1024) {
         return Err(format!(
             "{} bytes isn't a TOS ROM (192, 256 or 512 KiB)",
             rom.len()
