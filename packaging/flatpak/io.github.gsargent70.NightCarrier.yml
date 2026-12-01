@@ -4,7 +4,7 @@
 # next to this file as nightcarrier-linux.tar.gz and builds a bundle.
 app-id: io.github.gsargent70.NightCarrier
 runtime: org.freedesktop.Platform
-runtime-version: '24.08'
+runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
 command: nightcarrier
 finish-args:

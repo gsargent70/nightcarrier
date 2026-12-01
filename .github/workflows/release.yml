@@ -96,7 +96,7 @@ jobs:
           name: linux
           path: dist
       - name: Flatpak tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak flatpak-builder xvfb xauth
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak xvfb xauth
       - name: Build the bundle
         run: sh packaging/build-flatpak.sh
       - name: Check the bundle
