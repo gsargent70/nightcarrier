@@ -2728,7 +2728,10 @@ impl App {
                 // The CRT effects cover the machine's screen, not the window.
                 let tube = egui::Rect::from_min_size(
                     whole.min,
-                    vec2(cell.x * screen.cols() as f32, cell.y * screen.height() as f32),
+                    vec2(
+                        cell.x * screen.cols() as f32,
+                        cell.y * screen.height() as f32,
+                    ),
                 )
                 .intersect(whole);
                 if crt.0 {
