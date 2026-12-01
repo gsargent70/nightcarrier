@@ -534,6 +534,11 @@ address book and keyboard choices.
 **Theme** switches the interface between egui's Dark (the default) and
 Light looks. The terminal itself always uses the machine's own colours.
 
+**CRT look**: **Scanlines** (dark lines between pixel rows, from 2× up),
+**Glow** (a soft halo around text, like phosphor) and **Darker edges**
+(the picture darkens towards its corners, like a curved tube). They only
+change what you see; copies and saved pictures stay clean.
+
 **Modem speed**: choose 300 to 19200 baud to see incoming text arrive as
 it did over a modem (a tenth of the baud rate in characters a second);
 **Off** shows it as fast as it arrives. File transfers always run at full

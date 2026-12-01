@@ -357,6 +357,13 @@ pub struct Config {
     /// (0: as fast as it arrives; TERM-17).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub baud: u32,
+    /// CRT look (TERM-18): scanlines, phosphor glow, darker edges.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub crt_scanlines: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub crt_glow: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub crt_vignette: bool,
     /// The cursor blinks (TERM-11).
     #[serde(default = "yes")]
     pub cursor_blink: bool,
@@ -486,6 +493,9 @@ impl Default for Config {
             notify_downloads: true,
             notify_words: String::new(),
             baud: 0,
+            crt_scanlines: false,
+            crt_glow: false,
+            crt_vignette: false,
             window_size: None,
             window_maximized: false,
             cursor_blink: true,

@@ -41,6 +41,59 @@ pub struct Renderer<'a> {
     pub cols: usize,
     /// Blinking text is visible in this half of the blink cycle.
     pub blink_on: bool,
+    /// CRT phosphor glow: each glyph also drawn faintly, a little larger
+    /// (TERM-18).
+    pub glow: bool,
+}
+
+/// CRT scanlines (TERM-18): a dark band under every machine pixel row of
+/// `rect`, where a machine pixel is `pixel` points tall.
+pub fn draw_scanlines(painter: &Painter, rect: Rect, pixel: f32) {
+    if pixel < 2.0 {
+        return; // at 1× the lines would hide the text
+    }
+    let shade = Color32::from_black_alpha(90);
+    let band = (pixel * 0.4).max(1.0);
+    let mut y = rect.min.y + pixel - band;
+    while y < rect.max.y {
+        painter.rect_filled(
+            Rect::from_min_max(
+                pos2(rect.min.x, y),
+                pos2(rect.max.x, (y + band).min(rect.max.y)),
+            ),
+            0.0,
+            shade,
+        );
+        y += pixel;
+    }
+}
+
+/// CRT vignette (TERM-18): the picture darkens towards the edges and
+/// corners, as on a curved tube.
+pub fn draw_vignette(painter: &Painter, rect: Rect) {
+    const N: usize = 12;
+    let mut mesh = egui::Mesh::default();
+    for j in 0..=N {
+        for i in 0..=N {
+            let (u, v) = (i as f32 / N as f32, j as f32 / N as f32);
+            let (dx, dy) = ((u - 0.5) * 2.0, (v - 0.5) * 2.0);
+            let d = (dx * dx + dy * dy).sqrt() / std::f32::consts::SQRT_2;
+            let a = (((d - 0.55) / 0.45).clamp(0.0, 1.0)).powf(1.6) * 170.0;
+            mesh.colored_vertex(
+                rect.lerp_inside(vec2(u, v)),
+                Color32::from_black_alpha(a as u8),
+            );
+        }
+    }
+    for j in 0..N {
+        for i in 0..N {
+            let k = (j * (N + 1) + i) as u32;
+            let w = (N + 1) as u32;
+            mesh.add_triangle(k, k + 1, k + w);
+            mesh.add_triangle(k + 1, k + w + 1, k + w);
+        }
+    }
+    painter.add(mesh);
 }
 
 /// Cell size in machine pixels: the font's, or the machine's when no font
@@ -99,7 +152,13 @@ impl Renderer<'_> {
                 .and_then(|g| self.glyph_uv(g).map(|uv| (g, uv)))
             {
                 Some((_, uv)) => {
-                    painter.image(self.texture.unwrap().id(), rect, uv, fg);
+                    let tex = self.texture.unwrap().id();
+                    if self.glow {
+                        let halo = fg.gamma_multiply(0.35);
+                        let grow = (self.cell.x / 16.0).max(0.6);
+                        painter.image(tex, rect.expand(grow), uv, halo);
+                    }
+                    painter.image(tex, rect, uv, fg);
                 }
                 None => {
                     let reverse = cell.attrs.contains(Attrs::REVERSE);

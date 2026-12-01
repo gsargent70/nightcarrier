@@ -29,6 +29,7 @@ built before this repository was published, so they have no PR number.
 | ID | Idea | Notes |
 |---|---|---|
 | IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
+| IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 
 ---
@@ -116,7 +117,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-15 | Built-in fonts for the Atari, ANSI / PC and Amiga | M | Done v1.0.0 | Was IDEA-05. From Unscii; our own ATASCII ESC symbol and four CP437 glyphs (☼ ⌂ ∙ ⌐) |
 | TERM-16 | Scrollback keeps the most recent 100,000 rows, so a long or flooding session can't use unbounded memory | S | Done v1.0.0 | A selection moves with its text |
 | TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Done (unreleased, #23) | Was IDEA-15. Settings → Display → Modem speed; transfers unaffected |
-| TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Idea | Was IDEA-16. |
+| TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Done (unreleased, #25) | Was IDEA-16. Scanlines, glow and a vignette, each a Settings checkbox; real curvature needs a shader (IDEA-32) |
 | TERM-19 | Several sessions at once, in tabs | L | Idea | Was IDEA-25. |
 | TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done (unreleased, #18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
 
@@ -209,7 +210,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    ROMs are at hand.
 4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
    emulation), TERM-10 (5× and 8×), done in #23; EDIT-11 (art viewer, done
-   in #24); TERM-18 (CRT look).
+   in #24); TERM-18 (CRT look, done in #25).
 5. **More platforms:** SET-10 (Flatpak), then SET-12 (macOS).
 6. **Large or niche, when wanted:** TERM-19 (tabs; it reshapes the app's
    one-session design, so it gets harder the more per-session features

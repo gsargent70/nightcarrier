@@ -2632,7 +2632,10 @@ impl App {
             cell,
             cols: self.screen.cols(),
             blink_on,
+            glow: self.config.crt_glow,
         };
+        let crt = (self.config.crt_scanlines, self.config.crt_vignette);
+        let pixel = scale;
         let bg = renderer.colour(self.screen.background());
         let screen = &self.screen;
         let selection = &mut self.selection;
@@ -2722,6 +2725,18 @@ impl App {
                     });
                 });
                 let whole = ui.max_rect();
+                // The CRT effects cover the machine's screen, not the window.
+                let tube = egui::Rect::from_min_size(
+                    whole.min,
+                    vec2(cell.x * screen.cols() as f32, cell.y * screen.height() as f32),
+                )
+                .intersect(whole);
+                if crt.0 {
+                    render::draw_scanlines(ui.painter(), tube, pixel);
+                }
+                if crt.1 {
+                    render::draw_vignette(ui.painter(), tube);
+                }
                 if flash {
                     ui.painter()
                         .rect_filled(whole, 0.0, Color32::from_white_alpha(70));

@@ -100,6 +100,22 @@ impl App {
             changed = true;
         }
         ui.end_row();
+        ui.label("CRT look");
+        ui.horizontal(|ui| {
+            changed |= ui
+                .checkbox(&mut self.config.crt_scanlines, "Scanlines")
+                .on_hover_text("Dark lines between pixel rows (at 2× and up)")
+                .changed();
+            changed |= ui
+                .checkbox(&mut self.config.crt_glow, "Glow")
+                .on_hover_text("A soft phosphor halo around text")
+                .changed();
+            changed |= ui
+                .checkbox(&mut self.config.crt_vignette, "Darker edges")
+                .on_hover_text("The picture darkens towards the corners, like a curved tube")
+                .changed();
+        });
+        ui.end_row();
         ui.label("Modem speed");
         egui::ComboBox::from_id_salt("baud")
             .selected_text(baud_label(self.config.baud))
@@ -478,6 +494,9 @@ impl App {
         self.config.theme = d.theme;
         self.config.cursor_blink = d.cursor_blink;
         self.config.baud = d.baud;
+        self.config.crt_scanlines = d.crt_scanlines;
+        self.config.crt_glow = d.crt_glow;
+        self.config.crt_vignette = d.crt_vignette;
         self.config.bell = d.bell;
         self.config.log_sessions = d.log_sessions;
         self.config.log_dir = d.log_dir;

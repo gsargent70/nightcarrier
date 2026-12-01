@@ -5,6 +5,7 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- A CRT look in Settings: scanlines, phosphor glow and darker edges.
 - Art viewer: **Terminal → Open art file…** (or Open with NightCarrier, or
   the command line) shows `.seq`, `.ans` and `.vdt` art on the right
   machine at once, with ANSI art's SAUCE title, author, group and date, and

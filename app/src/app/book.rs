@@ -845,6 +845,7 @@ impl App {
         let Some(p) = &self.preview else { return };
         let (gw, gh) = render::glyph_size(self.machine.as_ref());
         let renderer = Renderer {
+            glow: false,
             machine: self.machine.as_ref(),
             texture,
             cell: vec2(gw, gh),

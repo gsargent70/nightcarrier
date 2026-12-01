@@ -161,6 +161,12 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] After reinstalling, right-click an `.ans` file in the file manager
       → **Open with NightCarrier**: it opens the art.
 
+### TERM-18: CRT look (#25)
+
+- [ ] Settings → Display → CRT look: try Scanlines (at 2× or more), Glow
+      and Darker edges on a C64 and an ANSI board; they look good and the
+      text stays readable. Check on Windows too.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:
