@@ -4,6 +4,7 @@ How to use NightCarrier: connecting, the address book, each machine's
 screen and keys, fonts, file transfers, copying and pasting, and Settings.
 For what each machine's screen does in detail, see the machine notes:
 [Commodore variants](commodore-variants.md), [Atari 8-bit](atari-atascii-spec.md),
+[Apple II](apple2-spec.md),
 [ANSI / PC](ansi-bbs-spec.md), [Amiga ANSI](amiga-ansi-spec.md),
 [Viewdata](viewdata-spec.md) and [ZMODEM](zmodem.md).
 
@@ -19,8 +20,8 @@ For what each machine's screen does in detail, see the machine notes:
   `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
   entry has the same host and port, its machine and colours are used.
 - Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
-  80 columns), C128 (80 columns), Atari 8-bit, ANSI / PC, Amiga ANSI or
-  Viewdata. The menus, keys, colours and fonts follow the machine.
+  80 columns), C128 (80 columns), Atari 8-bit, Apple II (40 or 80
+  columns), ANSI / PC, Amiga ANSI or Viewdata. The menus, keys, colours and fonts follow the machine.
 - **Help → Keyboard** lists the current machine's keys.
 
 ## Fonts
@@ -86,6 +87,29 @@ the Atari's screen editor in graphics mode 0 (details and sources in
 character), Delete/Insert = delete/insert character (Shift: line), Tab = tab
 (Shift: set, Ctrl: clear), Home = clear screen, arrows = cursor, Ctrl+letter =
 graphics, **F1 = Inverse** (typed characters in inverse video).
+
+## Apple II
+
+Pick **Apple II (40 columns)** or **Apple II (80 columns)** for Apple II
+boards (GBBS Pro, Warp Six, ProLine, …). NightCarrier then behaves like
+the IIe / IIc's 80-column firmware (details in
+[docs/apple2-spec.md](apple2-spec.md)):
+
+- 24 rows of upper- and lower-case text in one colour: green, white or
+  amber on black.
+- Text with the high bit set (as Apples send it) shows as normal text.
+- **Inverse video** and **MouseText** (the IIe and IIc's symbols for
+  windows, folders, arrows and checkmarks) work as on the Apple.
+- The firmware's control codes for clearing, scrolling and moving the
+  cursor work; a CR starts a new line by itself, and a CR LF does too.
+- **Font:** a built-in font works out of the box (Unscii letters with
+  NightCarrier's own MouseText). For the Apple's own characters, choose a
+  video ROM (2, 4 or 8 KiB) in **Terminal → Settings…**, or unpack MAME's
+  `apple2ee` set where NightCarrier looks for it.
+- **Keys:** Enter = RETURN, Backspace and ← = Ctrl-H, → = Ctrl-U,
+  ↑ / ↓ = Ctrl-K / Ctrl-J, Delete = DELETE, Ctrl+letter = control codes.
+
+Boards that offer ANSI menus work best with the ANSI / PC profile.
 
 ## ANSI / PC
 

@@ -228,6 +228,9 @@ pub struct Config {
     /// Explicit Atari font: a 1 KiB `.fnt` or an OS ROM (otherwise searched).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atari_font: Option<PathBuf>,
+    /// Explicit Apple II video ROM, for both Apple IIs (otherwise searched).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apple2_rom: Option<PathBuf>,
     /// Explicit PC font for ANSI: a console .psf(.gz) or raw dump.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ansi_font: Option<PathBuf>,
@@ -342,6 +345,7 @@ impl Default for Config {
             zmodem_auto: true,
             c64_chargen: None,
             atari_font: None,
+            apple2_rom: None,
             ansi_font: None,
             amiga_font: None,
             vic20_chargen: None,
@@ -362,7 +366,11 @@ impl Default for Config {
 
 /// Both PETs share one font setting.
 fn font_key(id: &str) -> &str {
-    if id == "pet80" { "pet" } else { id }
+    match id {
+        "pet80" => "pet",
+        "apple2-80" => "apple2",
+        _ => id,
+    }
 }
 
 /// Which font a machine should use, as chosen in Settings.
@@ -415,6 +423,7 @@ impl Config {
     pub fn font_path(&self, id: &str) -> Option<&std::path::Path> {
         match id {
             "atari" => self.atari_font.as_deref(),
+            "apple2" | "apple2-80" => self.apple2_rom.as_deref(),
             "ansi" => self.ansi_font.as_deref(),
             "amiga" => self.amiga_font.as_deref(),
             "vic20" => self.vic20_chargen.as_deref(),
@@ -431,6 +440,7 @@ impl Config {
         self.builtin_fonts.remove(font_key(id));
         match id {
             "atari" => self.atari_font = path,
+            "apple2" | "apple2-80" => self.apple2_rom = path,
             "ansi" => self.ansi_font = path,
             "amiga" => self.amiga_font = path,
             "vic20" => self.vic20_chargen = path,

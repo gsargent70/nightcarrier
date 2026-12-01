@@ -2446,6 +2446,7 @@ dependencies = [
  "base64",
  "eframe",
  "nightcarrier-ansi",
+ "nightcarrier-apple2",
  "nightcarrier-atari",
  "nightcarrier-book",
  "nightcarrier-c64",
@@ -2464,6 +2465,13 @@ name = "nightcarrier-ansi"
 version = "1.0.2"
 dependencies = [
  "flate2",
+ "nightcarrier-core",
+]
+
+[[package]]
+name = "nightcarrier-apple2"
+version = "1.0.2"
+dependencies = [
  "nightcarrier-core",
 ]
 
@@ -2500,6 +2508,7 @@ name = "nightcarrier-fuzz"
 version = "1.0.2"
 dependencies = [
  "nightcarrier-ansi",
+ "nightcarrier-apple2",
  "nightcarrier-atari",
  "nightcarrier-book",
  "nightcarrier-c64",

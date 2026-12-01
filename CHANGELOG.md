@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Apple II: two new machines, **Apple II (40 columns)** and **Apple II (80
+  columns)**, for GBBS, Warp Six and ProLine boards. High-bit text, inverse
+  video and MouseText show as on a IIe or IIc, with a built-in font or the
+  Apple's own video ROM.
 - SSH connections: choose **SSH** as an entry's protocol (or use
   `ssh://user@host:port`). The board's host key is checked (trusted on first
   use, with a warning if it changes); the password is asked for when needed
