@@ -1,0 +1,307 @@
+//! File transfers: starting, stepping and finishing XMODEM, YMODEM,
+//! Punter, Multi-Punter and ZMODEM, and saving what arrives.
+
+use super::*;
+
+impl App {
+    pub(super) fn can_start_transfer(&mut self) -> bool {
+        if !self.is_connected() {
+            self.status = "Not connected.".into();
+            return false;
+        }
+        self.transfer.is_none() && self.dialog.is_none() && self.paste.is_none()
+    }
+
+    /// Punter is a Commodore protocol; other machines don't offer it.
+    pub(super) fn protocol_available(&mut self, kind: Kind) -> bool {
+        if kind_available(kind, self.machine.punter_transfers()) {
+            return true;
+        }
+        self.status = format!(
+            "{} isn't available for the {}.",
+            kind.protocol(),
+            self.machine.name()
+        );
+        false
+    }
+
+    pub(super) fn start_receive(&mut self, kind: Kind) {
+        if !self.protocol_available(kind) || !self.can_start_transfer() {
+            return;
+        }
+        let (t, out) = match kind {
+            Kind::PunterReceive => Transfer::punter_receive(Instant::now()),
+            Kind::MultiPunterReceive => {
+                (Transfer::multi_punter_receive(Instant::now()), Vec::new())
+            }
+            Kind::ZmodemReceive => Transfer::zmodem_receive(Instant::now()),
+            Kind::YmodemReceive => Transfer::ymodem_receive(false, Instant::now()),
+            Kind::YmodemGReceive => Transfer::ymodem_receive(true, Instant::now()),
+            _ => Transfer::xmodem_receive(Instant::now()),
+        };
+        self.status = t.progress_text();
+        self.transfer = Some(t);
+        self.saved_files.clear();
+        self.save_error = None;
+        self.send_raw(&out);
+    }
+
+    /// The BBS started a ZMODEM transfer (see [`Detector`]).
+    pub(super) fn zmodem_autostart(&mut self, what: Autostart, rest: &[u8]) {
+        self.zmodem_detect.reset();
+        match what {
+            Autostart::Download => {
+                self.start_receive(Kind::ZmodemReceive);
+                if let Some(t) = &mut self.transfer {
+                    let out = t.on_bytes(rest, Instant::now());
+                    self.send_raw(&out);
+                }
+            }
+            // Needs the egui context for the file dialog; done in update().
+            Autostart::Upload => self.zmodem_upload_wanted = true,
+        }
+    }
+
+    /// Where ZMODEM downloads are saved.
+    pub(super) fn download_dir(&self) -> PathBuf {
+        self.config
+            .download_dir
+            .clone()
+            .unwrap_or_else(downloads::default_dir)
+    }
+
+    /// Save the ZMODEM files that have finished arriving.
+    pub(super) fn save_zmodem_files(&mut self) {
+        let Some(t) = &mut self.transfer else { return };
+        let files = t.take_files();
+        if files.is_empty() {
+            return;
+        }
+        let dir = self.download_dir();
+        for f in files {
+            match downloads::save_unique(&dir, &f.name, &f.data) {
+                Ok(path) => self.saved_files.push(path),
+                Err(e) => self.save_error = Some(format!("{}: {e}", dir.join(&f.name).display())),
+            }
+        }
+    }
+
+    /// Save the Multi-Punter files that have finished arriving.
+    pub(super) fn save_punter_files(&mut self) {
+        let Some(t) = &mut self.transfer else { return };
+        let files = t.take_punter_files();
+        let dir = self.download_dir();
+        for f in files {
+            let name = downloads::petscii_file_name(&f.name, f.kind);
+            match downloads::save_unique(&dir, &name, &f.data) {
+                Ok(path) => self.saved_files.push(path),
+                Err(e) => self.save_error = Some(format!("{}: {e}", dir.join(&name).display())),
+            }
+        }
+    }
+
+    pub(super) fn choose_send_file(&mut self, ctx: &egui::Context, kind: Kind) {
+        if !self.protocol_available(kind) || !self.can_start_transfer() {
+            return;
+        }
+        self.dialog = Some(
+            if matches!(kind, Kind::MultiPunterSend | Kind::YmodemSend) {
+                dialogs::open_files(
+                    ctx,
+                    Purpose::SendBatch(kind),
+                    &format!("{}: choose the files to send", kind.protocol()),
+                )
+            } else {
+                dialogs::open_file(ctx, Purpose::Send(kind), kind.label(), &[])
+            },
+        );
+    }
+
+    /// Send `paths` as one batch: Multi-Punter or YMODEM.
+    pub(super) fn start_batch_send(&mut self, kind: Kind, paths: &[PathBuf]) {
+        if paths.is_empty() || !self.protocol_available(kind) || !self.can_start_transfer() {
+            return;
+        }
+        let mut files = Vec::new();
+        for path in paths {
+            match std::fs::read(path) {
+                Ok(data) => files.push((path.as_path(), data)),
+                Err(e) => {
+                    self.status = format!("{}: {e}", path.display());
+                    return;
+                }
+            }
+        }
+        let now = Instant::now();
+        let (t, out) = if kind == Kind::YmodemSend {
+            let files = files
+                .into_iter()
+                .map(|(path, data)| nightcarrier_transfer::ymodem::OutgoingFile {
+                    name: path
+                        .file_name()
+                        .map_or("file".into(), |n| n.to_string_lossy().into_owned()),
+                    data,
+                })
+                .collect();
+            (Transfer::ymodem_send(files, now), Vec::new())
+        } else {
+            let files = files
+                .into_iter()
+                .map(|(path, data)| {
+                    let (name, kind) = downloads::punter_name(path);
+                    multi::OutgoingFile { name, kind, data }
+                })
+                .collect();
+            Transfer::multi_punter_send(files, now)
+        };
+        self.status = t.progress_text();
+        self.transfer = Some(t);
+        self.send_raw(&out);
+    }
+
+    pub(super) fn choose_save_received(&mut self, ctx: &egui::Context) {
+        if self.received.is_none() || self.dialog.is_some() {
+            return;
+        }
+        self.dialog = Some(dialogs::save_file(
+            ctx,
+            Purpose::SaveReceived,
+            "Save Received As",
+            self.received_name,
+            &[],
+        ));
+    }
+
+    pub(super) fn cancel_transfer(&mut self) {
+        self.save_zmodem_files();
+        self.save_punter_files();
+        if let Some(mut t) = self.transfer.take() {
+            let out = t.cancel();
+            self.status = t.progress_text();
+            self.send_raw(&out);
+            self.drain_until = Some(Instant::now() + DRAIN_AFTER_ABORT);
+        }
+    }
+
+    /// Start uploading the file at `path`.
+    pub(super) fn start_send(&mut self, kind: Kind, path: &std::path::Path) {
+        if matches!(kind, Kind::YmodemSend | Kind::MultiPunterSend) {
+            return self.start_batch_send(kind, &[path.to_path_buf()]);
+        }
+        if !self.protocol_available(kind) || !self.can_start_transfer() {
+            return;
+        }
+        match std::fs::read(path) {
+            Ok(data) => {
+                let now = Instant::now();
+                let (t, out) = match kind {
+                    Kind::PunterSend => (
+                        Transfer::punter_send(&data, punter_file_type(path), now),
+                        Vec::new(),
+                    ),
+                    Kind::Xmodem1kSend => (Transfer::xmodem_send(data, true, now), Vec::new()),
+                    Kind::ZmodemSend => {
+                        let name = path
+                            .file_name()
+                            .map_or("upload".into(), |n| n.to_string_lossy().into_owned());
+                        Transfer::zmodem_send(&name, data, now)
+                    }
+                    _ => (Transfer::xmodem_send(data, false, now), Vec::new()),
+                };
+                self.status = t.progress_text();
+                self.transfer = Some(t);
+                self.send_raw(&out);
+            }
+            Err(e) => self.status = format!("{}: {e}", path.display()),
+        }
+    }
+
+    pub(super) fn save_received(&mut self, path: &std::path::Path) {
+        let Some(data) = &self.received else { return };
+        self.status = match std::fs::write(path, data) {
+            Ok(()) => format!("Saved {} bytes to {}", data.len(), path.display()),
+            Err(e) => format!("{}: {e}", path.display()),
+        };
+    }
+
+    /// Drive the transfer's retry timer and handle completion.
+    pub(super) fn step_transfer(&mut self, ctx: &egui::Context) {
+        if std::mem::take(&mut self.zmodem_upload_wanted) && self.transfer.is_none() {
+            self.choose_send_file(ctx, Kind::ZmodemSend);
+        }
+        self.save_zmodem_files();
+        self.save_punter_files();
+        let Some(t) = &mut self.transfer else { return };
+        let out = t.poll(Instant::now());
+        self.status = t.progress_text();
+        let finished = t.is_finished();
+        self.send_raw(&out);
+        if !finished {
+            ctx.request_repaint_after(Duration::from_millis(200));
+            return;
+        }
+        let t = self.transfer.take().expect("transfer");
+        self.finish_transfer(t);
+    }
+
+    /// A transfer has finished: report it, keep a received file.
+    pub(super) fn finish_transfer(&mut self, t: Transfer) {
+        self.status = t.progress_text();
+        // Drain after an abort (packets in flight), and after any Punter
+        // transfer: real CCGMS repeats its closing S/B / SYN codes, which
+        // would otherwise print on the terminal.
+        if t.status() != &Status::Complete
+            || t.kind().is_punter()
+            || t.kind().protocol() == "Zmodem"
+        {
+            self.drain_until = Some(Instant::now() + DRAIN_AFTER_ABORT);
+        }
+        let kind = t.kind();
+        if kind.is_receive() && t.status() == &Status::Complete && self.config.notify_downloads {
+            self.notify("Download finished".into(), t.progress_text());
+        }
+        if matches!(
+            kind,
+            Kind::ZmodemReceive
+                | Kind::MultiPunterReceive
+                | Kind::YmodemReceive
+                | Kind::YmodemGReceive
+        ) {
+            // Files were saved as they arrived (save_zmodem_files,
+            // save_punter_files).
+            self.status = self.zmodem_summary(&t);
+            return;
+        }
+        self.received_name = match t.file_type() {
+            Some(punter::FILE_TYPE_SEQ) => "download.seq",
+            _ => self.machine.download_name(),
+        };
+        if kind.is_receive()
+            && let Some(data) = t.into_received(self.config.strip_xmodem_padding)
+        {
+            self.status = format!("{} received {} bytes", kind.protocol(), data.len());
+            self.received = Some(data);
+            if self.config.prompt_after_receive {
+                let ctx = self.ctx.clone();
+                self.choose_save_received(&ctx);
+            }
+        }
+    }
+
+    /// Status after a ZMODEM receive: what was saved where.
+    pub(super) fn zmodem_summary(&self, t: &Transfer) -> String {
+        let mut s = t.progress_text();
+        match self.saved_files.as_slice() {
+            [] => {}
+            [one] => s = format!("{s} — saved {}", one.display()),
+            many => {
+                let dir = many[0].parent().unwrap_or(std::path::Path::new("."));
+                s = format!("{s} — saved {} files in {}", many.len(), dir.display());
+            }
+        }
+        if let Some(e) = &self.save_error {
+            s = format!("{s} — could not save {e}");
+        }
+        s
+    }
+}
