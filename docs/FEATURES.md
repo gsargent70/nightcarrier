@@ -19,8 +19,8 @@ release) · `Dropped` (reason in Notes)
 
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
 
-Released: 1.0.0 (2026-11-29), the first public release, 1.0.1 and 1.0.2. Its features were
-built before this repository was published, so they have no PR number.
+Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
+1.0.3 (2026-12-01). 1.0.0's features were built before this repository was published, so they have no PR number.
 
 ---
 
@@ -51,11 +51,11 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-08 | Commodore Plus/4 / C16: TED's 121 colours, flash, ESC sequences, characters from the KERNAL ROM | M | Done v1.0.0 | Matches the KERNAL in xplus4 (one known logical-line difference); live-tested on Particles! |
 | MACH-09 | Commodore PET, 40 columns (4032) and 80 columns (8032): monochrome green, white or amber, tabs, 8032 line codes | M | Done v1.0.0 | Reads C64 PETSCII as C64-style boards send it (see MACH-20); tested by hand on Magnum BBS's PETSCII ports, 40 and 80 columns (2026-11-28); recheck Genetic-PET (g-point.tunk.org:1025), which didn't answer on 2026-11-16 (was IDEA-02) |
 | MACH-10 | Commodore C128 80-column: 80×25 PETSCII, the VDC's 16 RGBI colours, underline, flash, tabs, ESC sequences | M | Done v1.0.0 | Tested by hand on Magnum BBS's 80-column PETSCII port (2026-11-28) |
-| MACH-11 | Apple II: 40/80 columns, high-bit text, inverse and MouseText, character ROM | M | Done (unreleased, #12) | GBBS Pro, Warp Six, ProLine; about 10 boards. Not yet compared with a real Apple in an emulator, and the ROM loader is tested with made-up ROMs only |
-| MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Done (unreleased, #20) | `crates/vt52`, with a plain VT52 profile (80×24, no wrap, graphics mode, `ESC Z` answered). From DEC's documentation; not compared with an emulator |
-| MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Done (unreleased, #21) | About 5 boards. TOS's VT52 codes (colours, reverse, insert / delete line, erasing, wrap); font from a TOS / EmuTOS ROM by its GEM header, or built in (Hebrew and a few symbols are boxes). Not compared with Hatari: no ROM here |
-| MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Done (unreleased, #20) | About 5 boards. The ADM-3A codes plus the Kaypro's (insert / delete line, erase, attributes); CP/M boards that use VT52 take the VT52 profile |
-| MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Done (unreleased, #22) | 40 and 80 columns; the BIOS's CHPUT codes, `$01` graphics, international set only; font from the BIOS's `CGTABL` or a 2 KiB file, else built in (10 rare characters boxed). Not compared with openMSX: no ROM here |
+| MACH-11 | Apple II: 40/80 columns, high-bit text, inverse and MouseText, character ROM | M | Done v1.0.3 (#12) | GBBS Pro, Warp Six, ProLine; about 10 boards. Not yet compared with a real Apple in an emulator, and the ROM loader is tested with made-up ROMs only |
+| MACH-12 | VT52 interpreter (shared by the Atari ST, CP/M and MSX profiles) | M | Done v1.0.3 (#20) | `crates/vt52`, with a plain VT52 profile (80×24, no wrap, graphics mode, `ESC Z` answered). From DEC's documentation; not compared with an emulator |
+| MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Done v1.0.3 (#21) | About 5 boards. TOS's VT52 codes (colours, reverse, insert / delete line, erasing, wrap); font from a TOS / EmuTOS ROM by its GEM header, or built in (Hebrew and a few symbols are boxes). Not compared with Hatari: no ROM here |
+| MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Done v1.0.3 (#20) | About 5 boards. The ADM-3A codes plus the Kaypro's (insert / delete line, erase, attributes); CP/M boards that use VT52 take the VT52 profile |
+| MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Done v1.0.3 (#22) | 40 and 80 columns; the BIOS's CHPUT codes, `$01` graphics, international set only; font from the BIOS's `CGTABL` or a 2 KiB file, else built in (10 rare characters boxed). Not compared with openMSX: no ROM here |
 | MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | First check what Spectrum boards actually send |
 | MACH-17 | TI-99/4A | S | Idea | Mostly ASCII |
 | MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
@@ -73,10 +73,10 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-02 | Connect from the command line: `host:port` or `telnet://host:port` | S | Done v1.0.0 | A matching book entry's machine is used (added with the later profiles) |
 | CONN-03 | Opt-in Telnet: binary mode, TTYPE, NAWS, server echo | M | Done v1.0.0 | Terminal type per machine; transfers verified over Telnet |
 | CONN-04 | Local echo per entry | S | Done v1.0.0 | |
-| CONN-05 | Macros and auto-login | M | Done (unreleased, #18) | Auto-login steps per entry (wait for a prompt, send a reply with `{user}` / `{password}`); macros on Alt+1 … Alt+0. Prompts match on raw bytes for every machine (top bit dropped, case ignored, colour codes and ANSI escapes skipped) |
-| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Done (unreleased, #11) | Was IDEA-20. russh (ring); host keys trusted on first use; password asked, never stored |
+| CONN-05 | Macros and auto-login | M | Done v1.0.3 (#18) | Auto-login steps per entry (wait for a prompt, send a reply with `{user}` / `{password}`); macros on Alt+1 … Alt+0. Prompts match on raw bytes for every machine (top bit dropped, case ignored, colour codes and ANSI escapes skipped) |
+| CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Done v1.0.3 (#11) | Was IDEA-20. russh (ring); host keys trusted on first use; password asked, never stored |
 | CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
-| CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Done (unreleased, #18) | Was IDEA-24. `keyring` 4 (zbus Secret Service on Linux, Credential Manager on Windows), on background threads; moved when an entry's address or user changes, deleted with the entry |
+| CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Done v1.0.3 (#18) | Was IDEA-24. `keyring` 4 (zbus Secret Service on Linux, Credential Manager on Windows), on background threads; moved when an entry's address or user changes, deleted with the entry |
 
 ## 3. Address book (BOOK)
 
@@ -91,10 +91,10 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-07 | List grouped by machine, with a filter | S | Done v1.0.0 | |
 | BOOK-08 | Resizable entry list, long names truncated | S | Done v1.0.0 | |
 | BOOK-09 | Quick connect with its own machine choice | S | Done v1.0.0 | |
-| BOOK-10 | Import / export entries for every machine (Atari, ANSI / PC, Amiga, Viewdata and the Commodores) in NightCarrier's own address-book file format; `.ccgbbs` stays for exchanging C64 entries with other C64 terminal programs | M | Done (unreleased, #14) | Requested 2026-11-27. `.ncbook`: JSON with the `.ccgbbs` fields per entry; a C64 entry still exports as `.ccgbbs` by default |
-| BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Done (unreleased, #14) | Uses BOOK-10's format. Requested 2026-11-27. Duplicates are boards with the same address and port; incomplete entries are skipped too |
-| BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Done (unreleased, #9) | Was IDEA-22. Connects and hangs up at once; last-called times are kept in the config, by host and port |
-| BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Done (unreleased, #10) | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
+| BOOK-10 | Import / export entries for every machine (Atari, ANSI / PC, Amiga, Viewdata and the Commodores) in NightCarrier's own address-book file format; `.ccgbbs` stays for exchanging C64 entries with other C64 terminal programs | M | Done v1.0.3 (#14) | Requested 2026-11-27. `.ncbook`: JSON with the `.ccgbbs` fields per entry; a C64 entry still exports as `.ccgbbs` by default |
+| BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Done v1.0.3 (#14) | Uses BOOK-10's format. Requested 2026-11-27. Duplicates are boards with the same address and port; incomplete entries are skipped too |
+| BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Done v1.0.3 (#9) | Was IDEA-22. Connects and hangs up at once; last-called times are kept in the config, by host and port |
+| BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Done v1.0.3 (#10) | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
 
 ## 4. Terminal display (TERM)
 
@@ -109,17 +109,17 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-07 | Menus that follow the current machine | S | Done v1.0.0 | |
 | TERM-08 | Dark / Light theme | S | Done v1.0.0 | |
 | TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have |
-| TERM-10 | 5× and 8× scaling | S | Done (unreleased, #23) | View menu and Settings |
-| TERM-11 | Cursor blink | S | Done (unreleased, #16) | 400 ms on and off, restarting on output or typing; Settings → Display |
-| TERM-12 | Bell | S | Done (unreleased, #16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
-| TERM-13 | Remember the window size | S | Done (unreleased, #16) | Maximised state only on Windows (Hyprland calls floating windows maximised); tiling window managers choose the size themselves |
+| TERM-10 | 5× and 8× scaling | S | Done v1.0.3 (#23) | View menu and Settings |
+| TERM-11 | Cursor blink | S | Done v1.0.3 (#16) | 400 ms on and off, restarting on output or typing; Settings → Display |
+| TERM-12 | Bell | S | Done v1.0.3 (#16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
+| TERM-13 | Remember the window size | S | Done v1.0.3 (#16) | Maximised state only on Windows (Hyprland calls floating windows maximised); tiling window managers choose the size themselves |
 | TERM-14 | Built-in font for the Commodore machines (Unscii, public domain), so no ROMs are needed; a Built-in choice in Settings | M | Done v1.0.0 | Was IDEA-05. Found ROMs stay the default. Line art and shades adjusted for PETSCII |
 | TERM-15 | Built-in fonts for the Atari, ANSI / PC and Amiga | M | Done v1.0.0 | Was IDEA-05. From Unscii; our own ATASCII ESC symbol and four CP437 glyphs (☼ ⌂ ∙ ⌐) |
 | TERM-16 | Scrollback keeps the most recent 100,000 rows, so a long or flooding session can't use unbounded memory | S | Done v1.0.0 | A selection moves with its text |
-| TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Done (unreleased, #23) | Was IDEA-15. Settings → Display → Modem speed; transfers unaffected |
-| TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Done (unreleased, #25) | Was IDEA-16. Scanlines, glow and a vignette, each a Settings checkbox; real curvature needs a shader (IDEA-32) |
+| TERM-17 | Baud-rate emulation: show incoming text at 1200–19200 baud for the original feel | S | Done v1.0.3 (#23) | Was IDEA-15. Settings → Display → Modem speed; transfers unaffected |
+| TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Done v1.0.3 (#25) | Was IDEA-16. Scanlines, glow and a vignette, each a Settings checkbox; real curvature needs a shader (IDEA-32) |
 | TERM-19 | Several sessions at once, in tabs | L | Idea | Was IDEA-25. |
-| TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done (unreleased, #18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
+| TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done v1.0.3 (#18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -132,10 +132,10 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | EDIT-05 | Buffer stash and replay | S | Done v1.0.0 | |
 | EDIT-06 | Buffer load / save as `.seq` | S | Done v1.0.0 | |
 | EDIT-07 | Replay a `.seq` file from the command line | S | Done v1.0.0 | |
-| EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Done (unreleased, #16) | Was IDEA-11. Off by default; what reaches the screen, one file per session, named after the board and the UTC time |
-| EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Done (unreleased, #16) | Was IDEA-12. Alt+F; newest match first; matches don't span rows |
-| EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Done (unreleased, #23) | Was IDEA-13. Edit menu; drawn from the cells with the machine font, uncompressed PNG with no new crate |
-| EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Done (unreleased, #24) | Was IDEA-14. Machine by extension; SAUCE (with comments) read and kept off the screen, iCE flag honoured; the desktop entry passes the file (`%f`) |
+| EDIT-08 | Session logging: save each session's raw bytes to a file automatically, for replay later | S | Done v1.0.3 (#16) | Was IDEA-11. Off by default; what reaches the screen, one file per session, named after the board and the UTC time |
+| EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Done v1.0.3 (#16) | Was IDEA-12. Alt+F; newest match first; matches don't span rows |
+| EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Done v1.0.3 (#23) | Was IDEA-13. Edit menu; drawn from the cells with the machine font, uncompressed PNG with no new crate |
+| EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Done v1.0.3 (#24) | Was IDEA-14. Machine by extension; SAUCE (with comments) read and kept off the screen, iCE flag honoured; the desktop entry passes the file (`%f`) |
 
 ## 6. File transfers (XFER)
 
@@ -150,9 +150,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | XFER-07 | Save the received file; prompt after receive; strip `$1A` padding | S | Done v1.0.0 | |
 | XFER-08 | Cancel, then discard input for two seconds | S | Done v1.0.0 | |
 | XFER-09 | Received files are limited to 256 MiB; a larger one fails and cancels the transfer | S | Done v1.0.0 | XMODEM, Punter and ZMODEM |
-| XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Done (unreleased, #17) | Was IDEA-17. The CCGMS framing (TAB header, `NAME,P`, Ctrl-D end), taken from CCGMS's published source; downloads start on a header. Not yet checked against a real C64 terminal |
-| XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Done (unreleased, #19) | Was IDEA-18. Checked against lrzsz `sb` / `rb` (128 and 1K blocks, YMODEM and YMODEM-G, empty and exact-1K files); a sender that hangs up after the last file ends the batch |
-| XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done (unreleased, #16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
+| XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Done v1.0.3 (#17) | Was IDEA-17. The CCGMS framing (TAB header, `NAME,P`, Ctrl-D end), taken from CCGMS's published source; downloads start on a header. Not yet checked against a real C64 terminal |
+| XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Done v1.0.3 (#19) | Was IDEA-18. Checked against lrzsz `sb` / `rb` (128 and 1K blocks, YMODEM and YMODEM-G, empty and exact-1K files); a sender that hangs up after the last file ends the batch |
+| XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done v1.0.3 (#16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
 
 ## 7. Keyboard (KEY)
 
@@ -175,9 +175,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-07 | AUR packages: `nightcarrier-bin` (the release tarball) and `nightcarrier` (built from source) | S | Doing (#5) | PKGBUILDs in `packaging/aur`, both built with makepkg for 1.0.1; publishing needs an AUR account |
 | SET-08 | Release docs: a shorter README with screenshots and credits, `docs/manual.md`, `CHANGELOG.md` | S | Done v1.0.0 | Was IDEA-07. Screenshots use original demo screens and the built-in fonts |
 | SET-09 | Windows build: a zip with `nightcarrier.exe` (icon built in, no console window, Direct3D through wgpu), built and started on a clean Windows by the release workflow | M | Done v1.0.2 (#6) | Was IDEA-28 (with macOS, now SET-12). Settings and ROMs in `%APPDATA%\NightCarrier`; no installer yet; unsigned |
-| SET-10 | Flatpak / Flathub package | M | Done (unreleased, #26) | Was IDEA-29. A bundle built from the tarball and checked (installed and run under Xvfb) in release.yml; app id io.github.gsargent70.NightCarrier. Putting it on Flathub (a pull request to flathub/flathub, building from source with vendored crates) is the user\'s decision |
+| SET-10 | Flatpak / Flathub package | M | Done v1.0.3 (#26) | Was IDEA-29. A bundle built from the tarball and checked (installed and run under Xvfb) in release.yml; app id io.github.gsargent70.NightCarrier. Putting it on Flathub (a pull request to flathub/flathub, building from source with vendored crates) is the user\'s decision |
 | SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
-| SET-12 | macOS build | L | Done (unreleased, #27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
+| SET-12 | macOS build | L | Done v1.0.3 (#27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
 
 ## 9. Test tools (TEST)
 
@@ -197,9 +197,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Suggested order (a design choice; the user decides)
 
-0. **Release v1.0.3** once the hand tests in `docs/HAND-TESTING.md` for
-   SSH, Apple II and the address-book files pass: five features are
-   waiting. SET-07 (AUR) goes out whenever registration reopens.
+0. **Release v1.0.3:** done 2026-12-01, with phases 1 to 5 below.
+   SET-07 (AUR) goes out whenever registration reopens.
 1. **Everyday polish:** done in #16 (TERM-11 to 13, EDIT-08, EDIT-09,
    XFER-12).
 2. **The C64 file sections and logins:** XFER-10 (Multi-Punter, done in
@@ -224,6 +223,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Done by release
 
+- **v1.0.3 (2026-12-01):** CONN-05, CONN-06, CONN-08, MACH-11–15, BOOK-10–13,
+  TERM-10–13, TERM-17, TERM-18, TERM-20, EDIT-08–11, XFER-10–12, SET-10, SET-12.
 - **v1.0.2 (2026-11-30):** SET-06 (AppImage), SET-09 (Windows).
 - **v1.0.1 (2026-11-29):** SET-11 (the new icon and logo).
 - **v1.0.0 (2026-11-29):** MACH-01–10, CONN-01–04, BOOK-01–09, TERM-01–08, TERM-14–16,

@@ -3,7 +3,7 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.0.3 — 2026-12-01
 
 - An experimental macOS build with each release (a universal app for Apple
   Silicon and Intel Macs, unsigned). Settings live in

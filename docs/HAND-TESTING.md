@@ -10,7 +10,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### CONN-06: SSH (#11)
+### CONN-06: SSH (#11, v1.0.3)
 
 - [ ] Connect over SSH to a board where you have an account (Synchronet or
       Mystic). The **New SSH host key** window appears; **Trust and
@@ -26,7 +26,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] A ZMODEM download over SSH.
 - [ ] The same on Windows.
 
-### MACH-11: Apple II (#12)
+### MACH-11: Apple II (#12, v1.0.3)
 
 - [ ] Call a real Apple II board (GBBS Pro, Warp Six or ProLine) in 40 and
       80 columns: menus, inverse text and MouseText look right, and lines
@@ -39,18 +39,18 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       tested.
 - [ ] Copy as Apple II text, then paste it to the board.
 
-### BOOK-12: board status (#9)
+### BOOK-12: board status (#9, v1.0.3)
 
 - [ ] **Check boards** on your real address book: the boards that are up
       show as answering, and the last-called times update after a call.
 
-### BOOK-13: import public BBS lists (#10)
+### BOOK-13: import public BBS lists (#10, v1.0.3)
 
 - [ ] Download the current Telnet BBS Guide zip and import its
       `syncterm.lst`: the machine guesses look sensible and a few of the
       imported boards connect.
 
-### BOOK-10 / BOOK-11: address-book files (#14)
+### BOOK-10 / BOOK-11: address-book files (#14, v1.0.3)
 
 - [ ] Open **Export** in the address book: the menu shows **This entry…**,
       **All *machine* entries…** and **The whole address book…**, and the
@@ -61,7 +61,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       colours and SSH users came across.
 - [ ] Import a `.ccgbbs` file made by another C64 terminal program.
 
-### Everyday polish: TERM-11 to 13, EDIT-08, EDIT-09, XFER-12 (#16)
+### Everyday polish: TERM-11 to 13, EDIT-08, EDIT-09, XFER-12 (#16, v1.0.3)
 
 - [ ] **Cursor blink:** the cursor blinks on every machine, stays on while
       a board is drawing or you're typing, and stops blinking when
@@ -83,7 +83,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       bar names the log. Load it with Buffer → Load… and Replay: the
       session plays back.
 
-### XFER-10: Multi-Punter (#17)
+### XFER-10: Multi-Punter (#17, v1.0.3)
 
 - [ ] On a C64 board that offers Multi-Punter downloads (C*Base, Image BBS,
       Color 64 and CCGMS-based boards), tag two or three files and start a
@@ -95,7 +95,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       Claude can repeat both directions against CCGMS in VICE; until then
       Multi-Punter is only tested against NightCarrier's own test board.
 
-### CONN-05, CONN-08, TERM-20: auto-login, keyring, macros, notifications (#18)
+### CONN-05, CONN-08, TERM-20: auto-login, keyring, macros, notifications (#18, v1.0.3)
 
 - [ ] **Auto-login with the keyring:** edit an entry for a board where you
       have an account, open **Auto-login**, click **Name and password**,
@@ -113,14 +113,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] **Covered window (NVIDIA + Wayland):** start a large download, cover
       NightCarrier with another window: the download keeps going.
 
-### XFER-11: YMODEM (#19)
+### XFER-11: YMODEM (#19, v1.0.3)
 
 - [ ] On a PC board with YMODEM (Synchronet, Mystic), tag two files and
       download them with **Ymodem Receive**, then with **Ymodem-G
       Receive** over Telnet: both files land in Downloads, byte for byte.
 - [ ] Upload two files with **Ymodem Send…**.
 
-### MACH-12, MACH-14: VT52 and CP/M (#20)
+### MACH-12, MACH-14: VT52 and CP/M (#20, v1.0.3)
 
 - [ ] Call a CP/M board (CP/M Den, Kaypro-BBS, RC-Box, Z80, Imzadi Box)
       with **CP/M (ADM-3A / Kaypro)**, and with **VT52** if it offers VT52:
@@ -129,7 +129,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] An Atari ST board's VT52 mode with the **VT52** profile (until the
       Atari ST profile exists).
 
-### MACH-13: Atari ST (#21)
+### MACH-13: Atari ST (#21, v1.0.3)
 
 - [ ] Call an Atari ST board (DarkForce! BBS, The Cellar, Guardian of
       Forever, Hawaii BBS's "Atari ST Graphic" mode) with **Atari ST**:
@@ -137,7 +137,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] If you have a TOS ROM (or Hatari's EmuTOS `tos.img`), choose it in
       Settings: the text switches to the ST's own font.
 
-### MACH-15: MSX (#22)
+### MACH-15: MSX (#22, v1.0.3)
 
 - [ ] Call an MSX board (Sotano MSX BBS) with **MSX (40 columns)** or
       **(80 columns)**, whichever it uses: boxes, accents and colours look
@@ -145,7 +145,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] If you have an MSX BIOS ROM, choose it in Settings: the text
       switches to the MSX's own 6-pixel font.
 
-### EDIT-10, TERM-10, TERM-17: PNG, scales, modem speed (#23)
+### EDIT-10, TERM-10, TERM-17: PNG, scales, modem speed (#23, v1.0.3)
 
 - [ ] **Edit → Save screen as PNG…** on a colourful board (C64 and ANSI
       art): the picture matches the screen.
@@ -153,7 +153,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Settings → Modem speed 2400 on an ANSI art board: the art draws in
       like it used to; a download still runs at full speed.
 
-### EDIT-11: art viewer (#24)
+### EDIT-11: art viewer (#24, v1.0.3)
 
 - [ ] Open a few art packs' files (16colo.rs `.ans` with SAUCE, a C64
       `.seq`, a Viewdata `.vdt`) with **Terminal → Open art file…**: each
@@ -161,20 +161,20 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] After reinstalling, right-click an `.ans` file in the file manager
       → **Open with NightCarrier**: it opens the art.
 
-### TERM-18: CRT look (#25)
+### TERM-18: CRT look (#25, v1.0.3)
 
 - [ ] Settings → Display → CRT look: try Scanlines (at 2× or more), Glow
       and Darker edges on a C64 and an ANSI board; they look good and the
       text stays readable. Check on Windows too.
 
-### SET-10: Flatpak (#26)
+### SET-10: Flatpak (#26, v1.0.3)
 
 - [ ] From the next release (or the `flatpak` artifact of the release
       workflow), `flatpak install --user nightcarrier-*.flatpak`, start it
       from the app menu: it shows its icon, connects to a board, downloads
       into Downloads, and a ROM chosen in Settings works.
 
-### SET-12: macOS (#27)
+### SET-12: macOS (#27, v1.0.3)
 
 - [ ] If you have a Mac (or can borrow one): download the macOS zip from the
       next release, open the app (Open Anyway in Privacy & Security), call
