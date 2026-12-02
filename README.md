@@ -110,6 +110,16 @@ installed. Settings and the address book are kept in
 The program isn't signed, so the first time Windows may say "Windows
 protected your PC": choose **More info**, then **Run anyway**.
 
+### Download (macOS, experimental)
+
+Each release also has `nightcarrier-<version>-universal-macos.zip`, for
+macOS 11 or newer on Apple Silicon and Intel Macs. Unzip it and open
+`NightCarrier.app`. It isn't signed with an Apple Developer ID, so the first
+time, allow it in **System Settings → Privacy & Security → Open Anyway**
+(`README-MACOS.txt` in the zip explains). The Alt shortcuts use the Option
+key. Settings and the address book are kept in
+`~/Library/Application Support/NightCarrier`.
+
 ### From source
 
 ```sh

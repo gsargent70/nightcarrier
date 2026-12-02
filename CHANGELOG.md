@@ -5,6 +5,9 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- An experimental macOS build with each release (a universal app for Apple
+  Silicon and Intel Macs, unsigned). Settings live in
+  `~/Library/Application Support/NightCarrier`.
 - A Flatpak bundle with each release (`flatpak install --user …`).
 - A CRT look in Settings: scanlines, phosphor glow and darker edges.
 - Art viewer: **Terminal → Open art file…** (or Open with NightCarrier, or

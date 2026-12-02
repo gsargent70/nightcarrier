@@ -177,7 +177,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-09 | Windows build: a zip with `nightcarrier.exe` (icon built in, no console window, Direct3D through wgpu), built and started on a clean Windows by the release workflow | M | Done v1.0.2 (#6) | Was IDEA-28 (with macOS, now SET-12). Settings and ROMs in `%APPDATA%\NightCarrier`; no installer yet; unsigned |
 | SET-10 | Flatpak / Flathub package | M | Done (unreleased, #26) | Was IDEA-29. A bundle built from the tarball and checked (installed and run under Xvfb) in release.yml; app id io.github.gsargent70.NightCarrier. Putting it on Flathub (a pull request to flathub/flathub, building from source with vendored crates) is the user\'s decision |
 | SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
-| SET-12 | macOS build | L | Idea | Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
+| SET-12 | macOS build | L | Done (unreleased, #27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
 
 ## 9. Test tools (TEST)
 
@@ -211,7 +211,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
    emulation), TERM-10 (5× and 8×), done in #23; EDIT-11 (art viewer, done
    in #24); TERM-18 (CRT look, done in #25).
-5. **More platforms:** SET-10 (Flatpak, done in #26), then SET-12 (macOS).
+5. **More platforms:** SET-10 (Flatpak, done in #26), SET-12 (macOS, done in
+   #27).
 6. **Large or niche, when wanted:** TERM-19 (tabs; it reshapes the app's
    one-session design, so it gets harder the more per-session features
    exist), CONN-07 (serial port), MACH-16 to 18 (Spectrum, TI-99/4A,

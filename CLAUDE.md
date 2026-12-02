@@ -50,6 +50,13 @@ first machine profile. Private notes that must stay out of the repo are in
   `flatpak` job builds it with Flathub's `org.flatpak.Builder` and checks it
   (`packaging/check-flatpak.sh`). CI only: it downloads the runtime. Update
   the `<release>` in the metainfo when releasing.
+- **macOS:** `packaging/build-macos.sh` (on a Mac) makes
+  `dist/nightcarrier-<ver>-universal-macos.zip`: a universal, ad-hoc-signed
+  `NightCarrier.app` with `app/assets/nightcarrier.icns` (from
+  `python3 -I tools/assets/make_icns.py`). release.yml's `macos` job tests
+  and builds it; `macos-check` starts it on Apple Silicon and Intel
+  (`packaging/check-macos.sh`). CI only. Settings live in
+  `~/Library/Application Support/NightCarrier` (`paths::Platform::Mac`).
 - **Windows:** `packaging/build-windows.sh` (Git Bash on Windows) makes
   `dist/nightcarrier-<ver>-x86_64-windows.zip`; `packaging/check-windows.ps1`
   starts it on a clean Windows. Both run only in CI (`release.yml`'s

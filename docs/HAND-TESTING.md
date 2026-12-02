@@ -174,6 +174,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       from the app menu: it shows its icon, connects to a board, downloads
       into Downloads, and a ROM chosen in Settings works.
 
+### SET-12: macOS (#27)
+
+- [ ] If you have a Mac (or can borrow one): download the macOS zip from the
+      next release, open the app (Open Anyway in Privacy & Security), call
+      a board, try Option+C / Option+V and a download. Nobody has used it
+      by hand yet.
+
 ### SET-09: Windows (v1.0.2)
 
 - [ ] Unzip the release on a real Windows PC and use it for a session:
