@@ -19,10 +19,12 @@ use crate::probe::Probe;
 use crate::render::{self, Renderer};
 use crate::session_log::SessionLog;
 use crate::watch::Watcher;
+use failure::Failure;
 
 mod book;
 mod control;
 mod drop;
+mod failure;
 mod files;
 mod find;
 mod import;
@@ -170,6 +172,13 @@ pub struct App {
     show_keys: bool,
     /// The theme last applied, to apply changes only once.
     applied_theme: Option<egui::Theme>,
+    /// The text size last applied (with the brand colours).
+    applied_text_size: Option<u16>,
+    /// The last connection that failed before it was made, to explain
+    /// and offer another try.
+    failure: Option<Failure>,
+    /// The entry of the latest connection, for Try again.
+    last_entry: Option<Entry>,
     /// Why the last font file chosen in Settings was refused, per machine.
     font_errors: HashMap<String, String>,
     /// Fonts of machines that aren't loaded, for the Settings window.
@@ -226,14 +235,17 @@ const BELL_FLASH: Duration = Duration::from_millis(150);
 /// The window size is saved once it has been still this long.
 const WINDOW_SETTLE: Duration = Duration::from_secs(1);
 
-const BANNER: &[u8] = b"\x93\x0e\x9b\x12                                        \x92\
+const BANNER: &[u8] = b"\x0e\x9b\x12                                        \x92\
 \x05  nIGHTcARRIER\x9b  -  \x9frETRO\x9b bbs TERMINAL\r\
 \x12\x9b                                        \x92\r\
-\x05  tERMINAL \x9e>\x05 aDDRESS bOOK...\x9b TO CONNECT.\r\r\
+\x9e  aLT+d\x05   aDDRESS bOOK: PICK A BOARD\r\
+\x9e  aLT+h\x05   hANG UP\r\
+\x9e  hELP\x05    kEYS AND THE MANUAL\r\r\
   \x90\x12  \x05  \x1c  \x9f  \x9c  \x1e  \x1f  \x9e  \x81  \x95  \x96  \x97  \x98  \x99  \x9a  \x9b  \x92\r\r";
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, replay: Option<PathBuf>) -> Self {
+        setup_context(&cc.egui_ctx);
         let config_path = Config::default_path();
         let config = config_path
             .as_deref()
@@ -300,6 +312,9 @@ impl App {
             settings_machine: None,
             show_keys: false,
             applied_theme: None,
+            applied_text_size: None,
+            failure: None,
+            last_entry: None,
             font_errors: HashMap::new(),
             font_cache: HashMap::new(),
             paste: None,
@@ -391,6 +406,8 @@ impl App {
     fn connect(&mut self, ctx: &egui::Context, entry: Entry) {
         self.disconnect("");
         self.replay = None;
+        self.failure = None;
+        self.last_entry = Some(entry.clone());
         self.switch_machine(&entry.machine);
         self.apply_charset(&entry.charset);
         self.machine.set_default_background(entry.background);
@@ -414,7 +431,10 @@ impl App {
         } else {
             Connection::open(entry.address.clone(), entry.port, wake)
         };
-        self.status = format!("Connecting to {}:{}", entry.address, entry.port);
+        self.status = format!(
+            "Connecting to {}:{}… (Alt+H to cancel)",
+            entry.address, entry.port
+        );
         self.watcher = Watcher::default();
         self.login = login::AutoLogin::for_entry(&entry, ctx);
         let telnet = (entry.telnet && !entry.ssh).then(|| {
@@ -517,6 +537,7 @@ impl App {
             return;
         };
         let mut ended = None;
+        let mut failed = false;
         let mut called = None;
         let mut log_error = None;
         // What reached the screen, for prompts and notification words.
@@ -628,7 +649,11 @@ impl App {
                         }
                     }
                 }
-                NetEvent::Closed(why) | NetEvent::Failed(why) => ended = Some(why),
+                NetEvent::Closed(why) => ended = Some(why),
+                NetEvent::Failed(why) => {
+                    failed = true;
+                    ended = Some(why);
+                }
                 NetEvent::Ask(q) => questions.push(q),
             }
         }
@@ -660,6 +685,16 @@ impl App {
                 self.status = format!("{done} — {why}");
             }
             let aborted = self.transfer.take().is_some();
+            // Never got through: explain, and offer another try.
+            if failed
+                && !self.session.as_ref().is_some_and(|s| s.connected)
+                && let Some(entry) = self.last_entry.clone()
+            {
+                self.failure = Some(Failure {
+                    entry,
+                    why: why.clone(),
+                });
+            }
             self.session = None;
             self.prompt = None;
             self.login = None;
@@ -838,6 +873,16 @@ impl App {
             egui::Key::A => self.selection_action(ctx, SelAction::SelectScreen),
             egui::Key::V => self.request_paste(ctx),
             egui::Key::F => self.open_find(),
+            // The dialing-directory and hang-up keys of DOS terminals.
+            egui::Key::D => {
+                self.failure = None;
+                self.show_book = true;
+            }
+            egui::Key::H => {
+                if self.session.is_some() {
+                    self.disconnect("Disconnected by user");
+                }
+            }
             k => {
                 if let Some(n) = login::macro_for_key(k) {
                     self.run_macro(n);
@@ -1132,9 +1177,17 @@ impl App {
                     let y = row as f32 * cell.y - ui.available_height() / 3.0;
                     area = area.vertical_scroll_offset(y.max(0.0));
                 }
+                // A screen narrower than the window sits in the middle.
+                let mut pad = 0.0;
                 area.show_rows(ui, cell.y, total, |ui, range| {
                     let size = vec2(cell.x * cols as f32, cell.y * range.len() as f32);
-                    let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
+                    pad = ((ui.available_width() - size.x) / 2.0).floor().max(0.0);
+                    let (rect, resp) = ui
+                        .horizontal(|ui| {
+                            ui.add_space(pad);
+                            ui.allocate_exact_size(size, Sense::click_and_drag())
+                        })
+                        .inner;
                     let painter = ui.painter_at(rect);
                     let to_point = |p: egui::Pos2| {
                         Point::from_pixels(
@@ -1202,7 +1255,7 @@ impl App {
                 let whole = ui.max_rect();
                 // The CRT effects cover the machine's screen, not the window.
                 let tube = egui::Rect::from_min_size(
-                    whole.min,
+                    whole.min + vec2(pad, 0.0),
                     vec2(
                         cell.x * screen.cols() as f32,
                         cell.y * screen.height() as f32,
@@ -1261,6 +1314,10 @@ impl eframe::App for App {
             ctx.set_theme(egui::ThemePreference::from(theme));
             self.applied_theme = Some(theme);
         }
+        if self.applied_text_size != Some(self.config.text_size) {
+            crate::theme::apply(ctx, self.config.text_size);
+            self.applied_text_size = Some(self.config.text_size);
+        }
         self.poll_network();
         self.probe.poll();
         #[cfg(feature = "test-control")]
@@ -1284,7 +1341,8 @@ impl eframe::App for App {
             || self.show_settings
             || self.import.is_some()
             || self.prompt.is_some()
-            || self.dropped_file.is_some();
+            || self.dropped_file.is_some()
+            || self.failure.is_some();
         if self.show_keys {
             self.keys_window(ctx);
         }
@@ -1302,6 +1360,7 @@ impl eframe::App for App {
         self.import_window(ctx);
         self.prompt_window(ctx);
         self.drop_window(ctx);
+        self.failure_window(ctx);
         if self.show_about {
             self.about(ctx);
         }
@@ -1310,6 +1369,13 @@ impl eframe::App for App {
         }
         self.terminal(ctx, texture.as_ref());
     }
+}
+
+/// egui options that a terminal needs.
+fn setup_context(ctx: &egui::Context) {
+    // egui zooms everything on Ctrl+Plus / Minus / 0, but those keys go
+    // to the board (Ctrl+0 is the C64's RVS OFF, for one).
+    ctx.options_mut(|o| o.zoom_with_keyboard = false);
 }
 
 /// Whether a transfer kind is offered for a machine (Punter is C64-only).
@@ -1410,7 +1476,37 @@ fn file_stem(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Protocol, Target, file_stem, kind_available, parse_target};
+    use super::{Kind, Protocol, Target, file_stem, kind_available, parse_target, setup_context};
+    use eframe::egui;
+
+    /// Ctrl+Minus / Plus / 0 are the board's keys: they don't zoom the
+    /// window as well, as egui does by default.
+    #[test]
+    fn ctrl_keys_dont_zoom_the_window() {
+        let zoom_after = |setup: bool| {
+            let ctx = egui::Context::default();
+            if setup {
+                setup_context(&ctx);
+            }
+            for key in [egui::Key::Minus, egui::Key::Minus] {
+                let mut input = egui::RawInput::default();
+                input.events.push(egui::Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed: true,
+                    repeat: false,
+                    // Ctrl on Linux and Windows, as eframe reports it.
+                    modifiers: egui::Modifiers::CTRL | egui::Modifiers::COMMAND,
+                });
+                let _ = ctx.run(input, |_| {});
+            }
+            ctx.zoom_factor()
+        };
+        // egui's default shrinks everything (this is what happened)...
+        assert!(zoom_after(false) < 1.0);
+        // ...ours leaves the window alone.
+        assert_eq!(zoom_after(true), 1.0);
+    }
 
     #[test]
     fn command_line_targets() {

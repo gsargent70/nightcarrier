@@ -28,6 +28,12 @@ fn is_false(b: &bool) -> bool {
 fn is_zero(n: &u32) -> bool {
     *n == 0
 }
+fn text_size_default() -> u16 {
+    100
+}
+fn is_text_size_default(n: &u16) -> bool {
+    *n == 100
+}
 fn is_c64(m: &str) -> bool {
     m == "c64"
 }
@@ -346,6 +352,13 @@ pub struct Config {
     /// Interface theme: "dark" or "light" (egui's built-in looks).
     #[serde(default = "theme_default")]
     pub theme: String,
+    /// Text size of menus and windows, in percent (not the terminal, which
+    /// has its own scale).
+    #[serde(
+        default = "text_size_default",
+        skip_serializing_if = "is_text_size_default"
+    )]
+    pub text_size: u16,
     /// The window's inner size in points when NightCarrier last closed
     /// (TERM-13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -489,6 +502,7 @@ impl Default for Config {
             paste_char_delay_ms: paste_char_delay_default(),
             paste_line_delay_ms: paste_line_delay_default(),
             theme: theme_default(),
+            text_size: text_size_default(),
             macros: Vec::new(),
             notify_downloads: true,
             notify_words: String::new(),
@@ -675,6 +689,23 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A settings file written before the text size existed loads with
+    /// the normal size, and a chosen size survives a save and load.
+    #[test]
+    fn text_size_defaults_and_round_trips() {
+        let old: Config =
+            serde_json::from_str(r#"{"version":1,"scale":3,"theme":"light"}"#).unwrap();
+        assert_eq!(old.text_size, 100);
+        assert_eq!(old.scale, 3);
+        assert_eq!(old.theme, "light");
+        // The default isn't written out, so old files stay as they were.
+        assert!(!serde_json::to_string(&old).unwrap().contains("textSize"));
+        let mut c = old;
+        c.text_size = 130;
+        let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.text_size, 130);
+    }
 
     const SAMPLE: &str = r#"{"addressBookEntry":"1","name":"Test","description":"d","address":"bbs.example.org","port":6400,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"DQ0OkpsgIA=="}"#;
 

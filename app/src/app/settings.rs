@@ -23,40 +23,48 @@ impl App {
             .min_width(480.0)
             .collapsible(false)
             .resizable(false)
-            // Taller than small windows: scroll.
-            .vscroll(true)
-            .max_height(ctx.content_rect().height() - 60.0)
             .show(ctx, |ui| {
-                section(ui, "Display", |ui| changed |= self.display_settings(ui));
-                section(ui, "Machine", |ui| {
-                    pick_font = self.machine_settings(ui, &mut changed)
-                });
-                section(ui, "Transfers", |ui| {
-                    changed |= self.transfer_settings(ui, &mut pick_dir)
-                });
-                section(ui, "Paste to BBS", |ui| changed |= self.paste_settings(ui));
-                section(ui, "Macros", |ui| {
-                    changed |= super::login::macro_settings(ui, &mut self.config.macros)
-                });
-                section(ui, "Notifications", |ui| {
-                    changed |= self.notify_settings(ui)
-                });
-                section(ui, "Session logs", |ui| {
-                    changed |= self.log_settings(ui, &mut pick_log_dir)
-                });
-                ui.add_space(6.0);
-                ui.separator();
-                ui.horizontal(|ui| {
-                    if ui
-                        .button("Reset to defaults")
-                        .on_hover_text("Keeps the address book and keyboard choices")
-                        .clicked()
-                    {
-                        self.reset_settings();
-                        changed = true;
-                    }
-                    ui.weak("Changes are saved immediately.");
-                });
+                // As tall as the window allows, with a scroll bar that
+                // shows there's more below (egui's floating one only
+                // appears on hover).
+                let tall = (ctx.content_rect().height() - 120.0).max(200.0);
+                ui.style_mut().spacing.scroll = egui::style::ScrollStyle::solid();
+                egui::ScrollArea::vertical()
+                    .max_height(tall)
+                    .min_scrolled_height(tall)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        section(ui, "Display", |ui| changed |= self.display_settings(ui));
+                        section(ui, "Machine", |ui| {
+                            pick_font = self.machine_settings(ui, &mut changed)
+                        });
+                        section(ui, "Transfers", |ui| {
+                            changed |= self.transfer_settings(ui, &mut pick_dir)
+                        });
+                        section(ui, "Paste to BBS", |ui| changed |= self.paste_settings(ui));
+                        section(ui, "Macros", |ui| {
+                            changed |= super::login::macro_settings(ui, &mut self.config.macros)
+                        });
+                        section(ui, "Notifications", |ui| {
+                            changed |= self.notify_settings(ui)
+                        });
+                        section(ui, "Session logs", |ui| {
+                            changed |= self.log_settings(ui, &mut pick_log_dir)
+                        });
+                        ui.add_space(6.0);
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            if ui
+                                .button("Reset to defaults")
+                                .on_hover_text("Keeps the address book and keyboard choices")
+                                .clicked()
+                            {
+                                self.reset_settings();
+                                changed = true;
+                            }
+                            ui.weak("Changes are saved immediately.");
+                        });
+                    });
             });
         if changed {
             self.save_config();
@@ -83,6 +91,16 @@ impl App {
             for (value, label) in [("dark", "Dark"), ("light", "Light")] {
                 changed |= ui
                     .radio_value(&mut self.config.theme, value.to_string(), label)
+                    .changed();
+            }
+        });
+        ui.end_row();
+        ui.label("Text size");
+        ui.horizontal(|ui| {
+            for (value, label) in crate::theme::TEXT_SIZES {
+                changed |= ui
+                    .radio_value(&mut self.config.text_size, value, label)
+                    .on_hover_text("Menus and windows; the terminal has its own Scale")
                     .changed();
             }
         });
@@ -152,6 +170,19 @@ impl App {
             }
         });
         ui.end_row();
+        ui.label("");
+        if ui
+            .button("Reset appearance")
+            .on_hover_text(
+                "Theme, text size, scales, CRT look, modem speed, cursor and bell. \
+                 Keeps the address book, folders, transfers, macros and fonts.",
+            )
+            .clicked()
+        {
+            reset_appearance(&mut self.config);
+            changed = true;
+        }
+        ui.end_row();
         changed
     }
 
@@ -199,7 +230,7 @@ impl App {
         ui.label("Log folder");
         ui.horizontal(|ui| {
             ui.label(self.log_dir().display().to_string());
-            if ui.button("Choose").clicked() {
+            if ui.button("Choose…").clicked() {
                 *pick_dir = true;
             }
             if self.config.log_dir.is_some() && ui.button("Use default").clicked() {
@@ -420,7 +451,7 @@ impl App {
             let dir = self.download_dir();
             ui.label(dir.display().to_string())
                 .on_hover_text("Zmodem downloads are saved here, never overwriting a file");
-            if ui.button("Choose").clicked() {
+            if ui.button("Choose…").clicked() {
                 *pick_dir = true;
             }
             if self.config.download_dir.is_some() && ui.button("Use Downloads").clicked() {
@@ -492,6 +523,7 @@ impl App {
         self.config.paste_char_delay_ms = d.paste_char_delay_ms;
         self.config.paste_line_delay_ms = d.paste_line_delay_ms;
         self.config.theme = d.theme;
+        self.config.text_size = d.text_size;
         self.config.cursor_blink = d.cursor_blink;
         self.config.baud = d.baud;
         self.config.crt_scanlines = d.crt_scanlines;
@@ -603,6 +635,22 @@ fn capitalise(s: &str) -> String {
         .map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
+/// Put the look back to how it starts, leaving data and workflow choices
+/// alone.
+fn reset_appearance(config: &mut Config) {
+    let d = Config::default();
+    config.theme = d.theme;
+    config.text_size = d.text_size;
+    config.scale = d.scale;
+    config.scales = d.scales;
+    config.crt_scanlines = d.crt_scanlines;
+    config.crt_glow = d.crt_glow;
+    config.crt_vignette = d.crt_vignette;
+    config.baud = d.baud;
+    config.cursor_blink = d.cursor_blink;
+    config.bell = d.bell;
+}
+
 /// A titled settings section: heading, rule, and a two-column grid whose
 /// label column lines up across sections.
 fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
@@ -614,4 +662,45 @@ fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
         .min_col_width(150.0)
         .spacing([16.0, 8.0])
         .show(ui, add);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reset_appearance_keeps_data_and_workflow() {
+        let mut c = Config {
+            theme: "light".into(),
+            text_size: 130,
+            scale: 5,
+            crt_glow: true,
+            baud: 1200,
+            cursor_blink: false,
+            bell: "off".into(),
+            download_dir: Some(PathBuf::from("/somewhere")),
+            log_sessions: true,
+            fixed_screen: true,
+            ..Config::default()
+        };
+        c.scales.insert("ansi".into(), 3);
+        c.macros = vec!["hello".into()];
+        let book = c.address_book.clone();
+        reset_appearance(&mut c);
+        let d = Config::default();
+        assert_eq!(
+            (c.theme.as_str(), c.text_size, c.scale),
+            (d.theme.as_str(), 100, d.scale)
+        );
+        assert!(c.scales.is_empty() && !c.crt_glow && c.baud == 0);
+        assert_eq!(
+            (c.cursor_blink, c.bell.as_str()),
+            (d.cursor_blink, d.bell.as_str())
+        );
+        // Untouched:
+        assert_eq!(c.download_dir, Some(PathBuf::from("/somewhere")));
+        assert!(c.log_sessions && c.fixed_screen);
+        assert_eq!(c.macros, vec!["hello".to_string()]);
+        assert_eq!(c.address_book, book);
+    }
 }

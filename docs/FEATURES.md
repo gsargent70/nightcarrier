@@ -30,6 +30,9 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 |---|---|---|
 | IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
+| IDEA-33 | A **System** theme that follows the desktop's light or dark setting | From the 2026-12 review (#29). Dark and Light only for now; check that eframe actually reports the system theme under Wayland before offering it |
+| IDEA-34 | A shorter connect timeout (it's 120 s per address) | From the 2026-12 review (#29). A dead board keeps "Connecting…" up for two minutes; Alt+H cancels. Most terminals give up after about 30 s |
+| IDEA-35 | Starter boards for more machines in a new address book | From the 2026-12 review (#29). A new book has four C64 boards only; Import BBS list… covers the rest, but ANSI and Atari newcomers see nothing of theirs |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 
 ---
@@ -178,6 +181,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-10 | Flatpak / Flathub package | M | Done v1.0.3 (#26) | Was IDEA-29. A bundle built from the tarball and checked (installed and run under Xvfb) in release.yml; app id io.github.gsargent70.NightCarrier. Putting it on Flathub (a pull request to flathub/flathub, building from source with vendored crates) is the user\'s decision |
 | SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
 | SET-12 | macOS build | L | Done v1.0.3 (#27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
+| SET-13 | Release review (2026-12): brand colours from the logo, text size, Reset appearance, a notice with Try again when a call fails, Alt+D / Alt+H, Help → Manual, a centred screen, clearer address-book buttons, and Settings that show all their sections | M | Done (unreleased, #29) | Measured first: every view draws in under 3 ms and the first frame comes 80–100 ms after launch, so no speed work. `app.rs` split into `app/transfer.rs`, `files.rs`, `menus.rs` and `control.rs`. egui no longer zooms the window on Ctrl+Plus / Minus / 0 (those keys go to the board) |
 
 ## 9. Test tools (TEST)
 

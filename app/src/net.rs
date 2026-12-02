@@ -81,7 +81,9 @@ impl Connection {
                 let why = match last.map(|e| e.kind()) {
                     Some(io::ErrorKind::TimedOut) => "timeout",
                     Some(io::ErrorKind::ConnectionRefused) => "refused",
-                    _ => "host name",
+                    // No route, network down and the like (a name that
+                    // doesn't resolve fails earlier, as "host name").
+                    _ => "unreachable",
                 };
                 send(NetEvent::Failed(format!("Connection failed ({why})")));
                 return;

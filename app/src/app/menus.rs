@@ -2,17 +2,27 @@
 
 use super::*;
 
+/// The manual, as published with the source.
+const MANUAL_URL: &str = "https://github.com/gsargent70/nightcarrier/blob/main/docs/manual.md";
+
 impl App {
     pub(super) fn menu_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Terminal", |ui| {
-                    if ui.button("Address Book…").clicked() {
+                    if ui
+                        .add(egui::Button::new("Address Book…").shortcut_text("Alt+D"))
+                        .clicked()
+                    {
+                        self.failure = None;
                         self.show_book = true;
                         ui.close();
                     }
                     if ui
-                        .add_enabled(self.session.is_some(), egui::Button::new("Disconnect"))
+                        .add_enabled(
+                            self.session.is_some(),
+                            egui::Button::new("Disconnect").shortcut_text("Alt+H"),
+                        )
                         .clicked()
                     {
                         self.disconnect("Disconnected by user");
@@ -242,6 +252,14 @@ impl App {
                 });
                 ui.menu_button("Help", |ui| {
                     if ui
+                        .button("Manual")
+                        .on_hover_text("The full manual, on GitHub (opens in your browser)")
+                        .clicked()
+                    {
+                        ctx.open_url(egui::OpenUrl::new_tab(MANUAL_URL));
+                        ui.close();
+                    }
+                    if ui
                         .button(format!("Keyboard: {}", self.machine.name()))
                         .clicked()
                     {
@@ -265,11 +283,16 @@ impl App {
                     let g = self.machine.geometry();
                     ui.label(format!("{} {}:{}", self.machine.name(), g.cols, g.rows));
                     ui.separator();
-                    ui.label(format!("Buffer: {}", self.buffer.len()));
+                    ui.label(format!("Buffer: {}", self.buffer.len()))
+                        .on_hover_text("Bytes in the buffer (see the Buffer menu)");
                     ui.separator();
-                    ui.label(format!("Active: {}", self.active.len()));
+                    ui.label(format!("Active: {}", self.active.len()))
+                        .on_hover_text(
+                            "Bytes shown since the last connect: what Buffer → Stash copies",
+                        );
                     ui.separator();
-                    ui.label(format!("Rx: {} | Tx: {}", self.rx, self.tx));
+                    ui.label(format!("Rx: {} | Tx: {}", self.rx, self.tx))
+                        .on_hover_text("Bytes received from and sent to the board");
                     if let Some(s) = &self.session {
                         ui.separator();
                         ui.label(s.line_mode());

@@ -10,6 +10,28 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### SET-13: release review (#29)
+
+The changes were checked by unit tests and with screenshots of the welcome
+screen, address book and Settings on a large window. These still need a
+look by hand:
+
+- [ ] Call a board that doesn't exist (e.g. `nightcarrier nosuchhost.invalid:23`)
+  and one on a closed port (`nightcarrier 127.0.0.1:9`): the notice reads
+  well, **Try again** calls again, **Address Book…** opens the book.
+- [ ] Alt+D opens the address book and Alt+H hangs up, on a C64 board and an
+  ANSI board (check neither key reaches the board).
+- [ ] Ctrl+Minus and Ctrl+Plus on a board: the window doesn't zoom.
+- [ ] **Light** theme: the address book, Settings and the failure notice
+  look right (teal main buttons, lilac selections).
+- [ ] **Text size** Large and Larger: nothing clipped in the menus, the
+  address book, Settings or the entry editor.
+- [ ] A small window (e.g. 800 × 600): Settings scrolls with a visible
+  bar; the address book still fits.
+- [ ] **Reset appearance** puts the look back and leaves the download
+  folder, macros and address book alone.
+- [ ] **Help → Manual** opens the manual in the browser.
+
 ### CONN-06: SSH (#11, v1.0.3)
 
 - [ ] Connect over SSH to a board where you have an account (Synchronet or

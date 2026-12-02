@@ -30,6 +30,7 @@ mod secrets;
 mod session_log;
 mod snapshot;
 mod ssh;
+mod theme;
 mod watch;
 
 fn main() -> eframe::Result {

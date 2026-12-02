@@ -11,18 +11,24 @@ For what each machine's screen does in detail, see the machine notes:
 ## Getting started
 
 - Start NightCarrier from your app menu, or run `nightcarrier`.
-- **Terminal → Address Book…** lists your BBSes. Pick one and **Connect**
-  (or double-click it). **Quick connect** dials a host and port without
-  saving an entry.
+- **Terminal → Address Book…** (Alt+D) lists your BBSes. Pick one and
+  **Connect** (or double-click it). **Quick connect** dials a host and port
+  without saving an entry. **Terminal → Disconnect** (Alt+H) hangs up, or
+  stops a call that's still connecting.
+- If a call doesn't get through, a notice says why (the address wasn't
+  found, the board didn't answer, or it isn't taking calls on that port)
+  and offers **Try again**.
 - From the command line: `nightcarrier host:port` connects straight away
   (raw), `nightcarrier telnet://host:port` uses Telnet,
   `nightcarrier ssh://user@host:port` uses SSH, and
   `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
   entry has the same host and port, its machine and colours are used.
 - Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
-  80 columns), C128 (80 columns), Atari 8-bit, Apple II (40 or 80
-  columns), ANSI / PC, Amiga ANSI or Viewdata. The menus, keys, colours and fonts follow the machine.
-- **Help → Keyboard** lists the current machine's keys.
+  80 columns), C128 (80 columns), Atari 8-bit, Atari ST, Apple II (40 or
+  80 columns), MSX (40 or 80 columns), CP/M, VT52, ANSI / PC, Amiga ANSI or
+  Viewdata. The menus, keys, colours and fonts follow the machine.
+- **Help → Keyboard** lists the current machine's keys, and **Help →
+  Manual** opens this manual.
 
 ## Fonts
 
@@ -457,7 +463,7 @@ status bar says which one it was waiting for.
 
 ### Importing a public BBS list
 
-**Import list…** under the list adds boards from a BBS list in SyncTERM's
+**Import BBS list…** under the list adds boards from a BBS list in SyncTERM's
 dialing-directory format (`syncterm.lst`). To use the
 [Telnet BBS Guide](https://www.telnetbbsguide.com/)'s list, download its
 monthly zip, unzip it, and choose the `syncterm.lst` inside. SyncTERM's own
@@ -483,8 +489,8 @@ stray characters when you connect, edit it and turn **Telnet** off.
 
 ### Board status
 
-**Check** under the list checks every board in the address book; **Check**
-next to an entry's Connect button checks just that one. NightCarrier opens a
+**Check all** under the list checks every board in the address book;
+**Check** next to an entry's Connect button checks just that one. NightCarrier opens a
 connection to each board and hangs up at once, without sending anything,
 eight boards at a time, waiting up to 8 seconds for each. A dot in front of
 each name then shows the result: green if the board answered, red if it
@@ -501,7 +507,7 @@ in the settings file, not in the entry, so exported entries don't change.
 
 - **Buffer → Load… / Save…** loads a PETSCII `.seq` file into the Buffer (then
   *Replay* it), or saves the Buffer, e.g. after *Stash*, to a file.
-- **Address Book → Export** writes entries to a file:
+- **Address Book → Export…** writes entries to a file:
   - **This entry…**: the selected entry. A C64 entry is saved as a
     `.ccgbbs` file by default, a format other C64 terminal programs use
     too (imported C64 entries are written back out byte for byte). Other
@@ -511,7 +517,7 @@ in the settings file, not in the entry, so exported entries don't change.
     such as all your Apple II boards, as one `.ncbook` file.
   - **The whole address book…**: every entry, as one `.ncbook` file. Use it
     to back up the address book or move it to another computer.
-- **Address Book → Import** reads an `.ncbook` file or a `.ccgbbs` entry
+- **Address Book → Import file…** reads an `.ncbook` file or a `.ccgbbs` entry
   and adds its boards to the end of the address book. Boards already in the
   book (the same address and port) are left out, so importing the same file
   twice adds nothing; the status bar says how many were added and skipped.
@@ -531,8 +537,13 @@ machine at a time, starting with the one in use; pick another from **Settings
 for**. Changes apply and save immediately; **Reset to defaults** keeps the
 address book and keyboard choices.
 
-**Theme** switches the interface between egui's Dark (the default) and
-Light looks. The terminal itself always uses the machine's own colours.
+**Theme** switches the interface between Dark (the default) and Light,
+both in the logo's colours. **Text size** makes menus and windows Large or
+Larger; the terminal has its own **Scale**. The terminal itself always
+uses the machine's own colours. **Reset appearance** puts the theme, text
+size, scales, CRT look, modem speed, cursor and bell back as they started,
+and keeps everything else (address book, folders, transfers, macros,
+fonts).
 
 **CRT look**: **Scanlines** (dark lines between pixel rows, from 2× up),
 **Glow** (a soft halo around text, like phosphor) and **Darker edges**

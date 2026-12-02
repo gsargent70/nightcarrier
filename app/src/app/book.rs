@@ -407,7 +407,7 @@ impl App {
                 if ui
                     .add_enabled(
                         !self.probe.busy() && !self.config.address_book.is_empty(),
-                        egui::Button::new("Check"),
+                        egui::Button::new("Check all"),
                     )
                     .on_hover_text("Check which boards answer (connects and hangs up at once)")
                     .clicked()
@@ -415,7 +415,7 @@ impl App {
                     *check = Some(None);
                 }
                 if ui
-                    .add_enabled(free, egui::Button::new("Import"))
+                    .add_enabled(free, egui::Button::new("Import file…"))
                     .on_hover_text(
                         "Add the boards in an address-book file (.ncbook) or a \
                          .ccgbbs entry, leaving out boards already in the book",
@@ -431,7 +431,7 @@ impl App {
                     .map(|e| machines::resolve(&e.machine));
                 let any = !self.config.address_book.is_empty();
                 ui.add_enabled_ui(free && any, |ui| {
-                    ui.menu_button("Export", |ui| {
+                    ui.menu_button("Export…", |ui| {
                         if ui
                             .add_enabled(has, egui::Button::new("This entry…"))
                             .clicked()
@@ -454,7 +454,7 @@ impl App {
                     });
                 });
                 if ui
-                    .add_enabled(free, egui::Button::new("Import list…"))
+                    .add_enabled(free, egui::Button::new("Import BBS list…"))
                     .on_hover_text(
                         "Add boards from a public BBS list in SyncTERM's format \
                          (syncterm.lst), such as the Telnet BBS Guide's",
@@ -529,7 +529,7 @@ impl App {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.button("Connect").clicked() {
+                if crate::theme::primary(ui, true, "Connect").clicked() {
                     *connect_to = Some(e.clone());
                 }
                 if ui.button("Edit").clicked() {
@@ -547,7 +547,12 @@ impl App {
                 }
             });
         } else {
-            ui.label("The address book is empty. Use New or Import.");
+            ui.label("The address book is empty.");
+            ui.weak(
+                "Add a board with New, use Quick connect below, or fill the book \
+                 from a public list with Import BBS list… (the Telnet BBS Guide \
+                 lists hundreds).",
+            );
         }
         ui.add_space(10.0);
         ui.separator();
@@ -597,8 +602,18 @@ impl App {
                 }
             });
         ui.add_space(6.0);
-        if ui.button("Connect").clicked()
-            && let Ok(port) = self.manual_port.trim().parse()
+        let port = self
+            .manual_port
+            .trim()
+            .parse::<u16>()
+            .ok()
+            .filter(|&p| p > 0);
+        let ready = port.is_some() && !self.manual_host.trim().is_empty();
+        if ui
+            .add_enabled(ready, egui::Button::new("Connect"))
+            .on_disabled_hover_text("Type the board's host name and port first")
+            .clicked()
+            && let Some(port) = port
         {
             let host = self.manual_host.trim().to_string();
             let mut entry = Entry::new(&host, &host, port);
@@ -745,7 +760,7 @@ impl App {
             ui.colored_label(Color32::from_rgb(0xE0, 0x60, 0x60), err);
         }
         ui.horizontal(|ui| {
-            save = ui.button("Save").clicked();
+            save = crate::theme::primary(ui, true, "Save").clicked();
             save_connect = ui.button("Save & Connect").clicked();
             cancel = ui.button("Cancel").clicked();
         });

@@ -3,6 +3,30 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- When a call doesn't get through, a notice says why in plain words (the
+  address wasn't found, the board didn't answer, or it isn't taking calls
+  on that port) with **Try again** and **Address Book**.
+- New shortcuts: **Alt+D** opens the address book, **Alt+H** hangs up (or
+  stops a call that's still connecting).
+- **Help → Manual** opens the manual.
+- A new look in the logo's colours: night-blue panels, magenta selections
+  and a mint button for the main action on each screen.
+- Settings → Display → **Text size** (Normal, Large, Larger) for menus and
+  windows, and **Reset appearance**, which puts the look back without
+  touching the address book, folders, transfers, macros or fonts.
+- The terminal sits in the middle of the window when it's narrower.
+- Settings is as tall as the window, with a visible scroll bar, so the
+  Paste, Macros, Notifications and Session logs sections are easy to find.
+- Address book: **Check all**, **Import file…**, **Export…** and **Import
+  BBS list…** say what they do; Quick connect's **Connect** waits for a
+  host name and port.
+- Ctrl+Minus and Ctrl+Plus no longer shrink or grow the whole window
+  while they're also sent to the board.
+- The welcome screen lists the first keys to know, without the stray line
+  above it.
+
 ## 1.0.3 — 2026-12-01
 
 - An experimental macOS build with each release (a universal app for Apple
