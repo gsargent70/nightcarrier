@@ -34,6 +34,28 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-34 | A shorter connect timeout (it's 120 s per address) | From the 2026-12 review (#29). A dead board keeps "Connecting…" up for two minutes; Alt+H cancels. Most terminals give up after about 30 s |
 | IDEA-35 | Starter boards for more machines in a new address book | From the 2026-12 review (#29). A new book has four C64 boards only; Import BBS list… covers the rest, but ANSI and Atari newcomers see nothing of theirs |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
+| IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
+| IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
+| IDEA-38 | Redial queue: tick several boards and dial them in turn until one answers | As in the dialing directories of the era; for single-node boards that are often busy. Builds on BOOK-12's check |
+| IDEA-39 | Telnet over TLS (telnets, usually port 992) | Synchronet and others offer it. Needs a TLS library; trust on first use like SSH host keys |
+| IDEA-40 | WebSocket connections, for boards that now only open a web port (fTelnet) | `ws://` / `wss://` addresses in an entry |
+| IDEA-41 | Bigger ANSI screens per entry (80×50, 132×25, 132×37), reported to the board through NAWS | Synchronet and Mystic adapt their menus to the size the terminal reports |
+| IDEA-42 | SyncTERM (CTerm) extensions: switching fonts by escape sequence, and its other ANSI additions | Many Synchronet boards pick fonts (Topaz, PETSCII, Atari) this way. ANSI music is MACH-21 |
+| IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
+| IDEA-44 | Notes per address-book entry (sysop, login hints, doors worth trying) | Shown in the book and as a tooltip in the list |
+| IDEA-45 | An online timer in the status bar, and call statistics per board (number of calls, total time) | Builds on BOOK-12's last-called times |
+| IDEA-46 | Keep entries' previews up to date: offer to use the screen before hanging up as the entry's screenshot | BOOK-05 is by hand today; ask once per board |
+| IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
+| IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
+| IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
+| IDEA-50 | Full screen (F11), hiding the menu and status bars | For door games and the CRT look |
+| IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33 |
+| IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy) |
+| IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks |
+| IDEA-54 | Say when a new release is out (opt-in) | Off by default; one request to GitHub's releases, nothing else sent |
+| IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
+| IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
+| IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
 
 ---
 
