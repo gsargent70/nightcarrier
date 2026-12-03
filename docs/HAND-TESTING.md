@@ -10,6 +10,29 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### CONN-09, BOOK-14, TERM-21: dial queue, notes, full screen (#30)
+
+Checked through the test socket against local boards that refuse, say
+"all nodes busy" and hang up, or answer; notes saved and reloaded; full
+screen on Hyprland. These still need a look by hand:
+
+- [ ] **Dial queue…** with two or three real boards: the status bar
+      follows along, a busy board is skipped, and it stops on the one
+      that answers. Leave NightCarrier in the background: a notification
+      says which board answered.
+- [ ] **Alt+H** stops the queue while it's calling and while it waits
+      between rounds.
+- [ ] **Keep trying** on the failed-call notice redials that board.
+- [ ] A board whose "busy" message comes more than 10 seconds after
+      answering (or one that answers slowly over SSH): does the queue
+      stop on it as expected?
+- [ ] **My notes**: type some in the editor, then open **Board notes…**
+      during a call and add a line; quit and restart, and they're still
+      there.
+- [ ] **F11** on a C64 board and an ANSI board: the bars hide, typing
+      still goes to the board, F11 brings them back. Try it on Windows
+      and X11 too.
+
 ### SET-13: release review (#29)
 
 The changes were checked by unit tests and with screenshots of the welcome

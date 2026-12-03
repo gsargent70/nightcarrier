@@ -17,7 +17,11 @@ For what each machine's screen does in detail, see the machine notes:
   stops a call that's still connecting.
 - If a call doesn't get through, a notice says why (the address wasn't
   found, the board didn't answer, or it isn't taking calls on that port)
-  and offers **Try again**.
+  and offers **Try again**, or **Keep trying** to redial until it answers.
+- Busy board? **Terminal → Dial queue…** calls several boards in turn
+  until one answers (see [Dial queue](#dial-queue)).
+- **F11** (or **View → Full screen**) fills the screen with the terminal,
+  hiding the menu and status bars; F11 again brings them back.
 - From the command line: `nightcarrier host:port` connects straight away
   (raw), `nightcarrier telnet://host:port` uses Telnet,
   `nightcarrier ssh://user@host:port` uses SSH, and
@@ -422,6 +426,8 @@ Terminal → Address Book… lists your BBSes:
 
 The editor covers:
 - name, address, port and description
+- **My notes**: your own notes on the board, such as your handle, login
+  hints or doors worth trying (see [Notes](#notes))
 - machine (switching it resets the colours to that machine's defaults)
 - background and text colour, with a preview. The C64 shows its 16
   colours; the Atari's background opens a 16 hue × 8 luminance grid, and its
@@ -430,7 +436,7 @@ The editor covers:
 
 The list is grouped by machine (Commodore 64, Atari 8-bit, …) under
 collapsible headings with a count; **Up / Down** move an entry within its
-group. Type in **Filter…** to narrow it by name, address or description;
+group. Type in **Filter…** to narrow it by name, address, description or notes;
 groups with matches open automatically. Quick connect has its own machine choice.
 - local echo
 - a **screenshot**: *Use current screen* stores the terminal's visible 40×25
@@ -503,6 +509,39 @@ The details also show when you **last called** each board ("3 hours ago",
 made, by address and port, so it survives editing the entry, and it's kept
 in the settings file, not in the entry, so exported entries don't change.
 
+### Notes
+
+**My notes** in the editor is for you: your handle on the board, login
+hints, which doors are worth a try. Notes show in the entry's details and
+when you hover over its name in the list. During a call, **Terminal →
+Board notes…** (or **Notes** in the status bar) opens them beside the
+terminal to read or add to; they're saved when you click away or close
+the window. Notes are part of the entry, so they go with it when you
+export it: leave out anything private before sharing an address-book file.
+
+The **Description** says what the board is, and lists you import fill it
+in; notes are never touched by an import.
+
+### Dial queue
+
+Many boards have only a node or two, and they're often busy. The dial
+queue calls for you: **Dial queue…** under the address book's list (or in
+the Terminal menu) opens a list of your boards. Tick the ones to call
+(**Filter…** and **Tick all shown** help with a long book), then **Dial**.
+
+NightCarrier calls each board in turn and stops at the first one that
+answers. A board counts as not answering if it doesn't connect within 30
+seconds, refuses the call, or hangs up within 10 seconds of answering (the
+"all nodes are busy" message). After the last board, it waits (**Wait
+between rounds**, 30 seconds unless you change it) and starts again from the
+top, up to **Tries per board** times (10 unless you change it). The status
+bar shows which board it's calling and the round; **Alt+H** stops it, and
+so does connecting to a board yourself. If NightCarrier is in the
+background when a board answers, a desktop notification says which.
+
+To redial a single board, use **Keep trying** on the notice that appears
+when a call doesn't get through.
+
 ## Buffer and address book files
 
 - **Buffer → Load… / Save…** loads a PETSCII `.seq` file into the Buffer (then
@@ -557,6 +596,12 @@ speed.
 
 **Scale**: each machine can be shown at 1×, 2×, 3×, 4×, 5× or 8× (View
 menu or Settings), for small screens on large monitors.
+
+**Full screen**: **F11** or **View → Full screen** fills the screen with
+the terminal and hides the menu and status bars (the status bar comes back
+while a transfer or dial queue is running). The keyboard shortcuts still
+work, so Alt+D opens the address book and Alt+H hangs up. F11 again leaves
+full screen. A larger **Scale** makes the most of it.
 
 **Cursor**: the cursor blinks unless you untick **Blinking**. It stays
 visible while text arrives or you type, and starts blinking again

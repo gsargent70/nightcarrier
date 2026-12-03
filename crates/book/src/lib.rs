@@ -34,6 +34,18 @@ fn text_size_default() -> u16 {
 fn is_text_size_default(n: &u16) -> bool {
     *n == 100
 }
+fn dial_rounds_default() -> u8 {
+    10
+}
+fn is_dial_rounds_default(n: &u8) -> bool {
+    *n == dial_rounds_default()
+}
+fn dial_pause_default() -> u16 {
+    30
+}
+fn is_dial_pause_default(n: &u16) -> bool {
+    *n == dial_pause_default()
+}
 fn is_c64(m: &str) -> bool {
     m == "c64"
 }
@@ -98,6 +110,12 @@ pub struct Entry {
     /// never in this file. NightCarrier's own field; written only when true.
     #[serde(default, skip_serializing_if = "is_false")]
     pub login_keyring: bool,
+    /// The user's own notes on the board (their handle, login hints,
+    /// doors worth trying), unlike `description`, which describes the
+    /// board and comes from lists. NightCarrier's own field; written only
+    /// when set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
 }
 
 /// One auto-login step: when `wait` appears (ignoring case, colours and
@@ -171,6 +189,7 @@ impl Entry {
             login_user: String::new(),
             login_steps: Vec::new(),
             login_keyring: false,
+            notes: String::new(),
         }
     }
 
@@ -359,6 +378,18 @@ pub struct Config {
         skip_serializing_if = "is_text_size_default"
     )]
     pub text_size: u16,
+    /// Dial queue: how many times to go round the boards before giving up.
+    #[serde(
+        default = "dial_rounds_default",
+        skip_serializing_if = "is_dial_rounds_default"
+    )]
+    pub dial_rounds: u8,
+    /// Dial queue: seconds to wait between rounds.
+    #[serde(
+        default = "dial_pause_default",
+        skip_serializing_if = "is_dial_pause_default"
+    )]
+    pub dial_pause: u16,
     /// The window's inner size in points when NightCarrier last closed
     /// (TERM-13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -503,6 +534,8 @@ impl Default for Config {
             paste_line_delay_ms: paste_line_delay_default(),
             theme: theme_default(),
             text_size: text_size_default(),
+            dial_rounds: dial_rounds_default(),
+            dial_pause: dial_pause_default(),
             macros: Vec::new(),
             notify_downloads: true,
             notify_words: String::new(),
@@ -705,6 +738,29 @@ mod tests {
         c.text_size = 130;
         let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(back.text_size, 130);
+    }
+
+    /// Notes and the dial queue's settings are written only when set, so
+    /// older files and entries load and save as they were.
+    #[test]
+    fn notes_and_dial_settings_default_and_round_trip() {
+        let old: Config = serde_json::from_str(r#"{"version":1}"#).unwrap();
+        assert_eq!((old.dial_rounds, old.dial_pause), (10, 30));
+        let json = serde_json::to_string(&old).unwrap();
+        assert!(!json.contains("dialRounds") && !json.contains("dialPause"));
+        let mut c = old;
+        c.dial_rounds = 3;
+        c.dial_pause = 60;
+        let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!((back.dial_rounds, back.dial_pause), (3, 60));
+
+        let e: Entry = serde_json::from_str(SAMPLE).unwrap();
+        assert_eq!(e.notes, "");
+        assert!(!serde_json::to_string(&e).unwrap().contains("notes"));
+        let mut e = e;
+        e.notes = "Handle: NIGHTOWL. Try the trivia door.".into();
+        let back: Entry = serde_json::from_str(&serde_json::to_string(&e).unwrap()).unwrap();
+        assert_eq!(back.notes, e.notes);
     }
 
     const SAMPLE: &str = r#"{"addressBookEntry":"1","name":"Test","description":"d","address":"bbs.example.org","port":6400,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"DQ0OkpsgIA=="}"#;

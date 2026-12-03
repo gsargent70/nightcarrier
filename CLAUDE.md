@@ -112,7 +112,9 @@ first machine profile. Private notes that must stay out of the repo are in
   answers its commands. `app.rs` holds the session and the frame loop;
   `app/transfer.rs` the file transfers, `app/files.rs` the file dialogs,
   `app/menus.rs` the menu and status bars, `app/book.rs` and
-  `app/settings.rs` their windows. `net.rs` runs raw TCP
+  `app/settings.rs` their windows, `app/failure.rs` the failed-call notice,
+  `app/dial.rs` the dial queue (a pure state machine plus its window) and
+  `app/notes.rs` the board-notes window. `net.rs` runs raw TCP
   and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
   the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys and
   logins. SSH tests run against an in-process russh server.

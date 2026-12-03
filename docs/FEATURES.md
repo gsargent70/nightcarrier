@@ -36,19 +36,16 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
-| IDEA-38 | Redial queue: tick several boards and dial them in turn until one answers | As in the dialing directories of the era; for single-node boards that are often busy. Builds on BOOK-12's check |
 | IDEA-39 | Telnet over TLS (telnets, usually port 992) | Synchronet and others offer it. Needs a TLS library; trust on first use like SSH host keys |
 | IDEA-40 | WebSocket connections, for boards that now only open a web port (fTelnet) | `ws://` / `wss://` addresses in an entry |
 | IDEA-41 | Bigger ANSI screens per entry (80×50, 132×25, 132×37), reported to the board through NAWS | Synchronet and Mystic adapt their menus to the size the terminal reports |
 | IDEA-42 | SyncTERM (CTerm) extensions: switching fonts by escape sequence, and its other ANSI additions | Many Synchronet boards pick fonts (Topaz, PETSCII, Atari) this way. ANSI music is MACH-21 |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
-| IDEA-44 | Notes per address-book entry (sysop, login hints, doors worth trying) | Shown in the book and as a tooltip in the list |
 | IDEA-45 | An online timer in the status bar, and call statistics per board (number of calls, total time) | Builds on BOOK-12's last-called times |
 | IDEA-46 | Keep entries' previews up to date: offer to use the screen before hanging up as the entry's screenshot | BOOK-05 is by hand today; ask once per board |
 | IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
-| IDEA-50 | Full screen (F11), hiding the menu and status bars | For door games and the CRT look |
 | IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33 |
 | IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy) |
 | IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks |
@@ -102,6 +99,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-06 | SSH connections (many Synchronet and Mystic boards offer SSH) | M | Done v1.0.3 (#11) | Was IDEA-20. russh (ring); host keys trusted on first use; password asked, never stored |
 | CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
 | CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Done v1.0.3 (#18) | Was IDEA-24. `keyring` 4 (zbus Secret Service on Linux, Credential Manager on Windows), on background threads; moved when an entry's address or user changes, deleted with the entry |
+| CONN-09 | Dial queue: call ticked boards in turn until one answers, for a number of rounds with a pause between; **Keep trying** on the failed-call notice redials one board | S | Done (unreleased, #30) | Was IDEA-38. 30 s per call; a hang-up within 10 s of answering counts as busy; Alt+H or calling a board by hand stops it; a notification when one answers. Checked live against local refusing, busy and answering boards |
 
 ## 3. Address book (BOOK)
 
@@ -120,6 +118,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-11 | Export a whole machine group, or the entire address book, to one file, and import such a file (adding its entries, without duplicates) | M | Done v1.0.3 (#14) | Uses BOOK-10's format. Requested 2026-11-27. Duplicates are boards with the same address and port; incomplete entries are skipped too |
 | BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Done v1.0.3 (#9) | Was IDEA-22. Connects and hangs up at once; last-called times are kept in the config, by host and port |
 | BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Done v1.0.3 (#10) | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
+| BOOK-14 | My notes per entry (handle, login hints, doors), separate from the description that lists fill in: in the details, the list's hover text and the filter, and in a window beside the terminal during a call | S | Done (unreleased, #30) | Was IDEA-44. `notes` in the entry, written only when set; exported with the entry |
 
 ## 4. Terminal display (TERM)
 
@@ -145,6 +144,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-18 | CRT look: optional scanlines, glow and screen curvature | M | Done v1.0.3 (#25) | Was IDEA-16. Scanlines, glow and a vignette, each a Settings checkbox; real curvature needs a shader (IDEA-32) |
 | TERM-19 | Several sessions at once, in tabs | L | Idea | Was IDEA-25. |
 | TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done v1.0.3 (#18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
+| TERM-21 | Full screen (F11, View → Full screen), hiding the menu and status bars | S | Done (unreleased, #30) | Was IDEA-50. The status bar comes back during a transfer or dial queue; a reminder of F11 for 4 s; the saved window size ignores full screen. Checked on Hyprland |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 

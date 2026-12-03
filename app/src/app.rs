@@ -23,6 +23,7 @@ use failure::Failure;
 
 mod book;
 mod control;
+mod dial;
 mod drop;
 mod failure;
 mod files;
@@ -30,6 +31,7 @@ mod find;
 mod import;
 mod login;
 mod menus;
+mod notes;
 mod select;
 mod settings;
 mod ssh_prompt;
@@ -179,6 +181,15 @@ pub struct App {
     failure: Option<Failure>,
     /// The entry of the latest connection, for Try again.
     last_entry: Option<Entry>,
+    /// Boards being called in turn until one answers.
+    dial: Option<dial::DialQueue>,
+    /// The dial queue's setup window, while open.
+    dial_setup: Option<dial::DialSetup>,
+    /// The board-notes window is open, and its notes have unsaved changes.
+    show_notes: bool,
+    notes_dirty: bool,
+    /// Show "F11 leaves full screen" until then.
+    fullscreen_hint: Option<Instant>,
     /// Why the last font file chosen in Settings was refused, per machine.
     font_errors: HashMap<String, String>,
     /// Fonts of machines that aren't loaded, for the Settings window.
@@ -234,6 +245,8 @@ const CURSOR_BLINK: Duration = Duration::from_millis(400);
 const BELL_FLASH: Duration = Duration::from_millis(150);
 /// The window size is saved once it has been still this long.
 const WINDOW_SETTLE: Duration = Duration::from_secs(1);
+/// How long the "F11 leaves full screen" reminder stays up.
+const FULLSCREEN_HINT: Duration = Duration::from_secs(4);
 
 const BANNER: &[u8] = b"\x0e\x9b\x12                                        \x92\
 \x05  nIGHTcARRIER\x9b  -  \x9frETRO\x9b bbs TERMINAL\r\
@@ -315,6 +328,11 @@ impl App {
             applied_text_size: None,
             failure: None,
             last_entry: None,
+            dial: None,
+            dial_setup: None,
+            show_notes: false,
+            notes_dirty: false,
+            fullscreen_hint: None,
             font_errors: HashMap::new(),
             font_cache: HashMap::new(),
             paste: None,
@@ -404,6 +422,9 @@ impl App {
     // ------------------------------------------------------------ session
 
     fn connect(&mut self, ctx: &egui::Context, entry: Entry) {
+        // Calling a board by hand ends a dial queue (the queue's own calls
+        // put it back).
+        self.dial = None;
         self.disconnect("");
         self.replay = None;
         self.failure = None;
@@ -878,17 +899,59 @@ impl App {
                 self.failure = None;
                 self.show_book = true;
             }
-            egui::Key::H => {
-                if self.session.is_some() {
-                    self.disconnect("Disconnected by user");
-                }
-            }
+            egui::Key::H => self.hang_up(),
             k => {
                 if let Some(n) = login::macro_for_key(k) {
                     self.run_macro(n);
                 }
             }
         }
+    }
+
+    /// Alt+H: hang up, and stop a dial queue.
+    fn hang_up(&mut self) {
+        let queue = self.stop_dial();
+        if self.session.is_some() {
+            self.disconnect(if queue {
+                "Disconnected by user; dial queue stopped"
+            } else {
+                "Disconnected by user"
+            });
+        } else if queue {
+            self.status = "Dial queue stopped.".into();
+        }
+    }
+
+    /// F11: full screen on or off. The menu and status bars hide while
+    /// it's on.
+    fn toggle_fullscreen(&mut self, ctx: &egui::Context) {
+        let full = is_fullscreen(ctx);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
+        self.fullscreen_hint = (!full).then(|| Instant::now() + FULLSCREEN_HINT);
+    }
+
+    /// A reminder of how to leave full screen, for a moment after entering.
+    fn fullscreen_hint(&mut self, ctx: &egui::Context) {
+        let Some(until) = self.fullscreen_hint else {
+            return;
+        };
+        let now = Instant::now();
+        // The window manager takes a moment to report full screen.
+        let shown_for = FULLSCREEN_HINT.saturating_sub(until.saturating_duration_since(now));
+        let left = !is_fullscreen(ctx) && shown_for > Duration::from_secs(1);
+        if now >= until || left {
+            self.fullscreen_hint = None;
+            return;
+        }
+        egui::Area::new(egui::Id::new("fullscreen-hint"))
+            .anchor(egui::Align2::CENTER_TOP, vec2(0.0, 16.0))
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.label("Full screen: F11 leaves it. Alt+D opens the address book.");
+                });
+            });
+        ctx.request_repaint_after(until - now);
     }
 
     // -------------------------------------------------------------- paste
@@ -1089,8 +1152,10 @@ impl App {
             return;
         }
         let size = [size.x.round(), size.y.round()];
-        // While maximised, keep the size to come back to.
-        let changed = if maximized {
+        // While maximised or full screen, keep the size to come back to.
+        let changed = if is_fullscreen(ctx) {
+            false
+        } else if maximized {
             !self.config.window_maximized
         } else {
             self.config.window_maximized || self.config.window_size != Some(size)
@@ -1319,6 +1384,7 @@ impl eframe::App for App {
             self.applied_text_size = Some(self.config.text_size);
         }
         self.poll_network();
+        self.step_dial(ctx);
         self.probe.poll();
         #[cfg(feature = "test-control")]
         self.poll_control();
@@ -1342,7 +1408,12 @@ impl eframe::App for App {
             || self.import.is_some()
             || self.prompt.is_some()
             || self.dropped_file.is_some()
-            || self.failure.is_some();
+            || self.failure.is_some()
+            || self.dial_setup.is_some();
+        // Full screen works everywhere; no machine uses F11.
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F11)) {
+            self.toggle_fullscreen(ctx);
+        }
         if self.show_keys {
             self.keys_window(ctx);
         }
@@ -1350,8 +1421,15 @@ impl eframe::App for App {
             self.handle_keys(ctx);
         }
         let texture = self.texture(ctx);
-        self.menu_bar(ctx);
-        self.status_bar(ctx);
+        // Full screen hides the bars, except the status bar while a
+        // transfer or dial queue has news.
+        let full = is_fullscreen(ctx);
+        if !full {
+            self.menu_bar(ctx);
+        }
+        if !full || self.transfer.is_some() || self.dial.is_some() {
+            self.status_bar(ctx);
+        }
         if self.show_book {
             self.address_book(ctx, texture.as_ref());
         }
@@ -1361,6 +1439,9 @@ impl eframe::App for App {
         self.prompt_window(ctx);
         self.drop_window(ctx);
         self.failure_window(ctx);
+        self.dial_window(ctx);
+        self.notes_window(ctx);
+        self.fullscreen_hint(ctx);
         if self.show_about {
             self.about(ctx);
         }
@@ -1369,6 +1450,11 @@ impl eframe::App for App {
         }
         self.terminal(ctx, texture.as_ref());
     }
+}
+
+/// Is the window full screen (F11)?
+fn is_fullscreen(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.viewport().fullscreen.unwrap_or(false))
 }
 
 /// egui options that a terminal needs.

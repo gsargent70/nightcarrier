@@ -46,6 +46,7 @@ impl App {
         let text = explain(&f.why, &host, port);
         let detail = format!("{host}:{port} · {}", f.why);
         let mut action = None;
+        let mut keep_trying = false;
         let mut open = true;
         egui::Window::new("Couldn't connect")
             .open(&mut open)
@@ -64,6 +65,13 @@ impl App {
                     if crate::theme::primary(ui, true, "Try again").clicked() {
                         action = Some(true);
                     }
+                    if ui
+                        .button("Keep trying")
+                        .on_hover_text("Call again and again until it answers (a dial queue)")
+                        .clicked()
+                    {
+                        keep_trying = true;
+                    }
                     if ui.button("Address Book…").clicked() {
                         action = Some(false);
                     }
@@ -74,6 +82,9 @@ impl App {
             });
         if !open {
             self.failure = None;
+        }
+        if keep_trying && let Some(f) = self.failure.take() {
+            self.start_dial(ctx, vec![f.entry]);
         }
         match action {
             Some(true) => {

@@ -5,6 +5,17 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Dial queue** (Terminal → Dial queue…, or under the address book's
+  list): tick several boards and NightCarrier calls them in turn until one
+  answers, counting "all nodes busy" hang-ups as no answer, for as many
+  rounds as you choose. **Keep trying** on the failed-call notice redials
+  one board the same way.
+- **My notes** on each address-book entry, for your handle, login hints and
+  favourite doors: shown in the details and the list, searched by the
+  filter, and open beside the terminal during a call (Terminal → Board
+  notes…, or Notes in the status bar).
+- **Full screen** with F11 (or View → Full screen), hiding the menu and
+  status bars.
 - When a call doesn't get through, a notice says why in plain words (the
   address wasn't found, the board didn't answer, or it isn't taking calls
   on that port) with **Try again** and **Address Book**.

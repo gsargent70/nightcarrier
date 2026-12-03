@@ -82,6 +82,7 @@ impl App {
             "address" => e.address = value.into(),
             "port" => edit.port = value.into(),
             "description" => e.description = value.into(),
+            "notes" => e.notes = value.into(),
             "foreground" => e.foreground = colour(value)?,
             "background" => e.background = colour(value)?,
             "echo" => e.echo = value == "true" || value == "1",
@@ -197,6 +198,7 @@ impl App {
         let mut connect_to = None;
         let mut book_dialog = None;
         let mut check = None;
+        let mut dial = false;
         let editing = self.edit.is_some();
         egui::Window::new("Address Book")
             .open(&mut open)
@@ -218,7 +220,13 @@ impl App {
                         ui.add_enabled_ui(
                             !editing && self.confirm.is_none() && self.import.is_none(),
                             |ui| {
-                                self.book_list(ui, &mut connect_to, &mut book_dialog, &mut check);
+                                self.book_list(
+                                    ui,
+                                    &mut connect_to,
+                                    &mut book_dialog,
+                                    &mut check,
+                                    &mut dial,
+                                );
                             },
                         );
                     });
@@ -254,6 +262,9 @@ impl App {
         if let Some(only) = check {
             self.check_boards(only);
         }
+        if dial {
+            self.open_dial_setup();
+        }
         if let Some(e) = connect_to {
             self.show_book = false;
             self.connect(ctx, e);
@@ -266,6 +277,7 @@ impl App {
         connect_to: &mut Option<Entry>,
         book_dialog: &mut Option<Purpose>,
         check: &mut Option<Option<usize>>,
+        dial: &mut bool,
     ) {
         ui.vertical(|ui| {
             ui.add(
@@ -357,10 +369,16 @@ impl App {
                                                 )
                                             })
                                             .inner;
-                                        let resp = if resp.rect.width() >= max_w - 1.0 {
-                                            resp.on_hover_text(&e.name)
-                                        } else {
-                                            resp
+                                        let cut = resp.rect.width() >= max_w - 1.0;
+                                        let hover = match (cut, e.notes.trim()) {
+                                            (false, "") => None,
+                                            (true, "") => Some(e.name.clone()),
+                                            (false, notes) => Some(notes.to_string()),
+                                            (true, notes) => Some(format!("{}\n\n{notes}", e.name)),
+                                        };
+                                        let resp = match hover {
+                                            Some(text) => resp.on_hover_text(text),
+                                            None => resp,
                                         };
                                         ui.with_layout(
                                             egui::Layout::right_to_left(egui::Align::Center),
@@ -400,6 +418,13 @@ impl App {
                     .clicked()
                 {
                     self.move_entry(self.selected, false);
+                }
+                if ui
+                    .add_enabled(has, egui::Button::new("Dial queue…"))
+                    .on_hover_text("Call several boards in turn until one answers")
+                    .clicked()
+                {
+                    *dial = true;
                 }
             });
             ui.horizontal(|ui| {
@@ -520,6 +545,11 @@ impl App {
                     if !e.description.is_empty() {
                         ui.weak("Description");
                         ui.add(egui::Label::new(&e.description).wrap());
+                        ui.end_row();
+                    }
+                    if !e.notes.trim().is_empty() {
+                        ui.weak("My notes");
+                        ui.add(egui::Label::new(e.notes.trim()).wrap());
                         ui.end_row();
                     }
                 });
@@ -664,6 +694,18 @@ impl App {
                         egui::TextEdit::multiline(&mut edit.entry.description)
                             .desired_rows(3)
                             .desired_width(260.0),
+                    )
+                    .on_hover_text("What the board is; lists you import fill this in");
+                    ui.end_row();
+                    ui.label("My notes");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut edit.entry.notes)
+                            .hint_text("Your handle, login hints, doors worth trying…")
+                            .desired_rows(3)
+                            .desired_width(260.0),
+                    )
+                    .on_hover_text(
+                        "Just for you. Also open while connected: Terminal → Board notes…",
                     );
                     ui.end_row();
                     ui.label("Machine");
@@ -1022,10 +1064,11 @@ fn group_neighbour(book: &[Entry], index: usize, up: bool) -> Option<usize> {
     }
 }
 
-/// Does `e` match a lower-case filter (name, address or description)?
-fn entry_matches(e: &Entry, filter: &str) -> bool {
+/// Does `e` match a lower-case filter (name, address, description or
+/// notes)?
+pub(super) fn entry_matches(e: &Entry, filter: &str) -> bool {
     filter.is_empty()
-        || [&e.name, &e.address, &e.description]
+        || [&e.name, &e.address, &e.description, &e.notes]
             .iter()
             .any(|f| f.to_lowercase().contains(filter))
 }
@@ -1055,7 +1098,7 @@ mod tests {
     }
 
     #[test]
-    fn filter_matches_name_address_or_description() {
+    fn filter_matches_name_address_description_or_notes() {
         let mut e = Entry::new("Boar's Head", "byob.hopto.org", 64128);
         e.description = "C*Base".into();
         assert!(entry_matches(&e, ""));
@@ -1063,5 +1106,7 @@ mod tests {
         assert!(entry_matches(&e, "hopto"));
         assert!(entry_matches(&e, "c*base"));
         assert!(!entry_matches(&e, "atari"));
+        e.notes = "Handle NIGHTOWL".into();
+        assert!(entry_matches(&e, "nightowl"));
     }
 }

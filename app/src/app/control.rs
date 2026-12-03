@@ -24,7 +24,7 @@ impl App {
         let rest = words.next().unwrap_or("");
         match (verb, arg) {
             ("status", _) => format!(
-                "status={}|line={}|rx={}|tx={}|active={}|transfer={}|received={}|paste={}|bells={}|log={}|find={}|drop={}|login={}|words={}|notifications={}",
+                "status={}|line={}|rx={}|tx={}|active={}|transfer={}|received={}|paste={}|bells={}|log={}|find={}|drop={}|login={}|words={}|notifications={}|dial={}|full={}|notes={}|failure={}",
                 self.status,
                 self.session
                     .as_ref()
@@ -54,7 +54,65 @@ impl App {
                 },
                 self.words_seen,
                 self.notifications,
+                if self.dial.is_some() {
+                    "running"
+                } else {
+                    "none"
+                },
+                super::is_fullscreen(&self.ctx),
+                if self.show_notes { "open" } else { "closed" },
+                self.failure.as_ref().map_or("none", |f| f.why.as_str()),
             ),
+            ("dial", list) => {
+                // `dial 0,2,5`: as if those entries were ticked in the
+                // dial queue window.
+                let boards: Option<Vec<Entry>> = list
+                    .split(',')
+                    .map(|i| {
+                        i.trim()
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|i| self.config.address_book.get(i).cloned())
+                    })
+                    .collect();
+                match boards {
+                    Some(b) if !b.is_empty() => {
+                        let ctx = self.ctx.clone();
+                        self.start_dial(&ctx, b);
+                        self.status.clone()
+                    }
+                    _ => "error: dial INDEX,INDEX…".into(),
+                }
+            }
+            ("dial-setting", rounds) => match (rounds.parse(), rest.trim().parse()) {
+                (Ok(r), Ok(p)) => {
+                    self.config.dial_rounds = r;
+                    self.config.dial_pause = p;
+                    self.save_config();
+                    "ok".into()
+                }
+                _ => "error: dial-setting ROUNDS PAUSE".into(),
+            },
+            ("hangup", _) => {
+                self.hang_up();
+                self.status.clone()
+            }
+            ("fullscreen", _) => {
+                let ctx = self.ctx.clone();
+                self.toggle_fullscreen(&ctx);
+                "ok".into()
+            }
+            ("show", "notes") => {
+                self.show_notes = true;
+                "ok".into()
+            }
+            ("show", "dial") => {
+                self.open_dial_setup();
+                "ok".into()
+            }
+            ("notes", _) => self
+                .call_entry_index()
+                .map_or("none".into(), |i| self.config.address_book[i].notes.clone()),
             ("macro", n) => match n.parse::<usize>() {
                 Ok(n @ 1..=10) => {
                     self.run_macro(n - 1);

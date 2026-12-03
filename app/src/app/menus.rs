@@ -20,12 +20,31 @@ impl App {
                     }
                     if ui
                         .add_enabled(
-                            self.session.is_some(),
+                            !self.config.address_book.is_empty(),
+                            egui::Button::new("Dial queue…"),
+                        )
+                        .on_hover_text("Call several boards in turn until one answers")
+                        .clicked()
+                    {
+                        self.open_dial_setup();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(
+                            self.session.is_some() || self.dial.is_some(),
                             egui::Button::new("Disconnect").shortcut_text("Alt+H"),
                         )
                         .clicked()
                     {
-                        self.disconnect("Disconnected by user");
+                        self.hang_up();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(self.last_entry.is_some(), egui::Button::new("Board notes…"))
+                        .on_hover_text("Your notes on this board, to read and add to during a call")
+                        .clicked()
+                    {
+                        self.show_notes = true;
                         ui.close();
                     }
                     if self.machine.keymaps().len() > 1 {
@@ -109,6 +128,15 @@ impl App {
                     {
                         self.save_config();
                         self.rerender_active();
+                    }
+                    ui.separator();
+                    let full = super::is_fullscreen(ctx);
+                    if ui
+                        .add(egui::Button::selectable(full, "Full screen").shortcut_text("F11"))
+                        .clicked()
+                    {
+                        self.toggle_fullscreen(ctx);
+                        ui.close();
                     }
                     ui.separator();
                     if ui.button("Copy screen as text").clicked() {
@@ -296,6 +324,16 @@ impl App {
                     if let Some(s) = &self.session {
                         ui.separator();
                         ui.label(s.line_mode());
+                    }
+                    if self.session.is_some() && self.call_entry_index().is_some() {
+                        ui.separator();
+                        if ui
+                            .selectable_label(self.show_notes, "Notes")
+                            .on_hover_text("Your notes on this board")
+                            .clicked()
+                        {
+                            self.show_notes = !self.show_notes;
+                        }
                     }
                     ui.separator();
                     ui.weak(self.font_info.short_note())
