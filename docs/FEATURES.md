@@ -53,6 +53,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
+| IDEA-58 | Update checker: check GitHub releases and/or itch.io on a schedule the user sets (never, at start-up, daily, weekly, monthly), show what's new, and download, verify and install the update with one button | From the 2026-12-04 ideas round. Off until the user turns it on (first-launch question). GitHub gives version, notes, files and SHA256SUMS; itch.io's public `wharf/latest` gives the version only, so downloads come from GitHub. Install depends on how it was installed: tarball and AppImage replace themselves, Windows renames the running .exe, macOS replaces the .app; Flatpak, AUR and the itch app only notify. Never during a call or transfer. Size L, in three steps: check and notify, then install on Linux and Windows, then macOS |
 
 ---
 
