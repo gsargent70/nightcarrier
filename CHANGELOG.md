@@ -9,6 +9,11 @@ All notable changes to NightCarrier. Versions follow
   minutes. **Settings → Calls → Give up after** changes it (5 seconds to 5
   minutes). Over SSH it also covers a board that takes the call but never
   starts SSH.
+- **Check for Updates** (Help menu): asks GitHub and itch.io for the newest
+  version and shows its notes and where to get it. On the first run
+  NightCarrier asks whether to check by itself (weekly, or set daily,
+  monthly or at each start); it never checks until you say so, and never
+  interrupts a call.
 - Right-clicking an art file (`.ans`, `.seq`, `.vdt`, `.ata` and their
   kin) in the file manager now offers **Open with NightCarrier**: the
   packages register the art file types.

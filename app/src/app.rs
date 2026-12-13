@@ -38,6 +38,7 @@ mod select;
 mod settings;
 mod ssh_prompt;
 mod transfer;
+mod updates;
 use book::{Confirm, EditState, Preview};
 use nightcarrier_core::{Point, Selection};
 use select::SelAction;
@@ -173,6 +174,8 @@ pub struct App {
     /// Bytes waiting for the "Save selection as SEQ" dialog.
     selection_seq: Vec<u8>,
     show_about: bool,
+    /// The update checker (SET-15).
+    updates: updates::Updates,
     show_settings: bool,
     /// The machine Settings shows, if one other than the current was picked.
     settings_machine: Option<&'static str>,
@@ -340,6 +343,7 @@ impl App {
             screen_dropped: 0,
             selection_seq: Vec::new(),
             show_about: false,
+            updates: updates::Updates::new(),
             show_settings: false,
             settings_machine: None,
             show_keys: false,
@@ -421,6 +425,10 @@ impl App {
                 }
                 Err(e) => app.status = format!("{}: {e}", path.display()),
             }
+        }
+        // Tests and test-control runs never ask about updates or check.
+        if !cfg!(test) && std::env::var_os("NIGHTCARRIER_CONTROL").is_none() {
+            app.start_updates(&cc.egui_ctx);
         }
         app
     }
@@ -1438,6 +1446,7 @@ impl eframe::App for App {
         self.step_transfer(ctx);
         self.step_paste(ctx);
         self.step_replay(ctx);
+        self.poll_updates();
         self.show_queued(ctx);
         if self.machine.take_bell() {
             self.ring_bell(ctx);
@@ -1496,6 +1505,8 @@ impl eframe::App for App {
         self.dial_window(ctx);
         self.notes_window(ctx);
         self.fullscreen_hint(ctx);
+        self.update_question(ctx);
+        self.update_window(ctx);
         if self.show_about {
             self.about(ctx);
         }

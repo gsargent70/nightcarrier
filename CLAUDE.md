@@ -141,7 +141,14 @@ first machine profile. Private notes that must stay out of the repo are in
   words); `app/login.rs` runs auto-login and macros; `secrets.rs` keeps
   passwords in the desktop keyring (never write to the user's real keyring
   in tests); `notify.rs` sends desktop notifications (suppressed under
-  `NIGHTCARRIER_CONTROL`). On Linux, vsync is off: NVIDIA's Wayland driver
+  `NIGHTCARRIER_CONTROL`). `update.rs` is the update checker's logic
+  (cadence, versions, GitHub's and itch.io's answers, how this copy was
+  installed; ureq with rustls) and `app/updates.rs` its windows and
+  background check: it's the only HTTP. Tests and `NIGHTCARRIER_CONTROL`
+  runs never ask the first-run question or check by themselves; the
+  whole-app tests start it by hand against `update::tests::fake_release`.
+  `NIGHTCARRIER_UPDATE_URL` / `NIGHTCARRIER_ITCH_URL` point a real run at
+  a fake server for a look. On Linux, vsync is off: NVIDIA's Wayland driver
   otherwise blocks every frame while the window is covered. When testing
   against public boards, go no further than their login: never guess
   passwords or sign up.

@@ -649,6 +649,29 @@ Address-book entries use the `.ccgbbs` format, so entries can be shared with
 other C64 terminal programs. Entries for machines other than the C64 add a
 `machine` field; to share those, export them as an `.ncbook` file.
 
+## Updates
+
+On its first run NightCarrier asks whether to look for a new version by
+itself: **Check weekly** or **Don't check**. Nothing is checked until you
+answer, and the question waits while a call is on.
+
+**Help → Check for Updates…** checks at once and shows what it found: the
+new version's notes and where to get it, or that you have the newest. **Check
+by itself** sets how often it looks: never, each time it starts, once a day,
+a week or a month. It asks GitHub and itch.io for the newest version number;
+nothing about you or your boards is sent.
+
+When a check it made by itself finds a new version, the window opens once no
+call or transfer is running. **Skip This Version** stops it offering that
+version (Check Now still shows it). Where to get it depends on how
+NightCarrier was installed:
+
+- installed by the itch app: update it there (**Open itch.io Page**);
+- a Flatpak: from your software centre, or `flatpak update`;
+- from the AUR or another package manager: with that;
+- anything else (the release download, the AppImage, built from source):
+  **Open Download Page**.
+
 ## Known limitations
 
 - egui doesn't tell Left from Right Ctrl, so either Ctrl acts as the C64's

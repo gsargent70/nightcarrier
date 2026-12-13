@@ -31,6 +31,7 @@ mod session_log;
 mod snapshot;
 mod ssh;
 mod theme;
+mod update;
 mod watch;
 
 fn main() -> eframe::Result {

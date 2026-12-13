@@ -295,6 +295,14 @@ impl App {
                         self.show_keys = true;
                         ui.close();
                     }
+                    if ui
+                        .button("Check for Updates…")
+                        .on_hover_text("Ask GitHub and itch.io for the newest version")
+                        .clicked()
+                    {
+                        self.open_updates(ctx);
+                        ui.close();
+                    }
                     if ui.button("About NightCarrier").clicked() {
                         self.show_about = true;
                         ui.close();

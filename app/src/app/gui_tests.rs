@@ -12,3 +12,4 @@ mod keys;
 mod look;
 mod ssh;
 mod transfers;
+mod updating;

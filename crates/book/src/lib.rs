@@ -22,6 +22,12 @@ fn v1() -> String {
 fn c64() -> String {
     "c64".into()
 }
+fn is_zero_u8(n: &u8) -> bool {
+    *n == 0
+}
+fn is_zero_u64(n: &u64) -> bool {
+    *n == 0
+}
 fn is_false(b: &bool) -> bool {
     !*b
 }
@@ -404,6 +410,19 @@ pub struct Config {
         skip_serializing_if = "is_connect_timeout_default"
     )]
     pub connect_timeout: u16,
+    /// The update checker (SET-15): how often to check by itself (0 never,
+    /// 1 at each start, 2 daily, 3 weekly, 4 monthly).
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub update_cadence: u8,
+    /// Whether the first-run question about update checks was answered.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub update_asked: bool,
+    /// When a check last got an answer, in seconds since 1970 (0 never).
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub update_last_check: u64,
+    /// A version the user chose to skip: automatic checks don't offer it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub update_skip: String,
     /// The window's inner size in points when NightCarrier last closed
     /// (TERM-13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -551,6 +570,10 @@ impl Default for Config {
             dial_rounds: dial_rounds_default(),
             dial_pause: dial_pause_default(),
             connect_timeout: connect_timeout_default(),
+            update_cadence: 0,
+            update_asked: false,
+            update_last_check: 0,
+            update_skip: String::new(),
             macros: Vec::new(),
             notify_downloads: true,
             notify_words: String::new(),
@@ -795,6 +818,36 @@ mod tests {
         assert!(json.contains(r#""connectTimeout":90"#), "{json}");
         let back: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(back.connect_timeout, 90);
+    }
+
+    /// The update checker's settings (SET-15) are written only once set,
+    /// so older files load as "not asked yet, never check".
+    #[test]
+    fn update_settings_default_and_round_trip() {
+        let old: Config = serde_json::from_str(r#"{"version":1}"#).unwrap();
+        assert_eq!(
+            (old.update_cadence, old.update_asked, old.update_last_check),
+            (0, false, 0)
+        );
+        assert!(old.update_skip.is_empty());
+        assert!(!serde_json::to_string(&old).unwrap().contains("update"));
+        let mut c = old;
+        c.update_cadence = 3;
+        c.update_asked = true;
+        c.update_last_check = 1_765_000_000;
+        c.update_skip = "1.0.5".into();
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""updateCadence":3"#), "{json}");
+        let back: Config = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            (
+                back.update_cadence,
+                back.update_asked,
+                back.update_last_check
+            ),
+            (3, true, 1_765_000_000)
+        );
+        assert_eq!(back.update_skip, "1.0.5");
     }
 
     const SAMPLE: &str = r#"{"addressBookEntry":"1","name":"Test","description":"d","address":"bbs.example.org","port":6400,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"DQ0OkpsgIA=="}"#;

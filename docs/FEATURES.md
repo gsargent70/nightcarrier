@@ -52,7 +52,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
-| IDEA-58 | Update checker: check GitHub releases and/or itch.io on a schedule the user sets (never, at start-up, daily, weekly, monthly), show what's new, and download, verify and install the update with one button | From the 2026-12-04 ideas round. Off until the user turns it on (first-launch question). GitHub gives version, notes, files and SHA256SUMS; itch.io's public `wharf/latest` gives the version only, so downloads come from GitHub. Install depends on how it was installed: tarball and AppImage replace themselves, Windows renames the running .exe, macOS replaces the .app; Flatpak, AUR and the itch app only notify. Never during a call or transfer. Size L, in three steps: check and notify, then install on Linux and Windows, then macOS. **Decided 2026-12-13:** off until the user says yes in the first-launch question; check both GitHub and itch.io (downloads still from GitHub); Download and install verifies now and swaps the files when NightCarrier quits |
 | IDEA-59 | Better machine guesses for BBS-list imports: read the guide's own board details (software such as Centipede 128 or Image BBS, "PETSCII", "ATASCII") as well as SyncTERM's screen mode | From TEST-10 (2026-12-13): the December 2026 `syncterm.lst` gives no screen modes, so all 1,169 boards came in as ANSI, Particles! BBS (a C64 board) included. The zip's `full_*.txt` has the software for each board |
 
 ---
@@ -211,6 +210,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-12 | macOS build | L | Done v1.0.3 (#27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
 | SET-13 | Release review (2026-12): brand colours from the logo, text size, Reset appearance, a notice with Try again when a call fails, Alt+D / Alt+H, Help → Manual, a centred screen, clearer address-book buttons, and Settings that show all their sections | M | Done (unreleased, #29) | Measured first: every view draws in under 3 ms and the first frame comes 80–100 ms after launch, so no speed work. `app.rs` split into `app/transfer.rs`, `files.rs`, `menus.rs` and `control.rs`. egui no longer zooms the window on Ctrl+Plus / Minus / 0 (those keys go to the board) |
 | SET-14 | Settings fits the screen with a deep download folder: the folder is shown by its last folders, the full path on hover | S | Done (unreleased, #32) | Found by the whole-app tests on macOS 14, whose temporary folders are deep (TEST-10) |
+| SET-15 | Update checker, step 1: Help → Check for Updates… asks GitHub and itch.io for the newest version and shows its notes and where to get it (itch app, Flatpak, package manager or the download page); a first-run question turns on checks by themselves (never, each start, daily, weekly, monthly), which speak only for an unskipped new version and never during a call | M | Done (unreleased, #34) | Was IDEA-58 (2026-12-04 ideas round). **Decided 2026-12-13:** off until the user says yes in the first-launch question; check both GitHub and itch.io (downloads still from GitHub) |
+| SET-16 | Update checker, step 2: Download and install on Linux (tarball, AppImage) and Windows: minisign-signed release files (CI signs, the app has the public key built in), verified at once, files swapped when NightCarrier quits, rolled back on any failure; never during a call or transfer; Flatpak, AUR and the itch app keep notifying only | M | Planned | Decided 2026-12-13: verify now, swap on quit. Needs a signing key: reuse or new (the user's call) |
+| SET-17 | Update checker, step 3: Download and install on macOS (replace NightCarrier.app) | S | Planned | After SET-16 |
 
 ## 9. Test tools (TEST)
 
@@ -252,7 +254,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    TRS-80 / CoCo; check what their boards send first), MACH-21 (ANSI
    music), TERM-09 (view buffer; the scrollback already covers most of it),
    MACH-19 (RIPscrip, about one board).
-7. **Waiting on something outside:** MACH-20 (a board written for a real
+7. **Update checker:** SET-15 (check and notify, #34), then SET-16 (install on
+   Linux and Windows; needs the signing key decided) and SET-17 (macOS).
+8. **Waiting on something outside:** MACH-20 (a board written for a real
    PET) and MACH-22 (a description of ProTERM's codes).
 
 ## Done by release
