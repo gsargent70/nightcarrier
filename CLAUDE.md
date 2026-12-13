@@ -59,6 +59,16 @@ first machine profile. Private notes that must stay out of the repo are in
   changelog), merge, then tag `main` with `vX.Y.Z` and push the tag. The tag
   must match the version.
 
+- **Signed releases (SET-16):** the publish job runs
+  `packaging/sign-release.sh`, giving every package and `SHA256SUMS` a
+  `.minisig` with the trusted comment `nightcarrier <tag> <file>`, checked
+  against `packaging/minisign.pub`. The key is in the repository secrets
+  `MINISIGN_SECRET_KEY` (the key file's text) and `MINISIGN_PASSWORD`;
+  the user made it and keeps the only other copy. Never change
+  `minisign.pub` without the user: the app has it built in, and a new key
+  means older copies refuse updates. PR builds try the script with a
+  throwaway key (job `sign-check`). After a release, check
+  `minisign -V -p packaging/minisign.pub -m SHA256SUMS`.
 - **itch.io:** after each release is published on GitHub, run
   `sh packaging/itch-publish.sh` (butler, logged in on this machine). It
   pushes the release's tarball, Windows zip and AppImage to
@@ -148,7 +158,13 @@ first machine profile. Private notes that must stay out of the repo are in
   runs never ask the first-run question or check by themselves; the
   whole-app tests start it by hand against `update::tests::fake_release`.
   `NIGHTCARRIER_UPDATE_URL` / `NIGHTCARRIER_ITCH_URL` point a real run at
-  a fake server for a look. On Linux, vsync is off: NVIDIA's Wayland driver
+  a fake server for a look. `update/install.rs` is Download and Install
+  (SET-16): it checks the minisign signature against
+  `packaging/minisign.pub` (built in), unpacks beside the copy, and
+  `main()` swaps the files in after `run_native` returns
+  (`install::ON_QUIT`, never set in tests), with rollback. A real-run
+  check needs a build with a throwaway key in `minisign.pub` (never
+  commit one). On Linux, vsync is off: NVIDIA's Wayland driver
   otherwise blocks every frame while the window is covered. When testing
   against public boards, go no further than their login: never guess
   passwords or sign up.

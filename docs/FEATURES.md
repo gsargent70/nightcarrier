@@ -211,7 +211,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-13 | Release review (2026-12): brand colours from the logo, text size, Reset appearance, a notice with Try again when a call fails, Alt+D / Alt+H, Help → Manual, a centred screen, clearer address-book buttons, and Settings that show all their sections | M | Done (unreleased, #29) | Measured first: every view draws in under 3 ms and the first frame comes 80–100 ms after launch, so no speed work. `app.rs` split into `app/transfer.rs`, `files.rs`, `menus.rs` and `control.rs`. egui no longer zooms the window on Ctrl+Plus / Minus / 0 (those keys go to the board) |
 | SET-14 | Settings fits the screen with a deep download folder: the folder is shown by its last folders, the full path on hover | S | Done (unreleased, #32) | Found by the whole-app tests on macOS 14, whose temporary folders are deep (TEST-10) |
 | SET-15 | Update checker, step 1: Help → Check for Updates… asks GitHub and itch.io for the newest version and shows its notes and where to get it (itch app, Flatpak, package manager or the download page); a first-run question turns on checks by themselves (never, each start, daily, weekly, monthly), which speak only for an unskipped new version and never during a call | M | Done (unreleased, #34) | Was IDEA-58 (2026-12-04 ideas round). **Decided 2026-12-13:** off until the user says yes in the first-launch question; check both GitHub and itch.io (downloads still from GitHub) |
-| SET-16 | Update checker, step 2: Download and install on Linux (tarball, AppImage) and Windows: minisign-signed release files (CI signs, the app has the public key built in), verified at once, files swapped when NightCarrier quits, rolled back on any failure; never during a call or transfer; Flatpak, AUR and the itch app keep notifying only | M | Planned | Decided 2026-12-13: verify now, swap on quit. Needs a signing key: reuse or new (the user's call) |
+| SET-16 | Update checker, step 2: Download and install on Linux (tarball, AppImage) and Windows: minisign-signed release files (CI signs, the app has the public key built in), verified at once, files swapped when NightCarrier quits, rolled back on any failure; never during a call or transfer; Flatpak, AUR and the itch app keep notifying only | M | Done (unreleased, #35) | Decided 2026-12-13: verify now, swap on quit; a new NightCarrier-only signing key (the user makes it; `packaging/minisign.pub`) |
 | SET-17 | Update checker, step 3: Download and install on macOS (replace NightCarrier.app) | S | Planned | After SET-16 |
 
 ## 9. Test tools (TEST)
@@ -255,7 +255,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
    music), TERM-09 (view buffer; the scrollback already covers most of it),
    MACH-19 (RIPscrip, about one board).
 7. **Update checker:** SET-15 (check and notify, #34), then SET-16 (install on
-   Linux and Windows; needs the signing key decided) and SET-17 (macOS).
+   Linux and Windows, #35) and SET-17 (macOS).
 8. **Waiting on something outside:** MACH-20 (a board written for a real
    PET) and MACH-22 (a description of ProTERM's codes).
 

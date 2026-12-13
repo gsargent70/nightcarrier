@@ -65,11 +65,14 @@ fn main() -> eframe::Result {
         renderer: eframe::Renderer::Wgpu,
         ..options
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "NightCarrier",
         options,
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, replay)))),
-    )
+    );
+    // A downloaded update goes in now the window has closed (SET-16).
+    update::install::finish();
+    result
 }
 
 const MIN_SIZE: [f32; 2] = [360.0, 260.0];

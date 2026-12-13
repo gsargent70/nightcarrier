@@ -14,6 +14,11 @@ All notable changes to NightCarrier. Versions follow
   NightCarrier asks whether to check by itself (weekly, or set daily,
   monthly or at each start); it never checks until you say so, and never
   interrupts a call.
+- **Download and Install** in Check for Updates, for the Linux release
+  folder, the AppImage and the Windows folder: it checks the download's
+  signature, and the new version takes the old one's place when
+  NightCarrier quits (**Restart Now** does it at once). Release files now
+  come with minisign signatures (`.minisig`).
 - Right-clicking an art file (`.ans`, `.seq`, `.vdt`, `.ata` and their
   kin) in the file manager now offers **Open with NightCarrier**: the
   packages register the art file types.

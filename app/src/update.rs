@@ -9,6 +9,8 @@
 use std::path::Path;
 use std::time::Duration;
 
+pub mod install;
+
 /// The GitHub API's answer for the newest release.
 pub const GITHUB_LATEST: &str =
     "https://api.github.com/repos/gsargent70/nightcarrier/releases/latest";
@@ -235,28 +237,46 @@ pub enum InstallKind {
     Flatpak,
     /// Installed by the system's package manager (the AUR packages).
     System,
-    /// Anything else (a release package, an AppImage, built from source):
-    /// the download page.
+    /// A release package or AppImage it can write to: it can replace
+    /// itself (SET-16).
+    Package(install::Target),
+    /// A release package or AppImage it can't write to: the reason.
+    ReadOnly(String),
+    /// Anything else (built from source, say): the download page.
     Download,
 }
 
 impl InstallKind {
     /// How to get the new version, under the version found.
-    pub fn how(&self) -> &'static str {
+    pub fn how(&self) -> String {
         match self {
-            InstallKind::Itch => "Update it from the itch app.",
+            InstallKind::Itch => "Update it from the itch app.".into(),
             InstallKind::Flatpak => {
-                "Update it from your software centre, or with \"flatpak update\"."
+                "Update it from your software centre, or with \"flatpak update\".".into()
             }
-            InstallKind::System => "Update it with your system's package manager.",
-            InstallKind::Download => "Download it from the release page.",
+            InstallKind::System => "Update it with your system's package manager.".into(),
+            InstallKind::Package(_) => "Download and Install fetches it from GitHub, checks \
+                its signature and unpacks it beside this copy; it takes this copy's place \
+                when NightCarrier quits."
+                .into(),
+            InstallKind::ReadOnly(why) => {
+                format!("This copy can't update itself: {why}. Download it from the release page.")
+            }
+            InstallKind::Download => "Download it from the release page.".into(),
         }
     }
 }
 
 /// Work out how the copy at `exe` was installed. `flatpak` says whether
-/// it runs in a Flatpak (`FLATPAK_ID` is set there).
-pub fn detect(exe: &Path, flatpak: bool) -> InstallKind {
+/// it runs in a Flatpak (`FLATPAK_ID` is set there), `appimage` is
+/// `$APPIMAGE`, and `writable` whether a folder can be written to (tests
+/// say no).
+pub fn detect(
+    exe: &Path,
+    flatpak: bool,
+    appimage: Option<&Path>,
+    writable: &dyn Fn(&Path) -> bool,
+) -> InstallKind {
     if flatpak {
         return InstallKind::Flatpak;
     }
@@ -270,6 +290,11 @@ pub fn detect(exe: &Path, flatpak: bool) -> InstallKind {
         .any(|d| d.join(".itch.toml").is_file())
     {
         return InstallKind::Itch;
+    }
+    match install::find_target(exe, appimage, writable) {
+        Ok(Some(t)) => return InstallKind::Package(t),
+        Err(why) => return InstallKind::ReadOnly(why),
+        Ok(None) => {}
     }
     if cfg!(unix) && exe.starts_with("/usr") {
         return InstallKind::System;
@@ -366,8 +391,15 @@ pub(crate) mod tests {
     /// A tiny HTTP server for one test: each path answers with its status
     /// and body, anything else with 404. Returns its base address.
     pub(crate) fn serve(routes: Routes) -> String {
+        serve_with(|_| routes)
+    }
+
+    /// [`serve`], with the routes made from the server's own address (for
+    /// answers that link to its other paths).
+    pub(crate) fn serve_with(routes: impl FnOnce(&str) -> Routes) -> String {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
+        let routes = routes(&base);
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { continue };
@@ -528,16 +560,40 @@ pub(crate) mod tests {
         std::fs::create_dir_all(root.join("win")).unwrap();
         let tar_exe = root.join("tar/bin/nightcarrier");
         let win_exe = root.join("win/nightcarrier.exe");
-        assert_eq!(detect(&tar_exe, false), InstallKind::Download);
-        assert_eq!(detect(&win_exe, false), InstallKind::Download);
-        assert_eq!(detect(&tar_exe, true), InstallKind::Flatpak);
+        assert_eq!(
+            detect(&tar_exe, false, None, &|_| true),
+            InstallKind::Download
+        );
+        assert_eq!(
+            detect(&win_exe, false, None, &|_| true),
+            InstallKind::Download
+        );
+        assert_eq!(
+            detect(&tar_exe, true, None, &|_| true),
+            InstallKind::Flatpak
+        );
+        // A release folder: it can replace itself, if it can write there.
+        std::fs::write(root.join("tar/INSTALL.txt"), "notes").unwrap();
+        let target = install::Target {
+            platform: install::Platform::Linux,
+            path: root.join("tar"),
+        };
+        assert_eq!(
+            detect(&tar_exe, false, None, &|_| true),
+            InstallKind::Package(target)
+        );
+        assert!(matches!(
+            detect(&tar_exe, false, None, &|_| false),
+            InstallKind::ReadOnly(why) if why.contains("can't write")
+        ));
+        // The itch app's copy is the itch app's to update.
         std::fs::write(root.join("tar/.itch.toml"), "[[actions]]").unwrap();
         std::fs::write(root.join("win/.itch.toml"), "[[actions]]").unwrap();
-        assert_eq!(detect(&tar_exe, false), InstallKind::Itch);
-        assert_eq!(detect(&win_exe, false), InstallKind::Itch);
+        assert_eq!(detect(&tar_exe, false, None, &|_| true), InstallKind::Itch);
+        assert_eq!(detect(&win_exe, false, None, &|_| true), InstallKind::Itch);
         if cfg!(unix) {
             assert_eq!(
-                detect(Path::new("/usr/bin/nightcarrier"), false),
+                detect(Path::new("/usr/bin/nightcarrier"), false, None, &|_| true),
                 InstallKind::System
             );
         }

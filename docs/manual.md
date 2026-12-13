@@ -669,8 +669,18 @@ NightCarrier was installed:
 - installed by the itch app: update it there (**Open itch.io Page**);
 - a Flatpak: from your software centre, or `flatpak update`;
 - from the AUR or another package manager: with that;
-- anything else (the release download, the AppImage, built from source):
+- the Linux release folder, the AppImage or the Windows folder, where
+  NightCarrier can write: **Download and Install** (below);
+- anything else (built from source, or a folder it can't write to):
   **Open Download Page**.
+
+**Download and Install** fetches the new version from GitHub, checks its
+signature (every release is signed, and NightCarrier has the key built in,
+so a damaged or altered download is refused) and unpacks it beside this
+copy. Nothing changes until NightCarrier quits: then the new files take the
+old ones' place, and if anything goes wrong the old copy stays as it was.
+**Restart Now** quits and starts the new version. Both wait while a call or
+transfer is running. Files of your own in the folder are left alone.
 
 ## Known limitations
 

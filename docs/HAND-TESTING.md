@@ -133,6 +133,13 @@ You need: a Windows PC and the Windows zip from the next release.
       an entry, connect and log in; rename the user and delete the entry,
       checking the Credential Manager each time. Also try the CRT look
       (check 3) here. (CONN-08, #18, v1.0.3)
+- [ ] **25.** Download and Install, once there's a signed release after
+      the first one: unzip the older Windows zip into a folder of your own,
+      Help > Check for Updates… > Download and Install, then Restart Now.
+      The new version starts (Help > About), and after one more start no
+      `.nightcarrier-update-old` folder is left beside it. Needs Windows:
+      only Windows holds on to a running program's file. (SET-16, #35,
+      unreleased)
 
 ### On a Mac
 

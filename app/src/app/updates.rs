@@ -3,14 +3,20 @@
 //! check at start-up. The logic is in `crate::update`.
 //!
 //! Nothing here interrupts a call: the first-run question and an
-//! automatic check's news wait until no call or transfer is running.
+//! automatic check's news wait until no call or transfer is running, and
+//! Download and Install (SET-16) and Restart Now are off until then.
 
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use eframe::egui;
 
 use super::App;
+use crate::update::install::{self, Progress, Staged};
 use crate::update::{self, Cadence, Found, InstallKind};
+
+/// A download running: its progress, and its result to come.
+type Job = (Arc<Progress>, Receiver<Result<Staged, String>>);
 
 /// What the update checker keeps while running (its settings are in
 /// `Config`).
@@ -31,6 +37,16 @@ pub(super) struct Updates {
     /// Where to ask: GitHub's and itch.io's addresses, or a test's.
     pub(super) github_url: String,
     pub(super) itch_url: String,
+    /// The public key downloads are checked with: the built-in one, except
+    /// in tests.
+    pub(super) key: String,
+    /// A download running in the background.
+    job: Option<Job>,
+    /// How the last download went: the update waiting to go in when
+    /// NightCarrier quits, or why not.
+    pub(super) staged: Option<Result<Staged, String>>,
+    /// Restart Now was pressed: quit, then start the new copy.
+    pub(super) restart: bool,
 }
 
 impl Updates {
@@ -38,9 +54,20 @@ impl Updates {
         let kind = std::env::current_exe()
             .map(|exe| {
                 let exe = exe.canonicalize().unwrap_or(exe);
-                update::detect(&exe, std::env::var_os("FLATPAK_ID").is_some())
+                let appimage = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from);
+                update::detect(
+                    &exe,
+                    std::env::var_os("FLATPAK_ID").is_some(),
+                    appimage.as_deref(),
+                    &install::folder_writable,
+                )
             })
             .unwrap_or(InstallKind::Download);
+        // Tidy up after an earlier update (a Windows program the system
+        // still held, or one staged but never swapped in).
+        if let InstallKind::Package(t) = &kind {
+            install::clean_up(t);
+        }
         Updates {
             ask_now: false,
             show: false,
@@ -50,7 +77,17 @@ impl Updates {
             found: None,
             github_url: update::github_url(),
             itch_url: update::itch_url(),
+            key: install::PUBLIC_KEY.to_string(),
+            job: None,
+            staged: None,
+            restart: false,
         }
+    }
+
+    /// The download running, if any.
+    #[cfg(test)]
+    pub(super) fn downloading(&self) -> bool {
+        self.job.is_some()
     }
 
     pub(super) fn checking(&self) -> bool {
@@ -92,6 +129,33 @@ impl App {
         }
     }
 
+    /// Download, check and stage the release found, in the background.
+    pub(super) fn start_update_install(&mut self, ctx: &egui::Context) {
+        let u = &mut self.updates;
+        let InstallKind::Package(target) = u.kind.clone() else {
+            return;
+        };
+        let Some(Ok(Found {
+            release: Some(release),
+            ..
+        })) = u.found.clone()
+        else {
+            return;
+        };
+        if u.job.is_some() {
+            return;
+        }
+        let progress = Arc::new(Progress::default());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (p, key, ctx) = (progress.clone(), u.key.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(install::download_and_stage(&release, &target, &key, &p));
+            ctx.request_repaint();
+        });
+        u.staged = None;
+        u.job = Some((progress, rx));
+    }
+
     /// Take a finished check's answer, and open the window for an
     /// automatic check's news once nothing is running.
     pub(super) fn poll_updates(&mut self) {
@@ -121,6 +185,25 @@ impl App {
                 if automatic && offer {
                     u.offer_waiting = true;
                 }
+            }
+        }
+        if let Some((_, rx)) = &self.updates.job {
+            let result = match rx.try_recv() {
+                Ok(r) => Some(r),
+                Err(TryRecvError::Empty) => None,
+                Err(TryRecvError::Disconnected) => Some(Err("the download stopped".into())),
+            };
+            if let Some(result) = result {
+                self.updates.job = None;
+                // main() swaps it in once the window has closed; tests
+                // never hand it over.
+                if let Ok(s) = &result
+                    && !cfg!(test)
+                    && let Ok(mut q) = install::ON_QUIT.lock()
+                {
+                    *q = Some((s.clone(), false));
+                }
+                self.updates.staged = Some(result);
             }
         }
         if self.updates.offer_waiting && !self.busy_for_updates() {
@@ -198,6 +281,9 @@ impl App {
         let mut cadence = Cadence::from_code(self.config.update_cadence);
         let mut skip = None;
         let mut page = None;
+        let mut install = false;
+        let mut restart = false;
+        let busy = self.busy_for_updates();
         egui::Window::new("Check for Updates")
             .open(&mut open)
             .collapsible(false)
@@ -266,23 +352,23 @@ impl App {
                                 });
                         }
                         ui.add_space(6.0);
-                        ui.label(u.kind.how());
-                        ui.horizontal(|ui| {
-                            let (label, url) = match u.kind {
-                                InstallKind::Itch => ("Open itch.io Page", update::ITCH_PAGE),
-                                _ => ("Open Download Page", update::RELEASES_PAGE),
-                            };
-                            if crate::theme::primary(ui, true, label).clicked() {
-                                page = Some(url);
-                            }
-                            if ui
-                                .button("Skip This Version")
-                                .on_hover_text("Don't offer this version when checking by itself")
-                                .clicked()
-                            {
-                                skip = Some(f.version.clone());
-                            }
-                        });
+                        let can_install =
+                            matches!(u.kind, InstallKind::Package(_)) && f.release.is_some();
+                        if can_install {
+                            install_actions(ui, u, f, busy, &mut install, &mut restart, &mut skip);
+                        } else {
+                            ui.label(u.kind.how());
+                            ui.horizontal(|ui| {
+                                let (label, url) = match u.kind {
+                                    InstallKind::Itch => ("Open itch.io Page", update::ITCH_PAGE),
+                                    _ => ("Open Download Page", update::RELEASES_PAGE),
+                                };
+                                if crate::theme::primary(ui, true, label).clicked() {
+                                    page = Some(url);
+                                }
+                                skip_button(ui, f, &mut skip);
+                            });
+                        }
                     }
                 }
             });
@@ -304,5 +390,101 @@ impl App {
         if check {
             self.start_update_check(ctx, false);
         }
+        if install {
+            self.start_update_install(ctx);
+        }
+        if restart {
+            self.updates.restart = true;
+            if !cfg!(test)
+                && let Ok(mut q) = install::ON_QUIT.lock()
+                && let Some((_, r)) = q.as_mut()
+            {
+                *r = true;
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
     }
+}
+
+fn skip_button(ui: &mut egui::Ui, f: &Found, skip: &mut Option<String>) {
+    if ui
+        .button("Skip This Version")
+        .on_hover_text("Don't offer this version when checking by itself")
+        .clicked()
+    {
+        *skip = Some(f.version.clone());
+    }
+}
+
+/// Under a new version, for a copy that can replace itself: Download and
+/// Install, its progress, then Restart Now. Both buttons wait for the call
+/// or transfer to end.
+fn install_actions(
+    ui: &mut egui::Ui,
+    u: &Updates,
+    f: &Found,
+    busy: bool,
+    install: &mut bool,
+    restart: &mut bool,
+    skip: &mut Option<String>,
+) {
+    const AFTER: &str = "After the call or transfer";
+    if let Some((p, _)) = &u.job {
+        let (got, total) = (
+            p.got.load(std::sync::atomic::Ordering::Relaxed),
+            p.total.load(std::sync::atomic::Ordering::Relaxed),
+        );
+        let text = if p.checking() {
+            "Checking its signature and unpacking…".to_string()
+        } else if total > 0 {
+            format!(
+                "Downloading… {:.1} of {:.1} MB",
+                got as f64 / 1e6,
+                total as f64 / 1e6
+            )
+        } else {
+            format!("Downloading… {:.1} MB", got as f64 / 1e6)
+        };
+        ui.weak(text);
+        let frac = if total > 0 {
+            got as f32 / total as f32
+        } else {
+            0.0
+        };
+        ui.add(egui::ProgressBar::new(frac).animate(p.checking()));
+        return;
+    }
+    match &u.staged {
+        Some(Ok(s)) => {
+            ui.label(format!(
+                "NightCarrier {} is ready. It takes this copy's place when NightCarrier quits.",
+                s.version
+            ));
+            ui.horizontal(|ui| {
+                if crate::theme::primary(ui, !busy, "Restart Now")
+                    .on_disabled_hover_text(AFTER)
+                    .on_hover_text("Quit, put the new version in place and start it")
+                    .clicked()
+                {
+                    *restart = true;
+                }
+            });
+            return;
+        }
+        Some(Err(why)) => {
+            ui.label(format!("The update didn't download: {why}."));
+        }
+        None => {
+            ui.label(u.kind.how());
+        }
+    }
+    ui.horizontal(|ui| {
+        if crate::theme::primary(ui, !busy, "Download and Install")
+            .on_disabled_hover_text(AFTER)
+            .clicked()
+        {
+            *install = true;
+        }
+        skip_button(ui, f, skip);
+    });
 }

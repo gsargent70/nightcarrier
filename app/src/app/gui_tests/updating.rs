@@ -4,6 +4,7 @@
 
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 
 use super::keys::open_and_connect;
 use super::support::{
@@ -177,4 +178,87 @@ fn an_automatic_check_speaks_only_for_news_and_not_mid_call() {
     idle(&mut h, 0.3);
     assert!(!h.state().updates.show);
     assert!(h.state().updates.found.is_none(), "nothing to say");
+}
+
+/// Download and Install (SET-16) on a copy that can replace itself: off
+/// during a call; then it downloads, checks the signature and stages the
+/// files without touching the copy, and Restart Now asks to quit. A
+/// release signed with another key is refused.
+#[test]
+fn download_and_install_stages_and_waits_for_the_call() {
+    use crate::update::install::{self, Platform, tests as it};
+    let (pk, sk) = it::test_key();
+    let (_, other) = it::test_key();
+    let board = FakeBoard::start(Behaviour::Answer(b"HELLO".to_vec()));
+    for (signer, ok) in [(&sk, true), (&other, false)] {
+        let name = Platform::Linux.asset("99.0.0");
+        let pkg = it::linux_package("99.0.0", b"new program");
+        let sig = it::sign(signer, &pkg, &format!("nightcarrier v99.0.0 {name}"));
+        let base = crate::update::tests::serve_with(|base| {
+            let files = [name.as_str(), &format!("{name}.minisig")];
+            let json = crate::update::tests::github_json(base, "v99.0.0", &files);
+            crate::update::tests::Routes::from([
+                ("/latest".to_string(), (200, json.into_bytes())),
+                (format!("/dl/{name}"), (200, pkg.clone())),
+                (format!("/dl/{name}.minisig"), (200, sig.into_bytes())),
+            ])
+        });
+        let root = it::installed_linux("guiinstall");
+        let s = answered("updinst");
+        let mut config = saved(&s);
+        config.address_book = vec![board.entry("Board", "ansi")];
+        s.save(&config);
+        let mut h = app(&s.config_path());
+        {
+            let u = &mut h.state_mut().updates;
+            u.github_url = format!("{base}/latest");
+            u.itch_url = format!("{base}/none?c=");
+            u.key = pk.clone();
+            u.kind = crate::update::InstallKind::Package(install::Target {
+                platform: Platform::Linux,
+                path: root.clone(),
+            });
+        }
+        open_and_connect(&mut h, "Board");
+        wait_for(&mut h, 5.0, "the call", |h| h.state().session.is_some());
+        click(&mut h, "Help");
+        click(&mut h, "Check for Updates…");
+        wait_for(&mut h, 10.0, "the answer", |h| {
+            h.state().updates.found.is_some()
+        });
+        h.run_steps(2);
+        assert!(shows(&h, "NightCarrier 99.0.0 is out."));
+        // Not during the call.
+        h.get_by_label("Download and Install").click();
+        h.run_steps(2);
+        assert!(!h.state().updates.downloading(), "downloading mid-call");
+        assert!(h.state().updates.staged.is_none());
+        press(&mut h, Modifiers::ALT, Key::H);
+        wait_for(&mut h, 5.0, "the hang-up", |h| h.state().session.is_none());
+        click(&mut h, "Download and Install");
+        wait_for(&mut h, 10.0, "the download", |h| {
+            h.state().updates.staged.is_some()
+        });
+        h.run_steps(2);
+        let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
+        assert_eq!(read("bin/nightcarrier"), "old program", "swapped too soon");
+        let staged = match h.state().updates.staged.clone().unwrap() {
+            Ok(staged) => staged,
+            Err(why) => {
+                assert!(!ok, "{why}");
+                assert!(shows_containing(&h, "The update didn't download"));
+                assert!(shows_containing(&h, "signature doesn't match"));
+                assert!(!root.join(".nightcarrier-update-new").exists());
+                continue;
+            }
+        };
+        assert!(ok, "a release signed with another key was staged");
+        assert!(shows_containing(&h, "NightCarrier 99.0.0 is ready."));
+        click(&mut h, "Restart Now");
+        assert!(h.state().updates.restart);
+        // What main() does once the window has closed.
+        install::swap(&staged, &|a, b| std::fs::rename(a, b)).unwrap();
+        assert_eq!(read("bin/nightcarrier"), "new program");
+        assert_eq!(read("my-notes.txt"), "mine");
+    }
 }
