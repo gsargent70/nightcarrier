@@ -1,0 +1,328 @@
+//! Boards: failed calls, the dial queue, board notes and full screen.
+
+use std::time::Duration;
+
+use eframe::egui::{self, Key, Modifiers};
+use egui_kittest::kittest::Queryable;
+
+use super::keys::call;
+use super::support::{
+    Behaviour, FakeBoard, Scratch, app, click, click_button, field, fill, idle, notifications,
+    press, screen_text, set_focused, set_fullscreen, shows, shows_containing, type_key, wait_for,
+};
+
+/// Quick connect to `host`:`port` from the address book.
+fn quick_connect(h: &mut egui_kittest::Harness<'static, crate::app::App>, host: &str, port: u16) {
+    press(h, Modifiers::ALT, Key::D);
+    fill(h, |h| field(h, "bbs.example.org"), host);
+    fn port_field<'h>(
+        h: &'h egui_kittest::Harness<'static, crate::app::App>,
+    ) -> egui_kittest::Node<'h> {
+        h.get_all_by_role(egui::accesskit::Role::TextInput)
+            .find(|n| {
+                n.value()
+                    .is_some_and(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()))
+            })
+            .expect("the port field")
+    }
+    fill(h, port_field, &port.to_string());
+    // The second Connect is Quick connect's (the first is the entry's).
+    let connects: Vec<_> = h.get_all_by_label("Connect").collect();
+    connects.last().unwrap().click();
+    h.run_steps(2);
+}
+
+/// A board that doesn't exist and one on a closed port: the notice says
+/// what happened in plain words, Try again calls again and Address Book…
+/// opens the book.
+#[test]
+fn failed_calls_explain_and_offer_the_way_on() {
+    for (host, port, says) in [
+        ("nosuchhost.invalid", 23, "couldn't find nosuchhost.invalid"),
+        (
+            "127.0.0.1",
+            FakeBoard::closed_port(),
+            "nothing is taking calls",
+        ),
+    ] {
+        let s = Scratch::new("fail");
+        let mut h = app(&s.config_path());
+        quick_connect(&mut h, host, port);
+        wait_for(&mut h, 10.0, "the failure notice", |h| {
+            h.state().failure.is_some()
+        });
+        h.run_steps(2);
+        assert!(shows(&h, &format!("Couldn't connect to {host}")), "{host}");
+        assert!(shows_containing(&h, says), "{host}: notice text");
+
+        let calls = h.state().calls_made;
+        click(&mut h, "Try again");
+        assert_eq!(h.state().calls_made, calls + 1, "Try again calls again");
+        wait_for(&mut h, 10.0, "the second failure", |h| {
+            h.state().failure.is_some()
+        });
+        h.run_steps(2);
+        click(&mut h, "Address Book…");
+        assert!(h.state().failure.is_none());
+        assert!(h.state().show_book, "Address Book… opens the book");
+    }
+}
+
+/// Keep trying on the failed-call notice redials the board until it
+/// answers.
+#[test]
+fn keep_trying_redials_until_the_board_answers() {
+    let s = Scratch::new("keeptrying");
+    let port = FakeBoard::closed_port();
+    let mut config = s.config();
+    config.dial_pause = 5;
+    config.address_book = vec![nightcarrier_book::Entry::new(
+        "Late board",
+        "127.0.0.1",
+        port,
+    )];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    press(&mut h, Modifiers::ALT, Key::D);
+    click_button(&mut h, "Late board");
+    h.get_all_by_label("Connect").next().unwrap().click();
+    wait_for(&mut h, 5.0, "the failure notice", |h| {
+        h.state().failure.is_some()
+    });
+    h.run_steps(2);
+    click(&mut h, "Keep trying");
+    assert!(h.state().dial.is_some(), "Keep trying starts a dial queue");
+    // The board comes up while the queue waits between tries.
+    let board = FakeBoard::start_on(port, Behaviour::Answer(b"WELCOME".to_vec()));
+    wait_for(&mut h, 20.0, "the redial getting through", |h| {
+        h.state().dial.is_none() && h.state().is_connected()
+    });
+    assert!(board.calls() >= 1);
+}
+
+/// The dial queue: the status bar follows along, a refusing and a busy
+/// board are skipped, and it stops on the one that answers; in the
+/// background, a notification names it.
+#[test]
+fn dial_queue_skips_busy_boards_and_stops_on_the_answer() {
+    let s = Scratch::new("dialq");
+    let busy = FakeBoard::start(Behaviour::BusyAfter(
+        Duration::from_millis(300),
+        b"ALL NODES BUSY".to_vec(),
+    ));
+    let answer = FakeBoard::start(Behaviour::Answer(b"WELCOME CALLER".to_vec()));
+    let mut config = s.config();
+    config.dial_rounds = 1;
+    config.dial_pause = 5;
+    config.address_book = vec![
+        nightcarrier_book::Entry::new("Down board", "127.0.0.1", FakeBoard::closed_port()),
+        busy.entry("Busy board", "c64"),
+        answer.entry("Open board", "c64"),
+    ];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    set_focused(&mut h, false);
+    click(&mut h, "Terminal");
+    click(&mut h, "Dial queue…");
+    click(&mut h, "Tick all shown");
+    // Watch the status bar from the click on.
+    h.get_by_label("Dial 3 boards").click();
+    let mut statuses = Vec::new();
+    wait_for(&mut h, 25.0, "the queue to finish", |h| {
+        let st = &h.state().status;
+        if statuses.last() != Some(st) {
+            statuses.push(st.clone());
+        }
+        h.state().dial.is_none()
+    });
+    assert!(h.state().is_connected(), "statuses: {statuses:?}");
+    assert_eq!(h.state().session.as_ref().unwrap().name, "Open board");
+    for name in ["Down board", "Busy board", "Open board"] {
+        assert!(
+            statuses.iter().any(|s| s.contains(name)),
+            "status bar never named {name}: {statuses:?}"
+        );
+    }
+    assert_eq!(busy.calls(), 1);
+    assert_eq!(answer.calls(), 1);
+    assert!(
+        screen_text(h.state())
+            .to_lowercase()
+            .contains("welcome caller")
+    );
+    let shown = notifications();
+    assert!(
+        shown.iter().any(|(t, _)| t == "Open board answered"),
+        "{shown:?}"
+    );
+}
+
+/// Alt+H stops the queue while it's calling and while it waits between
+/// rounds.
+#[test]
+fn alt_h_stops_the_dial_queue() {
+    // Calling: an SSH board that accepts the call but never says hello,
+    // so the call never gets through. Waiting: a refusing board with two
+    // tries, in the pause after the first.
+    let silent = FakeBoard::start(Behaviour::Answer(Vec::new()));
+    let mut ssh = silent.entry("Board", "ansi");
+    ssh.set_protocol(nightcarrier_book::Protocol::Ssh);
+    let refused = nightcarrier_book::Entry::new("Board", "127.0.0.1", FakeBoard::closed_port());
+    for (entry, phase) in [(ssh, "calling"), (refused, "waiting")] {
+        let s = Scratch::new("dialstop");
+        let mut config = s.config();
+        config.dial_rounds = 2;
+        config.dial_pause = 30;
+        config.address_book = vec![entry];
+        s.save(&config);
+        let mut h = app(&s.config_path());
+        click(&mut h, "Terminal");
+        click(&mut h, "Dial queue…");
+        click(&mut h, "Dial 1 board");
+        if phase == "waiting" {
+            wait_for(&mut h, 5.0, "the pause between rounds", |h| {
+                h.state().session.is_none() && h.state().status.to_lowercase().contains("round")
+            });
+        } else {
+            idle(&mut h, 0.5);
+            assert!(h.state().session.is_some(), "still calling");
+            assert!(!h.state().is_connected(), "not through yet");
+        }
+        press(&mut h, Modifiers::ALT, Key::H);
+        assert!(h.state().dial.is_none(), "{phase}: Alt+H stops the queue");
+        assert!(h.state().session.is_none(), "{phase}: and hangs up");
+        idle(&mut h, 0.3);
+        assert!(h.state().session.is_none(), "{phase}: nothing dials again");
+    }
+}
+
+/// A board whose "busy" message comes more than 10 seconds after it
+/// answers has answered, as far as the queue knows: it stops there.
+#[test]
+fn a_late_busy_message_counts_as_an_answer() {
+    let s = Scratch::new("latebusy");
+    let late = FakeBoard::start(Behaviour::BusyAfter(
+        Duration::from_secs(12),
+        b"ALL NODES BUSY".to_vec(),
+    ));
+    let other = FakeBoard::start(Behaviour::Answer(b"OTHER".to_vec()));
+    let mut config = s.config();
+    config.dial_rounds = 1;
+    config.dial_pause = 5;
+    config.address_book = vec![late.entry("Slow board", "c64"), other.entry("Other", "c64")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    click(&mut h, "Terminal");
+    click(&mut h, "Dial queue…");
+    click(&mut h, "Tick all shown");
+    click(&mut h, "Dial 2 boards");
+    wait_for(&mut h, 12.0, "the queue to stop", |h| {
+        h.state().dial.is_none()
+    });
+    assert_eq!(h.state().session.as_ref().unwrap().name, "Slow board");
+    assert_eq!(other.calls(), 0, "the queue stopped on the slow board");
+    // The busy message then arrives and the board hangs up; the queue
+    // doesn't start again.
+    wait_for(&mut h, 5.0, "the late hang-up", |h| {
+        !h.state().is_connected()
+    });
+    idle(&mut h, 0.5);
+    assert!(h.state().dial.is_none());
+    assert_eq!(other.calls(), 0);
+}
+
+/// My notes typed in the editor and added during a call survive a
+/// restart.
+#[test]
+fn board_notes_survive_a_restart() {
+    let s = Scratch::new("notes");
+    let board = FakeBoard::start(Behaviour::Answer(b"HELLO".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Test board", "c64")];
+    s.save(&config);
+    {
+        let mut h = app(&s.config_path());
+        press(&mut h, Modifiers::ALT, Key::D);
+        click_button(&mut h, "Test board");
+        h.get_all_by_label("Edit").last().unwrap().click();
+        h.run_steps(3);
+        fill(&mut h, |h| field(h, "handle"), "Handle is NIGHTOWL");
+        click(&mut h, "Save");
+        call(&mut h, "Test board", "HELLO");
+        click(&mut h, "Terminal");
+        click(&mut h, "Board notes…");
+        let notes = h
+            .get_all_by_role(egui::accesskit::Role::MultilineTextInput)
+            .next()
+            .expect("the notes editor");
+        notes.focus();
+        h.step();
+        h.key_press_modifiers(Modifiers::COMMAND, Key::End);
+        h.step();
+        h.get_all_by_role(egui::accesskit::Role::MultilineTextInput)
+            .next()
+            .unwrap()
+            .type_text("\nDoor 7 is the good one");
+        h.run_steps(2);
+        // Typing in the notes doesn't go to the board.
+        assert_eq!(board.received(), b"");
+        // Quit, as the window's close button does.
+        h.input_mut()
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .events
+            .push(egui::ViewportEvent::Close);
+        h.run_steps(2);
+    }
+    let h = app(&s.config_path());
+    let notes = &h.state().config.address_book[0].notes;
+    assert!(notes.contains("Handle is NIGHTOWL"), "{notes:?}");
+    assert!(notes.contains("Door 7 is the good one"), "{notes:?}");
+}
+
+/// F11 on a C64 and an ANSI board: the bars hide, typing still reaches
+/// the board, and F11 brings them back.
+#[test]
+fn f11_hides_the_bars_and_keeps_typing() {
+    for machine in ["c64", "ansi"] {
+        let s = Scratch::new("f11");
+        let board = FakeBoard::start(Behaviour::Answer(b"HELLO".to_vec()));
+        let mut config = s.config();
+        config.address_book = vec![board.entry("Test board", machine)];
+        s.save(&config);
+        let mut h = app(&s.config_path());
+        call(&mut h, "Test board", "HELLO");
+        assert!(shows(&h, "Help"));
+
+        h.key_down(Key::F11);
+        h.step();
+        assert!(
+            super::support::viewport_commands(&h)
+                .contains(&egui::ViewportCommand::Fullscreen(true)),
+            "{machine}: F11 asks for full screen"
+        );
+        h.key_up(Key::F11);
+        set_fullscreen(&mut h, true);
+        h.run_steps(2);
+        assert!(!shows(&h, "Help"), "{machine}: the menu bar hides");
+        type_key(&mut h, Key::X, "x");
+        wait_for(&mut h, 2.0, "typing at the board", |_| {
+            !board.received().is_empty()
+        });
+
+        h.key_up(Key::F11);
+        h.step();
+        h.key_down(Key::F11);
+        h.step();
+        assert!(
+            super::support::viewport_commands(&h)
+                .contains(&egui::ViewportCommand::Fullscreen(false)),
+            "{machine}: F11 again leaves full screen"
+        );
+        h.key_up(Key::F11);
+        set_fullscreen(&mut h, false);
+        h.run_steps(2);
+        assert!(shows(&h, "Help"), "{machine}: the bars come back");
+    }
+}

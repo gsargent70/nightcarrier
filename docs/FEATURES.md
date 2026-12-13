@@ -31,7 +31,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-33 | A **System** theme that follows the desktop's light or dark setting | From the 2026-12 review (#29). Dark and Light only for now; check that eframe actually reports the system theme under Wayland before offering it |
-| IDEA-34 | A shorter connect timeout (it's 120 s per address) | From the 2026-12 review (#29). A dead board keeps "Connecting…" up for two minutes; Alt+H cancels. Most terminals give up after about 30 s |
+| IDEA-34 | A shorter connect timeout (it's 120 s per address) | From the 2026-12 review (#29). A dead board keeps "Connecting…" up for two minutes; Alt+H cancels. Most terminals give up after about 30 s. **Decided 2026-12-13:** 30 s by default, with a Settings field to raise it (Telnet, raw and SSH alike) |
 | IDEA-35 | Starter boards for more machines in a new address book | From the 2026-12 review (#29). A new book has four C64 boards only; Import BBS list… covers the rest, but ANSI and Atari newcomers see nothing of theirs |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
@@ -53,7 +53,8 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
-| IDEA-58 | Update checker: check GitHub releases and/or itch.io on a schedule the user sets (never, at start-up, daily, weekly, monthly), show what's new, and download, verify and install the update with one button | From the 2026-12-04 ideas round. Off until the user turns it on (first-launch question). GitHub gives version, notes, files and SHA256SUMS; itch.io's public `wharf/latest` gives the version only, so downloads come from GitHub. Install depends on how it was installed: tarball and AppImage replace themselves, Windows renames the running .exe, macOS replaces the .app; Flatpak, AUR and the itch app only notify. Never during a call or transfer. Size L, in three steps: check and notify, then install on Linux and Windows, then macOS |
+| IDEA-58 | Update checker: check GitHub releases and/or itch.io on a schedule the user sets (never, at start-up, daily, weekly, monthly), show what's new, and download, verify and install the update with one button | From the 2026-12-04 ideas round. Off until the user turns it on (first-launch question). GitHub gives version, notes, files and SHA256SUMS; itch.io's public `wharf/latest` gives the version only, so downloads come from GitHub. Install depends on how it was installed: tarball and AppImage replace themselves, Windows renames the running .exe, macOS replaces the .app; Flatpak, AUR and the itch app only notify. Never during a call or transfer. Size L, in three steps: check and notify, then install on Linux and Windows, then macOS. **Decided 2026-12-13:** off until the user says yes in the first-launch question; check both GitHub and itch.io (downloads still from GitHub); Download and install verifies now and swaps the files when NightCarrier quits |
+| IDEA-59 | Better machine guesses for BBS-list imports: read the guide's own board details (software such as Centipede 128 or Image BBS, "PETSCII", "ATASCII") as well as SyncTERM's screen mode | From TEST-10 (2026-12-13): the December 2026 `syncterm.lst` gives no screen modes, so all 1,169 boards came in as ANSI, Particles! BBS (a C64 board) included. The zip's `full_*.txt` has the software for each board |
 
 ---
 
@@ -101,6 +102,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-07 | Serial-port connections, for real modems, WiFi modems and null-modem cables | M | Idea | Was IDEA-21. |
 | CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Done v1.0.3 (#18) | Was IDEA-24. `keyring` 4 (zbus Secret Service on Linux, Credential Manager on Windows), on background threads; moved when an entry's address or user changes, deleted with the entry |
 | CONN-09 | Dial queue: call ticked boards in turn until one answers, for a number of rounds with a pause between; **Keep trying** on the failed-call notice redials one board | S | Done (unreleased, #30) | Was IDEA-38. 30 s per call; a hang-up within 10 s of answering counts as busy; Alt+H or calling a board by hand stops it; a notification when one answers. Checked live against local refusing, busy and answering boards |
+| CONN-10 | Cancelling an SSH login, or not trusting a host key, hangs up quietly instead of showing the failed-call notice | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
 
 ## 3. Address book (BOOK)
 
@@ -120,6 +122,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-12 | Board status: check which address-book entries answer, and show when each was last called | S | Done v1.0.3 (#9) | Was IDEA-22. Connects and hangs up at once; last-called times are kept in the config, by host and port |
 | BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Done v1.0.3 (#10) | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
 | BOOK-14 | My notes per entry (handle, login hints, doors), separate from the description that lists fill in: in the details, the list's hover text and the filter, and in a window beside the terminal during a call | S | Done (unreleased, #30) | Was IDEA-44. `notes` in the entry, written only when set; exported with the entry |
+| BOOK-15 | The address book fits a small window (800 × 600) instead of running off its bottom edge | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
 
 ## 4. Terminal display (TERM)
 
@@ -162,6 +165,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | EDIT-09 | Find in scrollback (Ctrl+F style, but on a key that doesn't clash with the C= key) | S | Done v1.0.3 (#16) | Was IDEA-12. Alt+F; newest match first; matches don't span rows |
 | EDIT-10 | Save the screen as a PNG in the machine's own colours and font | S | Done v1.0.3 (#23) | Was IDEA-13. Edit menu; drawn from the cells with the machine font, uncompressed PNG with no new crate |
 | EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Done v1.0.3 (#24) | Was IDEA-14. Machine by extension; SAUCE (with comments) read and kept off the screen, iCE flag honoured; the desktop entry passes the file (`%f`) |
+| EDIT-12 | Esc closes the Find bar instead of sending ESC to the board | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
+| EDIT-13 | File managers offer "Open with NightCarrier" for art files: a shared-mime-info package for the art types, named in the desktop entry and installed by every package | S | Done (unreleased, #32) | Found by `tools/desktop-test/run.sh` (TEST-10); EDIT-11 had only passed the file (`%f`) |
 
 ## 6. File transfers (XFER)
 
@@ -205,6 +210,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-11 | Official logo and icon in `assets/`, used for the window and app-menu icons, plus cover and social banners and website favicons with Windows tiles | S | Done v1.0.1 (#1) | `tools/assets/make_assets.py` makes the favicons, banners and window icon; the README shows the logo |
 | SET-12 | macOS build | L | Done v1.0.3 (#27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
 | SET-13 | Release review (2026-12): brand colours from the logo, text size, Reset appearance, a notice with Try again when a call fails, Alt+D / Alt+H, Help → Manual, a centred screen, clearer address-book buttons, and Settings that show all their sections | M | Done (unreleased, #29) | Measured first: every view draws in under 3 ms and the first frame comes 80–100 ms after launch, so no speed work. `app.rs` split into `app/transfer.rs`, `files.rs`, `menus.rs` and `control.rs`. egui no longer zooms the window on Ctrl+Plus / Minus / 0 (those keys go to the board) |
+| SET-14 | Settings fits the screen with a deep download folder: the folder is shown by its last folders, the full path on hover | S | Done (unreleased, #32) | Found by the whole-app tests on macOS 14, whose temporary folders are deep (TEST-10) |
 
 ## 9. Test tools (TEST)
 
@@ -219,6 +225,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TEST-07 | `transfer_peer`, a local test BBS | S | Done v1.0.0 | |
 | TEST-08 | Fuzzer for the interpreters, Telnet, transfers, font parsers and address book (`crates/fuzz`) | M | Done v1.0.0 | Was IDEA-06. Stable Rust, no extra crates; a short run is in `cargo test`. Found a PSF font crash |
 | TEST-09 | CI on GitHub: fmt, both clippy runs (warnings as errors) and all tests on every PR and on `main` | S | Done v1.0.0 | Was IDEA-03. Rust 1.90, Ubuntu 24.04 |
+| TEST-10 | Whole-app tests: drive the real `App` with egui_kittest against fake and in-process boards (keys, calls, dial queue, SSH, YMODEM/ZMODEM with lrzsz, layout at every text size, find, logs, macros, notifications, art, PNG, keyring, Open with) so most hand checks run in CI | L | Done (unreleased, #32) | `app/src/app/gui_tests/`; private-keyring, desktop and PNG checks in `tools/` |
 
 ---
 

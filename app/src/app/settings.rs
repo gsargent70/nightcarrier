@@ -449,8 +449,10 @@ impl App {
         ui.label("Download folder");
         ui.horizontal(|ui| {
             let dir = self.download_dir();
-            ui.label(dir.display().to_string())
-                .on_hover_text("Zmodem downloads are saved here, never overwriting a file");
+            ui.label(short_path(&dir, 40)).on_hover_text(format!(
+                "Zmodem downloads are saved here, never overwriting a file:\n{}",
+                dir.display()
+            ));
             if ui.button("Choose…").clicked() {
                 *pick_dir = true;
             }
@@ -637,6 +639,35 @@ fn capitalise(s: &str) -> String {
 
 /// Put the look back to how it starts, leaving data and workflow choices
 /// alone.
+/// `path` as at most about `max` characters: its last folders after "…",
+/// so a deep folder doesn't make Settings wider than the screen (SET-14).
+fn short_path(path: &std::path::Path, max: usize) -> String {
+    let full = path.display().to_string();
+    if full.chars().count() <= max {
+        return full;
+    }
+    let sep = std::path::MAIN_SEPARATOR;
+    let mut tail = String::new();
+    for part in path.iter().rev() {
+        let part = part.to_string_lossy();
+        let next = if tail.is_empty() {
+            part.into_owned()
+        } else {
+            format!("{part}{sep}{tail}")
+        };
+        if !tail.is_empty() && next.chars().count() + 2 > max {
+            break;
+        }
+        tail = next;
+    }
+    // One folder that is itself too long: keep its end.
+    let n = tail.chars().count();
+    if n + 2 > max {
+        tail = tail.chars().skip(n + 2 - max).collect();
+    }
+    format!("…{sep}{tail}")
+}
+
 fn reset_appearance(config: &mut Config) {
     let d = Config::default();
     config.theme = d.theme;
@@ -667,6 +698,20 @@ fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    fn long_paths_are_shortened_to_their_last_folders() {
+        let p = |s: &str| short_path(std::path::Path::new(s), 40);
+        assert_eq!(p("/home/me/Downloads"), "/home/me/Downloads");
+        assert_eq!(
+            p("/var/folders/x8/abcdefghijklmnop/T/nc-test/downloads/c64"),
+            "…/T/nc-test/downloads/c64"
+        );
+        let one = p(&format!("/{}", "x".repeat(60)));
+        assert_eq!(one.chars().count(), 40);
+        assert!(one.starts_with("…/xxx"));
+    }
 
     #[test]
     fn reset_appearance_keeps_data_and_workflow() {

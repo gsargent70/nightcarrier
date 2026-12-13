@@ -38,3 +38,6 @@ winresource = { version = "0.1.34", default-features = false }
 [features]
 # Local UNIX-socket control for automated GUI tests (see src/control.rs).
 test-control = []
+
+[dev-dependencies]
+egui_kittest = { version = "0.33.3", features = ["eframe"] }

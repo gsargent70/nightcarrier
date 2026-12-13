@@ -23,6 +23,8 @@ modules:
       - install -Dm755 bin/nightcarrier /app/bin/nightcarrier
       - install -Dm644 share/applications/nightcarrier.desktop /app/share/applications/${FLATPAK_ID}.desktop
       - sed -i "s/^Icon=.*/Icon=${FLATPAK_ID}/" /app/share/applications/${FLATPAK_ID}.desktop
+      # Flatpak exports only mime/packages/<app id>.xml.
+      - install -Dm644 share/mime/packages/nightcarrier.xml /app/share/mime/packages/${FLATPAK_ID}.xml
       - for s in 16 32 48 64 128 256 512; do install -Dm644 share/icons/hicolor/${s}x${s}/apps/nightcarrier.png /app/share/icons/hicolor/${s}x${s}/apps/${FLATPAK_ID}.png; done
       - install -Dm644 ${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
       - install -Dm644 -t /app/share/doc/nightcarrier doc/*

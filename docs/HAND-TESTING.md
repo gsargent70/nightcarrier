@@ -1,237 +1,207 @@
 # Hand testing
 
-Things the automated tests, oracles and CI can't check, so they need a
-person: real boards that need an account, real hardware or ROMs we don't
-have, other operating systems, and how things look and feel.
+Things the automated tests, the oracles (VICE, atari800, tmux, lrzsz) and
+CI can't check, so they need a person:
 
-Each feature's PR adds its items here. Tick an item when it's been tried,
-with the date and what happened, and move it to **Done** in the next
-change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
+- real boards where you have an account
+- how real boards for each machine look
+- ROMs and files we don't have
+- Windows, a Mac and other desktops
+- how things look and feel
+
+Most checks that used to be here are automated now (see **Done**).
+
+The checks are grouped by what you need in front of you, so each setup is
+done once, and numbered, so a reply can be as short as "1 pass, 2 pass,
+3 fail: text cut off". Numbers stay with their check: a new one takes the
+next free number, whatever its group, and numbers aren't used again.
+
+Each feature's PR adds its items here, in the group whose setup they need,
+ending with the feature's ID, PR and release. Tick an item when it's been
+tried, with the date and what happened, and move it to **Done** in the
+next change. Anything that turns out wrong becomes a bug in
+`docs/FEATURES.md`.
 
 ## To test
 
-### CONN-09, BOOK-14, TERM-21: dial queue, notes, full screen (#30)
+### At this PC: look and feel
 
-Checked through the test socket against local boards that refuse, say
-"all nodes busy" and hang up, or answer; notes saved and reloaded; full
-screen on Hyprland. These still need a look by hand:
+You need: NightCarrier and a board or two (no account needed).
 
-- [ ] **Dial queue…** with two or three real boards: the status bar
-      follows along, a busy board is skipped, and it stops on the one
-      that answers. Leave NightCarrier in the background: a notification
-      says which board answered.
-- [ ] **Alt+H** stops the queue while it's calling and while it waits
-      between rounds.
-- [ ] **Keep trying** on the failed-call notice redials that board.
-- [ ] A board whose "busy" message comes more than 10 seconds after
-      answering (or one that answers slowly over SSH): does the queue
-      stop on it as expected?
-- [ ] **My notes**: type some in the editor, then open **Board notes…**
-      during a call and add a line; quit and restart, and they're still
-      there.
-- [ ] **F11** on a C64 board and an ANSI board: the bars hide, typing
-      still goes to the board, F11 brings them back. Try it on Windows
-      and X11 too.
+- [ ] **1.** **Light** theme: the address book, Settings and the failure
+      notice look right (teal main buttons, lilac selections). (SET-13,
+      #29, unreleased)
+- [ ] **2.** View → 5× and 8× on your biggest monitor. (TERM-10, #23,
+      v1.0.3)
+- [ ] **3.** Settings → Display → CRT look: try Scanlines (at 2× or more),
+      Glow and Darker edges on a C64 and an ANSI board: they look good and
+      the text stays readable. (TERM-18, #25, v1.0.3)
+- [ ] **4.** Covered window (NVIDIA + Wayland): start a large download and
+      cover NightCarrier with another window: the download keeps going.
+      (TERM-20, #18, v1.0.3)
 
-### SET-13: release review (#29)
+### At this PC: calling real boards for each machine
 
-The changes were checked by unit tests and with screenshots of the welcome
-screen, address book and Settings on a large window. These still need a
-look by hand:
+You need: NightCarrier and the boards named (no account needed to look
+around).
 
-- [ ] Call a board that doesn't exist (e.g. `nightcarrier nosuchhost.invalid:23`)
-  and one on a closed port (`nightcarrier 127.0.0.1:9`): the notice reads
-  well, **Try again** calls again, **Address Book…** opens the book.
-- [ ] Alt+D opens the address book and Alt+H hangs up, on a C64 board and an
-  ANSI board (check neither key reaches the board).
-- [ ] Ctrl+Minus and Ctrl+Plus on a board: the window doesn't zoom.
-- [ ] **Light** theme: the address book, Settings and the failure notice
-  look right (teal main buttons, lilac selections).
-- [ ] **Text size** Large and Larger: nothing clipped in the menus, the
-  address book, Settings or the entry editor.
-- [ ] A small window (e.g. 800 × 600): Settings scrolls with a visible
-  bar; the address book still fits.
-- [ ] **Reset appearance** puts the look back and leaves the download
-  folder, macros and address book alone.
-- [ ] **Help → Manual** opens the manual in the browser.
+- [ ] **5.** A real Apple II board (GBBS Pro, Warp Six or ProLine) in 40
+      and 80 columns: menus, inverse text and MouseText look right, and
+      lines aren't double-spaced. (MACH-11, #12, v1.0.3)
+- [ ] **6.** A CP/M board (CP/M Den, Kaypro-BBS, RC-Box, Z80, Imzadi Box)
+      with **CP/M (ADM-3A / Kaypro)**, and with **VT52** if it offers VT52:
+      menus and the message reader draw in the right places, and the arrow
+      keys work in its editor. (MACH-12, MACH-14, #20, v1.0.3)
+- [ ] **7.** An Atari ST board's VT52 mode with the **VT52** profile.
+      (MACH-12, #20, v1.0.3)
+- [ ] **8.** An Atari ST board (DarkForce! BBS, The Cellar, Guardian of
+      Forever, Hawaii BBS's "Atari ST Graphic" mode) with **Atari ST**:
+      menus, colours and reverse bars look right. (MACH-13, #21, v1.0.3)
+- [ ] **9.** An MSX board (Sotano MSX BBS) with **MSX (40 columns)** or
+      **(80 columns)**, whichever it uses: boxes, accents and colours look
+      right, and the arrow keys work. (MACH-15, #22, v1.0.3)
 
-### CONN-06: SSH (#11, v1.0.3)
+### At this PC: boards where you have an account
 
-- [ ] Connect over SSH to a board where you have an account (Synchronet or
-      Mystic). The **New SSH host key** window appears; **Trust and
-      connect** logs in and the board's screen looks the same as over
-      Telnet.
-- [ ] Connect again: no host-key question this time.
-- [ ] A wrong password shows "That user name or password was refused" and
-      lets you try again; **Cancel** hangs up cleanly.
-- [ ] A board that asks for the login itself (after an SSH user of its
-      own, e.g. `bbs` or `guest`) works.
-- [ ] Hang up and reconnect a few times; leave a session idle for 10
-      minutes and check it's still alive.
-- [ ] A ZMODEM download over SSH.
-- [ ] The same on Windows.
+You need: your logins for an SSH board and a C64 board with Multi-Punter.
 
-### MACH-11: Apple II (#12, v1.0.3)
+- [ ] **10.** Log in over SSH to a board where you have an account
+      (Synchronet or Mystic): the board's screen looks the same as over
+      Telnet. (The host-key question, retries, Cancel, reconnecting, a
+      10-minute idle and a ZMODEM download are tested against a local SSH
+      board.) (CONN-06, #11, v1.0.3)
+- [ ] **11.** On a C64 board that offers Multi-Punter downloads (C*Base,
+      Image BBS, Color 64 and CCGMS-based boards), tag two or three files
+      and start a batch download: NightCarrier starts by itself, and every
+      file lands in Downloads with the right name and type. (XFER-10, #17,
+      v1.0.3)
+- [ ] **12.** Upload two files with **Multi-Punter Send…** to a board that
+      accepts Multi-Punter uploads. (XFER-10, #17, v1.0.3)
 
-- [ ] Call a real Apple II board (GBBS Pro, Warp Six or ProLine) in 40 and
-      80 columns: menus, inverse text and MouseText look right, and lines
-      aren't double-spaced.
-- [ ] The arrow keys, Backspace, Delete and Ctrl+letter keys do what the
-      board expects (message editor, menus).
-- [ ] If you have Apple II ROMs (e.g. a MAME set): choose the video ROM in
+### At this PC: ROMs and files of your own
+
+You need: the ROM or file named, if you have it.
+
+- [ ] **13.** Apple II ROMs (e.g. a MAME set): choose the video ROM in
       Settings, or let it be found, and check letters, inverse and
       MouseText against a real IIe screen. Only made-up ROMs have been
-      tested.
-- [ ] Copy as Apple II text, then paste it to the board.
+      tested. (MACH-11, #12, v1.0.3)
+- [ ] **14.** An MSX BIOS ROM: choose it in Settings: the text switches to
+      the MSX's own 6-pixel font. (MACH-15, #22, v1.0.3)
+- [ ] **15.** Import a `.ccgbbs` file made by another C64 terminal
+      program. (BOOK-10, #14, v1.0.3)
 
-### BOOK-12: board status (#9, v1.0.3)
+### At this PC: the backup drive
 
-- [ ] **Check boards** on your real address book: the boards that are up
-      show as answering, and the last-called times update after a call.
+You need: the Work backup drive mounted (it holds CCGMS 2017). Then ask
+Claude to run the check.
 
-### BOOK-13: import public BBS lists (#10, v1.0.3)
+- [ ] **16.** Claude repeats Multi-Punter in both directions against CCGMS
+      2017 in VICE; until then Multi-Punter is only tested against
+      NightCarrier's own test board. (XFER-10, #17, v1.0.3)
 
-- [ ] Download the current Telnet BBS Guide zip and import its
-      `syncterm.lst`: the machine guesses look sensible and a few of the
-      imported boards connect.
+### At this PC: the Flatpak
 
-### BOOK-10 / BOOK-11: address-book files (#14, v1.0.3)
+You need: the `.flatpak` from the next release.
 
-- [ ] Open **Export** in the address book: the menu shows **This entry…**,
-      **All *machine* entries…** and **The whole address book…**, and the
-      save dialog suggests `.ccgbbs` for a C64 entry and `.ncbook` for the
-      rest.
-- [ ] Export the whole address book, import it into NightCarrier on
-      another computer (or on Windows), and check the screenshots,
-      colours and SSH users came across.
-- [ ] Import a `.ccgbbs` file made by another C64 terminal program.
+- [ ] **17.** Install it and choose a ROM in Settings: the file chooser
+      (the desktop's portal) gives NightCarrier the file, and it still
+      works after a restart. (Installing, the app-menu entry and icon,
+      calling a board and a download into Downloads are tested with the
+      v1.0.3 bundle.) (SET-10, #26, v1.0.3)
 
-### Everyday polish: TERM-11 to 13, EDIT-08, EDIT-09, XFER-12 (#16, v1.0.3)
+### On a Windows PC
 
-- [ ] **Cursor blink:** the cursor blinks on every machine, stays on while
-      a board is drawing or you're typing, and stops blinking when
-      **Blinking** is unticked in Settings.
-- [ ] **Bell:** on a board that rings the bell (many ANSI boards do at the
-      login or for a sysop page), the screen flashes once; with
-      NightCarrier in the background, the taskbar or dock shows an alert.
-      **Off** in Settings stops both.
-- [ ] **Window size (on Windows):** resize the window, quit, start again:
-      it opens at the new size. Maximise, quit, start again: it opens
-      maximised.
-- [ ] **Find:** Alt+F, type a word from earlier in a long session: Enter
-      walks back through the matches and the view scrolls to each; Esc
-      closes the bar and typing goes back to the board.
-- [ ] **Drag to upload (on Windows):** start an Xmodem upload on a board,
-      drop a file on the window, pick Xmodem: it uploads. On a ZMODEM board
+You need: a Windows PC and the Windows zip from the next release.
+
+- [ ] **18.** Unzip it and use it for a session: connect, type, copy and
+      paste, Settings, choosing a ROM, a download. CI only checks that it
+      starts. (SET-09, v1.0.2)
+- [ ] **19.** **F11**: the bars hide, typing still goes to the board, F11
+      brings them back. Try it on an X11 desktop too if you have one.
+      (TERM-21, #30, unreleased)
+- [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
+      (CONN-06, #11, v1.0.3)
+- [ ] **21.** Window size: resize the window, quit, start again: it opens
+      at the new size. Maximise, quit, start again: it opens maximised.
+      (TERM-13, #16, v1.0.3)
+- [ ] **22.** Drag to upload: start an Xmodem upload on a board, drop a
+      file on the window, pick Xmodem: it uploads. On a ZMODEM board
       waiting for an upload, the dropped file goes without asking.
-- [ ] **Session logs:** turn on logging, call a board, hang up: the status
-      bar names the log. Load it with Buffer → Load… and Replay: the
-      session plays back.
+      (XFER-12, #16, v1.0.3)
+- [ ] **23.** Auto-login with the Credential Manager: set a password for
+      an entry, connect and log in; rename the user and delete the entry,
+      checking the Credential Manager each time. Also try the CRT look
+      (check 3) here. (CONN-08, #18, v1.0.3)
 
-### XFER-10: Multi-Punter (#17, v1.0.3)
+### On a Mac
 
-- [ ] On a C64 board that offers Multi-Punter downloads (C*Base, Image BBS,
-      Color 64 and CCGMS-based boards), tag two or three files and start a
-      batch download: NightCarrier starts by itself, and every file lands
-      in the Downloads folder with the right name and type.
-- [ ] Upload two files with **Multi-Punter Send…** to a board that accepts
-      Multi-Punter uploads.
-- [ ] With the backup drive mounted (CCGMS 2017 for the VICE tests),
-      Claude can repeat both directions against CCGMS in VICE; until then
-      Multi-Punter is only tested against NightCarrier's own test board.
+You need: a Mac (Apple Silicon if you can) and the macOS zip from the next
+release.
 
-### CONN-05, CONN-08, TERM-20: auto-login, keyring, macros, notifications (#18, v1.0.3)
-
-- [ ] **Auto-login with the keyring:** edit an entry for a board where you
-      have an account, open **Auto-login**, click **Name and password**,
-      fill in User and Password, tick **Keep it in the desktop keyring**,
-      Save. The keyring may ask to be unlocked. Connect: you're logged in.
-      (Not tested by Claude, so as not to write into your real keyring.)
-- [ ] Change the entry's user name and Save: auto-login still works (the
-      password moved). Delete the entry: the password is gone from the
-      keyring (check in Passwords and Keys / Seahorse).
-- [ ] **Auto-login on Windows:** the same, with the Credential Manager.
-- [ ] **Macros:** set one in Settings → Macros, press Alt+1 on a board.
-- [ ] **Notifications:** with NightCarrier in the background, finish a
-      download and have a board send one of your words (a chat or page):
-      a desktop notification appears for each.
-- [ ] **Covered window (NVIDIA + Wayland):** start a large download, cover
-      NightCarrier with another window: the download keeps going.
-
-### XFER-11: YMODEM (#19, v1.0.3)
-
-- [ ] On a PC board with YMODEM (Synchronet, Mystic), tag two files and
-      download them with **Ymodem Receive**, then with **Ymodem-G
-      Receive** over Telnet: both files land in Downloads, byte for byte.
-- [ ] Upload two files with **Ymodem Send…**.
-
-### MACH-12, MACH-14: VT52 and CP/M (#20, v1.0.3)
-
-- [ ] Call a CP/M board (CP/M Den, Kaypro-BBS, RC-Box, Z80, Imzadi Box)
-      with **CP/M (ADM-3A / Kaypro)**, and with **VT52** if it offers VT52:
-      menus and the message reader draw in the right places, and the
-      arrow keys work in its editor.
-- [ ] An Atari ST board's VT52 mode with the **VT52** profile (until the
-      Atari ST profile exists).
-
-### MACH-13: Atari ST (#21, v1.0.3)
-
-- [ ] Call an Atari ST board (DarkForce! BBS, The Cellar, Guardian of
-      Forever, Hawaii BBS's "Atari ST Graphic" mode) with **Atari ST**:
-      menus, colours and reverse bars look right.
-- [ ] If you have a TOS ROM (or Hatari's EmuTOS `tos.img`), choose it in
-      Settings: the text switches to the ST's own font.
-
-### MACH-15: MSX (#22, v1.0.3)
-
-- [ ] Call an MSX board (Sotano MSX BBS) with **MSX (40 columns)** or
-      **(80 columns)**, whichever it uses: boxes, accents and colours look
-      right, and the arrow keys work.
-- [ ] If you have an MSX BIOS ROM, choose it in Settings: the text
-      switches to the MSX's own 6-pixel font.
-
-### EDIT-10, TERM-10, TERM-17: PNG, scales, modem speed (#23, v1.0.3)
-
-- [ ] **Edit → Save screen as PNG…** on a colourful board (C64 and ANSI
-      art): the picture matches the screen.
-- [ ] View → 5× and 8× on a big monitor.
-- [ ] Settings → Modem speed 2400 on an ANSI art board: the art draws in
-      like it used to; a download still runs at full speed.
-
-### EDIT-11: art viewer (#24, v1.0.3)
-
-- [ ] Open a few art packs' files (16colo.rs `.ans` with SAUCE, a C64
-      `.seq`, a Viewdata `.vdt`) with **Terminal → Open art file…**: each
-      shows on the right machine, and the Art window has the SAUCE details.
-- [ ] After reinstalling, right-click an `.ans` file in the file manager
-      → **Open with NightCarrier**: it opens the art.
-
-### TERM-18: CRT look (#25, v1.0.3)
-
-- [ ] Settings → Display → CRT look: try Scanlines (at 2× or more), Glow
-      and Darker edges on a C64 and an ANSI board; they look good and the
-      text stays readable. Check on Windows too.
-
-### SET-10: Flatpak (#26, v1.0.3)
-
-- [ ] From the next release (or the `flatpak` artifact of the release
-      workflow), `flatpak install --user nightcarrier-*.flatpak`, start it
-      from the app menu: it shows its icon, connects to a board, downloads
-      into Downloads, and a ROM chosen in Settings works.
-
-### SET-12: macOS (#27, v1.0.3)
-
-- [ ] If you have a Mac (or can borrow one): download the macOS zip from the
-      next release, open the app (Open Anyway in Privacy & Security), call
-      a board, try Option+C / Option+V and a download. Nobody has used it
-      by hand yet.
-
-### SET-09: Windows (v1.0.2)
-
-- [ ] Unzip the release on a real Windows PC and use it for a session:
-      connect, type, copy and paste, Settings, choosing a ROM, a download.
-      CI only checks that it starts.
+- [ ] **24.** Open the app (Open Anyway in Privacy & Security), call a
+      board, try Option+C / Option+V and a download. All the tests pass on
+      macOS 14 (Intel), Option+A/C/V included, but nobody has used the
+      app's window on a Mac yet, nor tried Apple Silicon. (SET-12, #27,
+      v1.0.3)
 
 ## Done
 
-Nothing yet.
+### Automated on 2026-12-13 (TEST-10)
+
+These were hand checks; tests now do them. The whole-app tests are in
+`app/src/app/gui_tests/` and run in CI on every PR; the rest are scripts
+in `tools/`.
+
+- [x] Dial queue: follows along, skips a busy board, stops on the one that
+      answers and notifies when in the background
+      (`dial_queue_skips_busy_boards_and_stops_on_the_answer`); Alt+H stops
+      it while calling and while waiting (`alt_h_stops_the_dial_queue`); a
+      late "busy" counts as an answer (`a_late_busy_message_counts_as_an_answer`).
+- [x] Keep trying redials; the failure notice for a missing host and a
+      closed port, Try again and Address Book… (`keep_trying_redials_until_the_board_answers`,
+      `failed_calls_explain_and_offer_the_way_on`).
+- [x] My notes survive a restart (`board_notes_survive_a_restart`); F11 on a
+      C64 and an ANSI board (`f11_hides_the_bars_and_keeps_typing`).
+- [x] Alt+D and Alt+H stay out of the board; Ctrl+Minus and Plus don't zoom;
+      Help → Manual opens the manual; Mac Option+A/C/V don't type their
+      symbols (`gui_tests::keys`).
+- [x] Large and Larger text clip nothing in the menus, address book,
+      entry editor or Settings; an 800 × 600 window still fits (found and
+      fixed BOOK-15); Reset appearance keeps everything else (`gui_tests::look`).
+- [x] SSH: the host key is asked once, a wrong password can be retried,
+      Cancel and not trusting the key hang up quietly (found and fixed
+      CONN-10), a board that logs in itself, five reconnects, a 10-minute
+      idle, and a ZMODEM download from lrzsz over SSH (`gui_tests::ssh`).
+- [x] Apple II keys send the Apple codes; Copy as Apple II text, then paste
+      (`apple2_keys_send_apple_codes`, `apple2_copy_then_paste_to_the_board`).
+- [x] Check boards and last-called times (`check_boards_and_last_called`).
+- [x] The Telnet BBS Guide's December 2026 list imports (1,169 boards) and
+      four of its boards answered (`public_bbs_list_imports_and_calls`, on
+      demand). Every board came in as ANSI: the list has no screen modes
+      (IDEA-59).
+- [x] Export menu, suggested file types, and a whole-book round trip with
+      screenshots, colours and SSH users (`address_book_files_round_trip`).
+- [x] The cursor blinks on every machine and stops when turned off; the
+      bell flashes and asks for attention until turned off; Find walks back
+      and Esc closes it (found and fixed EDIT-12); a session log replays
+      (`gui_tests::features`).
+- [x] Auto-login with the keyring, the password moving on a rename and
+      going on delete, in a private keyring (`tools/keyring-test/run.sh`).
+- [x] Alt+1 types macro one; notifications for a finished download and a
+      watched word (captured, not the desktop's pop-up).
+- [x] YMODEM and YMODEM-G downloads and a YMODEM upload of two files,
+      against lrzsz (`gui_tests::transfers`).
+- [x] The Atari ST font from your TOS 1.00, 1.02 and EmuTOS ROMs
+      (`atari_st_font_from_a_tos_rom`).
+- [x] Save screen as PNG matches the screen pixel for pixel, C64 and ANSI
+      at 1×, 2× and 3× (`tools/png-test/run.sh`); modem speed paces text
+      but not downloads (`modem_speed_paces_text_but_not_downloads`).
+- [x] Art files open on the right machine with their SAUCE details
+      (`art_files_open_on_the_right_machine`); Open with NightCarrier from
+      the file manager (`tools/desktop-test/run.sh`, found and fixed
+      EDIT-13).
+- [x] The Flatpak installs with its app-menu entry and icon, calls a board
+      and downloads into Downloads (`tools/flatpak-test/run.sh`).
+- [x] All the tests on macOS 14 (Intel), where they found SET-14 (Settings
+      too wide with a deep download folder), now fixed.

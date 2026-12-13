@@ -42,6 +42,7 @@ package() {
     cd "$pkgname-$pkgver"
     install -Dm755 target/release/nightcarrier "$pkgdir/usr/bin/nightcarrier"
     install -Dm644 packaging/nightcarrier.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 packaging/nightcarrier-mime.xml "$pkgdir/usr/share/mime/packages/nightcarrier.xml"
     for size in 16 32 48 64 128 256 512; do
         for icon in assets/icons/*"${size}x${size}.png"; do
             install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/nightcarrier.png"

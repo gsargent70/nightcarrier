@@ -98,10 +98,13 @@ impl App {
                 if trust {
                     self.config.ssh_host_keys.insert(board, key);
                     self.save_config();
-                } else {
-                    self.status = "Not connected: host key not trusted".into();
                 }
                 let _ = reply.send(trust);
+                if !trust {
+                    // The user said no: hang up here, so the refusal isn't
+                    // reported as a failed call.
+                    self.disconnect("Not connected: host key not trusted");
+                }
                 Ok(())
             }
             other => {
@@ -115,7 +118,12 @@ impl App {
     pub(super) fn answer_login(&mut self, login: Option<(String, String)>) -> Result<(), String> {
         match self.prompt.take() {
             Some(Prompt::Login { reply, .. }) => {
+                let cancelled = login.is_none();
                 let _ = reply.send(login);
+                if cancelled {
+                    // As for the host key: a cancel isn't a failed call.
+                    self.disconnect("Login cancelled.");
+                }
                 Ok(())
             }
             other => {

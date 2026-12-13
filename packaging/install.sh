@@ -43,6 +43,8 @@ install -m755 target/release/nightcarrier "$BIN/nightcarrier"
 # Desktop launcher (Exec points at the installed binary) and icons.
 install -m644 packaging/nightcarrier.desktop "$APPS/nightcarrier.desktop"
 sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier %f|" "$APPS/nightcarrier.desktop"
+# The art file types, so file managers offer "Open with NightCarrier".
+install -Dm644 packaging/nightcarrier-mime.xml "$DATA/mime/packages/nightcarrier.xml"
 # The app icon at each size, from the artwork in assets/icons (the PNG whose
 # name ends in NxN.png).
 for s in 16 32 48 64 128 256 512; do
@@ -61,6 +63,8 @@ done
 # Refresh the desktop/icon caches if the tools are present (non-fatal).
 command -v update-desktop-database >/dev/null 2>&1 && \
     update-desktop-database "$APPS" >/dev/null 2>&1 || true
+command -v update-mime-database >/dev/null 2>&1 && \
+    update-mime-database "$DATA/mime" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && \
     gtk-update-icon-cache -q -t -f "$ICONS" >/dev/null 2>&1 || true
 

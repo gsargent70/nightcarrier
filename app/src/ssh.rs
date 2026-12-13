@@ -364,27 +364,47 @@ async fn keyboard_interactive(
     Ok(false)
 }
 
+/// A tiny SSH board for tests, here and in the whole-app tests.
 #[cfg(test)]
-mod tests {
+pub(crate) mod test_board {
     use super::*;
     use russh::MethodKind;
     use russh::keys::PrivateKey;
     use russh::keys::ssh_key::private::Ed25519Keypair;
     use russh::server::{self, Auth, Msg, Server as _, Session};
     use russh::{Channel, ChannelId};
+    use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::mpsc as std_mpsc;
 
     /// A tiny SSH "BBS": greets, then echoes what it's sent in brackets.
     #[derive(Clone)]
-    struct Board {
+    pub(crate) struct Board {
         /// `None`: anyone gets in without a password.
-        password: Option<&'static str>,
+        pub password: Option<&'static str>,
         /// The terminal type the client asked for.
-        term: Arc<Mutex<String>>,
+        pub term: Arc<Mutex<String>>,
         /// Offer only passwords, and hang up on anything else, as the
         /// cryptlib-based servers of Synchronet and Mystic do.
-        strict: bool,
+        pub strict: bool,
+        /// Run this program as the board once the shell starts (e.g.
+        /// lrzsz's `sz`), its output going to the caller and the caller's
+        /// bytes to its input, instead of greeting and echoing.
+        pub program: Option<(PathBuf, Vec<String>, PathBuf)>,
+        /// The program's input, while it runs.
+        pub stdin: Arc<Mutex<Option<std::process::ChildStdin>>>,
+    }
+
+    impl Board {
+        pub fn new(password: Option<&'static str>) -> Board {
+            Board {
+                password,
+                term: Arc::default(),
+                strict: false,
+                program: None,
+                stdin: Arc::default(),
+            }
+        }
     }
 
     impl server::Server for Board {
@@ -455,6 +475,38 @@ mod tests {
             channel: ChannelId,
             session: &mut Session,
         ) -> Result<(), Self::Error> {
+            if let Some((program, args, dir)) = &self.program {
+                let mut child = std::process::Command::new(program)
+                    .args(args)
+                    .current_dir(dir)
+                    .stdin(std::process::Stdio::piped())
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::null())
+                    .spawn()
+                    .expect("the board's program");
+                *self.stdin.lock().unwrap() = child.stdin.take();
+                let mut out = child.stdout.take().unwrap();
+                let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 8192];
+                    while let Ok(n) = std::io::Read::read(&mut out, &mut buf) {
+                        if n == 0 || tx.send(buf[..n].to_vec()).is_err() {
+                            break;
+                        }
+                    }
+                    let _ = child.wait();
+                });
+                let handle = session.handle();
+                tokio::spawn(async move {
+                    while let Some(data) = rx.recv().await {
+                        if handle.data(channel, data).await.is_err() {
+                            break;
+                        }
+                    }
+                    let _ = handle.close(channel).await;
+                });
+                return Ok(());
+            }
             session.data(channel, b"WELCOME\r\n".to_vec())?;
             Ok(())
         }
@@ -465,6 +517,10 @@ mod tests {
             data: &[u8],
             session: &mut Session,
         ) -> Result<(), Self::Error> {
+            if let Some(stdin) = self.stdin.lock().unwrap().as_mut() {
+                let _ = std::io::Write::write_all(stdin, data);
+                return Ok(());
+            }
             let mut reply = b"[".to_vec();
             reply.extend_from_slice(data);
             reply.push(b']');
@@ -477,7 +533,7 @@ mod tests {
     }
 
     /// Start a board on a free local port; returns the port.
-    fn start_board(board: Board) -> u16 {
+    pub(crate) fn start_board(board: Board) -> u16 {
         let (tx, rx) = std_mpsc::channel();
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_current_thread()
@@ -506,6 +562,16 @@ mod tests {
         });
         rx.recv().unwrap()
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_board::{Board, start_board};
+    use super::*;
+    use russh::keys::PrivateKey;
+    use russh::keys::ssh_key::private::Ed25519Keypair;
+    use std::sync::Mutex;
+    use std::sync::mpsc as std_mpsc;
 
     /// Connect to a local board, answering questions with `trust` and
     /// `logins` (in turn). Returns the events seen and the sender for typing.
@@ -587,6 +653,7 @@ mod tests {
             password: None,
             term: Default::default(),
             strict: false,
+            ..Board::new(None)
         };
         let term = board.term.clone();
         let port = start_board(board);
@@ -624,6 +691,7 @@ mod tests {
             password: Some("secret"),
             term: Default::default(),
             strict: false,
+            ..Board::new(None)
         });
         // No saved user: asked up front; the first password is wrong.
         let (log, _raw, _out) = connect(
@@ -645,6 +713,7 @@ mod tests {
             password: Some("secret"),
             term: Default::default(),
             strict: true,
+            ..Board::new(None)
         });
         let (log, _raw, _out) = connect(port, "sysop", true, vec![Some(("sysop", "secret"))]);
         let seen = read_until(&log, "data WELCOME");
@@ -662,6 +731,7 @@ mod tests {
             password: Some("secret"),
             term: Default::default(),
             strict: false,
+            ..Board::new(None)
         });
         let (log, _raw, _out) = connect(port, "sysop", true, vec![None]);
         read_until(&log, "failed Login cancelled");

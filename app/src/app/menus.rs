@@ -3,7 +3,8 @@
 use super::*;
 
 /// The manual, as published with the source.
-const MANUAL_URL: &str = "https://github.com/gsargent70/nightcarrier/blob/main/docs/manual.md";
+pub(super) const MANUAL_URL: &str =
+    "https://github.com/gsargent70/nightcarrier/blob/main/docs/manual.md";
 
 impl App {
     pub(super) fn menu_bar(&mut self, ctx: &egui::Context) {

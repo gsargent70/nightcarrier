@@ -25,8 +25,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: System libraries for eframe
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev
+      # lrzsz plays the board in the YMODEM and ZMODEM app tests; gio and
+      # shared-mime-info answer the "Open with" check.
+      - name: System libraries for eframe, and test tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev lrzsz libglib2.0-bin shared-mime-info desktop-file-utils
       # MSRV: the same Rust the project builds with (see CLAUDE.md).
       - uses: dtolnay/rust-toolchain@1.90.0
         with:
@@ -40,6 +42,8 @@ jobs:
         run: cargo clippy -p nightcarrier --features test-control --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+      - name: Open with NightCarrier (desktop file and file types)
+        run: sh tools/desktop-test/run.sh
 
   # The Windows build: clippy and the tests (test-control is Linux-only).
   windows:

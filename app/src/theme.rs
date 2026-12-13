@@ -54,11 +54,11 @@ fn tint(style: &mut Style) {
         v.widgets.active.bg_fill = Color32::from_rgb(0x55, 0x48, 0x6A);
         v.widgets.open.weak_bg_fill = Color32::from_rgb(0x46, 0x3C, 0x57);
         v.selection.bg_fill = MAGENTA;
-        v.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+        v.selection.stroke = Stroke::new(1.0_f32, Color32::WHITE);
         v.hyperlink_color = MINT;
     } else {
         v.selection.bg_fill = LILAC;
-        v.selection.stroke = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x0F, 0x35));
+        v.selection.stroke = Stroke::new(1.0_f32, Color32::from_rgb(0x2A, 0x0F, 0x35));
         v.hyperlink_color = TEAL;
     }
 }

@@ -1,0 +1,755 @@
+//! Everyday features through the whole app: Apple II keys and copy and
+//! paste, the bell, Find, session logs, macros, notifications, the cursor,
+//! address-book files, board status, the modem speed and art files.
+
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, Key, Modifiers};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+
+use super::keys::{call, open_and_connect};
+use super::support::{
+    Behaviour, FakeBoard, Scratch, app, click, click_button, click_item, idle, notifications,
+    press, screen_text, set_focused, shows_containing, wait_for,
+};
+use super::transfers::lrzsz;
+use crate::app::App;
+use crate::dialogs::script;
+
+/// A key as the keyboard sends it, with modifiers (no text: Ctrl and the
+/// arrows make none).
+fn key_with(h: &mut Harness<'static, App>, mods: Modifiers, key: Key) {
+    for pressed in [true, false] {
+        h.event(egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers: mods,
+        });
+    }
+    h.run_steps(2);
+}
+
+/// The text the app put on the clipboard in the last frame, if any.
+pub(super) fn copied(h: &Harness<'static, App>) -> Option<String> {
+    h.output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            egui::OutputCommand::CopyText(t) => Some(t.clone()),
+            _ => None,
+        })
+}
+
+fn board_with(machine: &str, greeting: &[u8]) -> (Scratch, FakeBoard, nightcarrier_book::Config) {
+    let s = Scratch::new(machine);
+    let board = FakeBoard::start(Behaviour::Answer(greeting.to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Test board", machine)];
+    config.paste_char_delay_ms = 0;
+    config.paste_line_delay_ms = 0;
+    (s, board, config)
+}
+
+/// Apple II keys send what an Apple II sends: the arrows $08 $15 $0B $0A,
+/// Backspace the left arrow ($08), Delete $7F, Ctrl+letter the control
+/// code.
+#[test]
+fn apple2_keys_send_apple_codes() {
+    for machine in ["apple2", "apple2-80"] {
+        let (s, board, config) = board_with(machine, b"HELLO APPLE\r");
+        s.save(&config);
+        let mut h = app(&s.config_path());
+        call(&mut h, "Test board", "HELLO APPLE");
+        for (mods, key) in [
+            (Modifiers::NONE, Key::ArrowLeft),
+            (Modifiers::NONE, Key::ArrowRight),
+            (Modifiers::NONE, Key::ArrowUp),
+            (Modifiers::NONE, Key::ArrowDown),
+            (Modifiers::NONE, Key::Backspace),
+            (Modifiers::NONE, Key::Delete),
+            (Modifiers::NONE, Key::Enter),
+            (Modifiers::NONE, Key::Escape),
+            (Modifiers::CTRL, Key::A),
+            (Modifiers::CTRL, Key::Z),
+        ] {
+            key_with(&mut h, mods, key);
+        }
+        let want = [0x08, 0x15, 0x0B, 0x0A, 0x08, 0x7F, 0x0D, 0x1B, 0x01, 0x1A];
+        wait_for(&mut h, 2.0, "the keys at the board", |_| {
+            board.received().len() >= want.len()
+        });
+        assert_eq!(board.received(), want, "{machine}");
+    }
+}
+
+/// Select the screen, Copy as text, then Paste to BBS: the board gets the
+/// same text back, with Apple II line ends (CR).
+#[test]
+fn apple2_copy_then_paste_to_the_board() {
+    let (s, board, config) = board_with("apple2", b"HELLO APPLE\rSECOND LINE\r");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "SECOND LINE");
+    click(&mut h, "Edit");
+    click_item(&mut h, "Select screen");
+    click(&mut h, "Edit");
+    h.get_by_label_contains("Copy as text").click();
+    h.step();
+    let mut text = copied(&h);
+    if text.is_none() {
+        h.step();
+        text = copied(&h);
+    }
+    let text = text.expect("Copy as text puts text on the clipboard");
+    assert!(text.contains("HELLO APPLE\nSECOND LINE"), "{text:?}");
+    click(&mut h, "Edit");
+    click_item(&mut h, "Paste to BBS");
+    // The desktop answers the paste request with the clipboard's text.
+    h.event(egui::Event::Paste(text));
+    wait_for(&mut h, 5.0, "the paste at the board", |h| {
+        h.state().paste.is_none() && !board.received().is_empty()
+    });
+    let got = String::from_utf8_lossy(&board.received()).into_owned();
+    assert!(got.starts_with("HELLO APPLE\rSECOND LINE"), "{got:?}");
+    assert!(
+        !got.contains('\n'),
+        "Apple II line ends are CR only: {got:?}"
+    );
+}
+
+/// The bell flashes the screen and, in the background, asks the taskbar
+/// for attention; Off in Settings stops both.
+#[test]
+fn the_bell_flashes_and_asks_for_attention_until_turned_off() {
+    let (s, board, config) = board_with("ansi", b"Ready.");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    set_focused(&mut h, false);
+    board.send(b"\x07");
+    let mut attention = false;
+    let mut flashed = false;
+    wait_for(&mut h, 3.0, "the bell", |h| {
+        attention |= h.output().viewport_output.values().any(|v| {
+            v.commands
+                .iter()
+                .any(|c| matches!(c, egui::ViewportCommand::RequestUserAttention(_)))
+        });
+        flashed |= h
+            .state()
+            .bell_flash_until
+            .is_some_and(|t| Instant::now() < t);
+        h.state().bells == 1 && attention && flashed
+    });
+
+    set_focused(&mut h, true);
+    h.state_mut().show_settings = true;
+    h.run_steps(3);
+    h.get_by_label("Off").scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "Off");
+    assert_eq!(h.state().config.bell, "off");
+    h.state_mut().show_settings = false;
+    h.state_mut().bell_flash_until = None;
+    set_focused(&mut h, false);
+    board.send(b"\x07");
+    let mut asked = false;
+    wait_for(&mut h, 3.0, "the second bell", |h| {
+        asked |= h.output().viewport_output.values().any(|v| {
+            v.commands
+                .iter()
+                .any(|c| matches!(c, egui::ViewportCommand::RequestUserAttention(_)))
+        });
+        assert!(
+            h.state().bell_flash_until.is_none(),
+            "flashed with the bell off"
+        );
+        h.state().bells == 2
+    });
+    idle(&mut h, 0.3);
+    assert!(!asked, "asked for attention with the bell off");
+}
+
+/// Find: Alt+F, type a word from earlier in a long session; Enter walks
+/// back through the matches and the view follows; Esc closes the bar and
+/// typing goes to the board again.
+#[test]
+fn find_walks_back_through_the_session() {
+    let mut text = Vec::new();
+    for i in 0..300 {
+        if i == 20 || i == 150 {
+            text.extend_from_slice(format!("line {i} has the NEEDLE in it\r\n").as_bytes());
+        } else {
+            text.extend_from_slice(format!("line {i}\r\n").as_bytes());
+        }
+    }
+    text.extend_from_slice(b"THE END");
+    let (s, board, config) = board_with("ansi", &text);
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "THE END");
+    press(&mut h, Modifiers::ALT, Key::F);
+    h.run_steps(2);
+    assert_eq!(
+        h.state().find.as_ref().map(|f| f.query.as_str()),
+        Some(""),
+        "Alt+F opens an empty find bar"
+    );
+    super::support::field(&h, "Text in the scrollback").type_text("NEEDLE");
+    h.run_steps(2);
+    let row = |h: &Harness<'static, App>| h.state().selection.map(|s| s.ordered().0.row);
+    let line = |h: &Harness<'static, App>, row: usize| {
+        let r = h.state().screen.row(row).unwrap().clone();
+        let text = h
+            .state()
+            .machine
+            .export(&[r], nightcarrier_core::ExportFormat::Text);
+        String::from_utf8_lossy(&text).into_owned()
+    };
+    // Typing finds the newest match; Enter walks back to older ones and
+    // then wraps round to the newest again.
+    let newest = row(&h).expect("a match as you type");
+    assert!(
+        line(&h, newest).contains("line 150"),
+        "{:?}",
+        line(&h, newest)
+    );
+    key_with(&mut h, Modifiers::NONE, Key::Enter);
+    let older = row(&h).expect("a match");
+    assert!(line(&h, older).contains("line 20"), "{:?}", line(&h, older));
+    key_with(&mut h, Modifiers::NONE, Key::Enter);
+    assert_eq!(row(&h), Some(newest), "wraps round");
+    assert_eq!(h.state().find.as_ref().unwrap().summary(), "2 of 2");
+    key_with(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(h.state().find.is_none(), "Esc closes the bar");
+    idle(&mut h, 0.2);
+    assert_eq!(
+        board.received(),
+        b"",
+        "nothing typed in the bar reached the board"
+    );
+    super::support::type_key(&mut h, Key::X, "x");
+    wait_for(&mut h, 2.0, "typing at the board", |_| {
+        board.received() == b"x"
+    });
+}
+
+/// Session logs: with logging on, a call is saved to a file; the status
+/// bar names it; Buffer → Load… and Replay play it back.
+#[test]
+fn a_session_log_replays() {
+    let (s, _board, mut config) = board_with("ansi", b"SESSION TEXT 12345\r\n");
+    let logs = s.dir.join("logs");
+    config.log_sessions = true;
+    config.log_dir = Some(logs.clone());
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "SESSION TEXT 12345");
+    press(&mut h, Modifiers::ALT, Key::H);
+    wait_for(&mut h, 2.0, "the hang-up", |h| h.state().session.is_none());
+    assert!(
+        h.state().status.contains("Log saved"),
+        "{}",
+        h.state().status
+    );
+    let log = std::fs::read_dir(&logs)
+        .unwrap()
+        .next()
+        .expect("a log file")
+        .unwrap()
+        .path();
+    assert!(h.state().status.contains(&log.display().to_string()));
+    assert_eq!(std::fs::read(&log).unwrap(), b"SESSION TEXT 12345\r\n");
+
+    h.state_mut().reset_screen();
+    h.run_steps(2);
+    script::answer(vec![log]);
+    click(&mut h, "Buffer");
+    click(&mut h, "Load…");
+    h.run_steps(2);
+    click(&mut h, "Buffer");
+    click(&mut h, "Replay (simulated)");
+    wait_for(&mut h, 5.0, "the replay", |h| {
+        screen_text(h.state()).contains("SESSION TEXT 12345")
+    });
+}
+
+/// Alt+1 types macro 1 on the board.
+#[test]
+fn alt_1_types_macro_one() {
+    let (s, board, mut config) = board_with("ansi", b"Login:");
+    config.macros = vec!["nightowl\n".into()];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Login:");
+    press(&mut h, Modifiers::ALT, Key::Num1);
+    wait_for(&mut h, 3.0, "the macro at the board", |_| {
+        board.received().len() >= 9
+    });
+    assert_eq!(board.received(), b"nightowl\r");
+}
+
+/// In the background, a word from Settings → Notifications and a finished
+/// download each show a desktop notification; in front, they don't.
+#[test]
+fn notifications_for_words_and_downloads() {
+    let Some(sz) = lrzsz("sz") else {
+        eprintln!("lrzsz isn't installed: skipped");
+        return;
+    };
+    let s = Scratch::new("notify");
+    let files = s.dir.join("board");
+    std::fs::create_dir_all(&files).unwrap();
+    std::fs::write(files.join("NEWS.TXT"), b"fresh news").unwrap();
+    // The board pages the caller, then starts a ZMODEM download.
+    let words = FakeBoard::start(Behaviour::Answer(b"Welcome\r\n".to_vec()));
+    let download = FakeBoard::start(Behaviour::Program(sz, vec!["NEWS.TXT".into()], files));
+    let mut config = s.config();
+    config.notify_words = "page, chat".into();
+    config.address_book = vec![
+        words.entry("Words board", "ansi"),
+        download.entry("Files board", "ansi"),
+    ];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Words board", "Welcome");
+    // In front: counted, not shown.
+    words.send(b"The sysop wants to chat\r\n");
+    wait_for(&mut h, 3.0, "the word", |h| h.state().words_seen == 1);
+    assert!(notifications().is_empty(), "{:?}", notifications());
+    set_focused(&mut h, false);
+    words.send(b"SYSOP PAGE: are you there?\r\n");
+    wait_for(&mut h, 3.0, "the page notification", |_| {
+        notifications()
+            .iter()
+            .any(|(t, _)| t.contains("\"page\" on Words board"))
+    });
+    set_focused(&mut h, true);
+    press(&mut h, Modifiers::ALT, Key::H);
+    open_and_connect(&mut h, "Files board");
+    set_focused(&mut h, false);
+    wait_for(&mut h, 15.0, "the download notification", |_| {
+        notifications()
+            .iter()
+            .any(|(t, _)| t == "Download finished")
+    });
+}
+
+/// The cursor blinks on every machine, stays on while the board is
+/// drawing, and stays on when Blinking is off.
+#[test]
+fn the_cursor_blinks_on_every_machine() {
+    let s = Scratch::new("cursor");
+    let mut h = app(&s.config_path());
+    let watch = |h: &mut Harness<'static, App>, secs: f32| {
+        let (mut on, mut off) = (0, 0);
+        let end = Instant::now() + Duration::from_secs_f32(secs);
+        while Instant::now() < end {
+            h.step();
+            if h.state().cursor_drawn {
+                on += 1;
+            } else {
+                off += 1;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        (on, off)
+    };
+    for (id, _) in crate::machines::AVAILABLE {
+        h.state_mut().switch_machine(id);
+        h.state_mut().reset_screen();
+        h.state_mut().cursor_activity = Instant::now();
+        let (on, off) = watch(&mut h, 1.2);
+        assert!(on > 0 && off > 0, "{id}: on {on}, off {off}");
+    }
+    // While the board draws (output every 100 ms), it stays on.
+    let (s2, board, config) = board_with("ansi", b"Hello");
+    s2.save(&config);
+    let mut h = app(&s2.config_path());
+    call(&mut h, "Test board", "Hello");
+    let end = Instant::now() + Duration::from_millis(1500);
+    while Instant::now() < end {
+        board.send(b".");
+        for _ in 0..5 {
+            h.step();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(h.state().cursor_drawn, "the cursor went off while drawing");
+    }
+    // Blinking off: always on.
+    h.state_mut().show_settings = true;
+    h.run_steps(3);
+    h.get_by_label("Blinking").scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "Blinking");
+    assert!(!h.state().config.cursor_blink);
+    h.state_mut().show_settings = false;
+    let (_, off) = watch(&mut h, 1.2);
+    assert_eq!(off, 0, "the cursor blinked with Blinking off");
+}
+
+/// Export in the address book offers one entry, a machine's entries and
+/// the whole book; the save dialog suggests `.ccgbbs` for a C64 entry and
+/// `.ncbook` otherwise. The whole book, imported into a fresh setup,
+/// keeps screenshots, colours and SSH users.
+#[test]
+fn address_book_files_round_trip() {
+    let s = Scratch::new("export");
+    let mut config = s.config();
+    let mut c64 = nightcarrier_book::Entry::new("Commodore board", "c64.example.org", 6400);
+    c64.background = 6;
+    c64.foreground = 14;
+    c64.screenshot = "data:,screen-bytes".into();
+    let mut ssh = nightcarrier_book::Entry::new("SSH board", "ssh.example.org", 22);
+    ssh.machine = "ansi".into();
+    ssh.set_protocol(nightcarrier_book::Protocol::Ssh);
+    ssh.ssh_user = "bbs".into();
+    ssh.notes = "Handle NIGHTOWL".into();
+    config.address_book = vec![c64.clone(), ssh.clone()];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    press(&mut h, Modifiers::ALT, Key::D);
+    for (name, ext) in [("Commodore board", "ccgbbs"), ("SSH board", "ncbook")] {
+        click_button(&mut h, name);
+        click(&mut h, "Export…");
+        assert!(shows_containing(&h, "This entry…"));
+        assert!(shows_containing(&h, "The whole address book…"));
+        assert!(shows_containing(&h, "entries…"), "a machine's entries");
+        click(&mut h, "This entry…");
+        let seen = script::seen();
+        let dialog = seen.last().unwrap();
+        let name = dialog.name.clone().unwrap();
+        assert!(name.ends_with(&format!(".{ext}")), "{name}");
+        assert_eq!(
+            dialog.extensions.first(),
+            Some(&vec![ext.to_string()]),
+            "{}",
+            dialog.title
+        );
+    }
+    let file = s.dir.join("whole.ncbook");
+    script::answer(vec![file.clone()]);
+    click(&mut h, "Export…");
+    click(&mut h, "The whole address book…");
+    assert!(file.is_file(), "{}", h.state().status);
+
+    let fresh = Scratch::new("import");
+    fresh.save(&fresh.config());
+    let mut h = app(&fresh.config_path());
+    press(&mut h, Modifiers::ALT, Key::D);
+    script::answer(vec![file]);
+    click(&mut h, "Import file…");
+    h.run_steps(3);
+    let book = &h.state().config.address_book;
+    let got_c64 = book
+        .iter()
+        .find(|e| e.name == "Commodore board")
+        .expect("C64 entry");
+    let got_ssh = book
+        .iter()
+        .find(|e| e.name == "SSH board")
+        .expect("SSH entry");
+    assert_eq!(
+        (
+            got_c64.background,
+            got_c64.foreground,
+            got_c64.screenshot.as_str()
+        ),
+        (6, 14, "data:,screen-bytes")
+    );
+    assert!(got_ssh.ssh);
+    assert_eq!(got_ssh.ssh_user, "bbs");
+    assert_eq!(got_ssh.notes, "Handle NIGHTOWL");
+}
+
+/// Check all: boards that are up show as answering, others as not; and
+/// a call updates the board's last-called time.
+#[test]
+fn check_boards_and_last_called() {
+    let s = Scratch::new("check");
+    let up = FakeBoard::start(Behaviour::Answer(b"UP".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![
+        up.entry("Up board", "ansi"),
+        nightcarrier_book::Entry::new("Down board", "127.0.0.1", FakeBoard::closed_port()),
+    ];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    press(&mut h, Modifiers::ALT, Key::D);
+    click(&mut h, "Check all");
+    wait_for(&mut h, 10.0, "the checks", |h| !h.state().probe.busy());
+    let book = h.state().config.address_book.clone();
+    let status = |i: usize| h.state().status_text(&book[i]).map(|(_, t)| t);
+    assert!(
+        status(0).is_some_and(|t| t.starts_with("Answers")),
+        "{:?}",
+        status(0)
+    );
+    assert!(
+        status(1).is_some_and(|t| t.starts_with("No answer")),
+        "{:?}",
+        status(1)
+    );
+    assert!(
+        h.state().config.last_called.is_empty(),
+        "a check isn't a call"
+    );
+
+    click_button(&mut h, "Up board");
+    h.get_all_by_label("Connect").next().unwrap().click();
+    wait_for(&mut h, 5.0, "the call", |h| h.state().is_connected());
+    let saved = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+    assert!(saved.last_called(&book[0].address, book[0].port).is_some());
+}
+
+/// Modem speed 2400: text draws in at about 240 characters a second, and
+/// a download still runs at full speed.
+#[test]
+fn modem_speed_paces_text_but_not_downloads() {
+    let Some(sz) = lrzsz("sz") else {
+        eprintln!("lrzsz isn't installed: skipped");
+        return;
+    };
+    let text: Vec<u8> = std::iter::repeat_n(b'*', 480).chain(*b"DONE").collect();
+    let (s, _board, mut config) = board_with("ansi", &text);
+    let files = s.dir.join("board");
+    std::fs::create_dir_all(&files).unwrap();
+    let data: Vec<u8> = (0..60_000u32).map(|i| (i * 13) as u8).collect();
+    std::fs::write(files.join("BIG.BIN"), &data).unwrap();
+    let download = FakeBoard::start(Behaviour::Program(sz, vec!["BIG.BIN".into()], files));
+    config.baud = 2400;
+    config
+        .address_book
+        .push(download.entry("Files board", "ansi"));
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let start = Instant::now();
+    call(&mut h, "Test board", "DONE");
+    let took = start.elapsed();
+    // 484 characters at 240 a second: two seconds (allow some slack).
+    assert!(
+        took >= Duration::from_millis(1700) && took < Duration::from_secs(4),
+        "{took:?}"
+    );
+    press(&mut h, Modifiers::ALT, Key::H);
+    let start = Instant::now();
+    open_and_connect(&mut h, "Files board");
+    let got = s.dir.join("downloads").join("BIG.BIN");
+    wait_for(&mut h, 20.0, "the download", |h| {
+        h.state().transfer.is_none() && std::fs::read(&got).is_ok_and(|g| g.len() == data.len())
+    });
+    // At 2400 baud 60 KB would take over four minutes.
+    assert!(
+        start.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+/// SAUCE: the 128-byte record at the end of an art file, after a ^Z.
+fn sauce(title: &str, author: &str, group: &str) -> Vec<u8> {
+    let mut r = Vec::new();
+    r.extend_from_slice(b"SAUCE00");
+    let field = |s: &str, n: usize| {
+        let mut f = s.as_bytes().to_vec();
+        f.resize(n, b' ');
+        f
+    };
+    r.extend(field(title, 35));
+    r.extend(field(author, 20));
+    r.extend(field(group, 20));
+    r.extend_from_slice(b"20261213");
+    r.extend_from_slice(&0u32.to_le_bytes()); // file size (unused here)
+    r.push(1); // data type: character
+    r.push(1); // file type: ANSi
+    r.extend_from_slice(&80u16.to_le_bytes());
+    r.extend_from_slice(&25u16.to_le_bytes());
+    r.extend_from_slice(&[0, 0, 0, 0]); // tinfo3, tinfo4
+    r.push(0); // comments
+    r.push(0); // flags
+    r.extend(field("IBM VGA", 22));
+    assert_eq!(r.len(), 128);
+    r
+}
+
+/// Terminal → Open art file…: an `.ans` with SAUCE, a C64 `.seq` and a
+/// Viewdata `.vdt` each show on the right machine; the Art window shows
+/// the SAUCE details.
+#[test]
+fn art_files_open_on_the_right_machine() {
+    let s = Scratch::new("art");
+    let ans = s.dir.join("logo.ans");
+    let mut bytes = b"\x1b[1;33mNIGHT ART\x1b[0m\r\n".to_vec();
+    bytes.push(0x1A);
+    bytes.extend(sauce("Night Logo", "Artist Name", "Test Group"));
+    std::fs::write(&ans, bytes).unwrap();
+    let seq = s.dir.join("pic.seq");
+    std::fs::write(&seq, b"\x93\x05PETSCII ART\r").unwrap();
+    let vdt = s.dir.join("page.vdt");
+    std::fs::write(&vdt, b"\x0cVIEWDATA PAGE\r\n").unwrap();
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    for (path, machine, text) in [
+        (&ans, "ansi", "NIGHT ART"),
+        (&seq, "c64", "petscii art"),
+        (&vdt, "viewdata", "VIEWDATA PAGE"),
+    ] {
+        script::answer(vec![path.clone()]);
+        click(&mut h, "Terminal");
+        click(&mut h, "Open art file…");
+        h.run_steps(3);
+        assert_eq!(h.state().machine_id, machine, "{}", path.display());
+        let shown = screen_text(h.state());
+        assert!(
+            shown.to_lowercase().contains(&text.to_lowercase()),
+            "{}: {shown}",
+            path.display()
+        );
+    }
+    // The .ans's SAUCE details.
+    script::answer(vec![ans]);
+    click(&mut h, "Terminal");
+    click(&mut h, "Open art file…");
+    h.run_steps(3);
+    // In the Art window (the status bar names them too).
+    let win = h.get_by_role_and_label(egui::accesskit::Role::Window, "Art: logo.ans");
+    let shown: Vec<String> = win
+        .query_all_by_role(egui::accesskit::Role::Label)
+        .filter_map(|n| n.accesskit_node().value())
+        .collect();
+    for detail in ["Night Logo", "Artist Name", "Test Group"] {
+        assert!(
+            shown.iter().any(|v| v == detail),
+            "SAUCE {detail}: {shown:?}"
+        );
+    }
+}
+
+/// With a real TOS ROM (`NIGHTCARRIER_TEST_TOS=path`), choosing it in
+/// Settings switches the Atari ST's text to the ST's own font.
+#[test]
+fn atari_st_font_from_a_tos_rom() {
+    let Some(tos) = std::env::var_os("NIGHTCARRIER_TEST_TOS") else {
+        eprintln!("NIGHTCARRIER_TEST_TOS not set: skipped");
+        return;
+    };
+    let s = Scratch::new("tos");
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    h.state_mut().switch_machine("atarist");
+    h.run_steps(2);
+    let builtin = h.state().machine.font().map(|f| f.data.clone());
+    script::answer(vec![tos.clone().into()]);
+    let ctx = h.ctx.clone();
+    h.state_mut()
+        .open_dialog(&ctx, crate::dialogs::Purpose::PickFont("atarist"));
+    h.run_steps(3);
+    let rom = h.state().machine.font().map(|f| f.data.clone());
+    assert!(rom.is_some());
+    assert_ne!(rom, builtin, "the ROM's font replaced the built-in one");
+    let info = &h.state().font_info;
+    assert!(info.builtin.is_none(), "{info:?}");
+    assert_eq!(
+        info.path.as_deref(),
+        Some(std::path::Path::new(&tos)),
+        "{info:?}"
+    );
+}
+
+/// The Telnet BBS Guide's current `syncterm.lst`
+/// (`NIGHTCARRIER_TEST_BBS_LIST=path`), imported through the app: prints
+/// the machine guessed for each kind of board, adds them all and calls a
+/// few, going no further than their greeting. On demand only (it calls
+/// real boards): `cargo test -p nightcarrier public_bbs_list -- --ignored
+/// --nocapture`.
+#[test]
+#[ignore]
+fn public_bbs_list_imports_and_calls() {
+    let Some(list) = std::env::var_os("NIGHTCARRIER_TEST_BBS_LIST") else {
+        eprintln!("NIGHTCARRIER_TEST_BBS_LIST not set: skipped");
+        return;
+    };
+    let s = Scratch::new("bbslist");
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    press(&mut h, Modifiers::ALT, Key::D);
+    script::answer(vec![list.into()]);
+    click(&mut h, "Import BBS list…");
+    h.run_steps(3);
+    let rows = &h.state().import.as_ref().expect("the import window").rows;
+    let mut by_machine = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for r in rows {
+        by_machine
+            .entry(r.machine.clone())
+            .or_default()
+            .push(format!("{} ({})", r.board.name, r.board.comment));
+    }
+    for (m, boards) in &by_machine {
+        eprintln!(
+            "{m}: {} boards, e.g. {:?}",
+            boards.len(),
+            &boards[..boards.len().min(6)]
+        );
+    }
+    let blocked = rows.iter().filter(|r| r.blocked.is_some()).count();
+    eprintln!("{} boards, {blocked} can't be added", rows.len());
+    let before = h.state().config.address_book.len();
+    click(&mut h, "Tick all shown");
+    let n = h.state().import.as_ref().unwrap().chosen();
+    click(&mut h, &format!("Add {n} boards"));
+    assert_eq!(h.state().config.address_book.len(), before + n);
+
+    // Call a few well-known, long-running boards from the list.
+    let mut answered = 0;
+    for name in [
+        "Particles! BBS",
+        "Level 29",
+        "The Rusty MailBox",
+        "Black Flag",
+        "Xibalba",
+    ] {
+        let Some(i) = h
+            .state()
+            .config
+            .address_book
+            .iter()
+            .position(|e| e.name.starts_with(name))
+        else {
+            eprintln!("{name}: not in this month's list");
+            continue;
+        };
+        let entry = h.state().config.address_book[i].clone();
+        let ctx = h.ctx.clone();
+        h.state_mut().connect(&ctx, entry.clone());
+        let end = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < end && h.state().rx < 200 && h.state().failure.is_none() {
+            h.step();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let first = screen_text(h.state())
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        eprintln!(
+            "{} ({}:{} as {}): {} bytes; {:?}",
+            entry.name,
+            entry.address,
+            entry.port,
+            entry.machine,
+            h.state().rx,
+            first
+        );
+        if h.state().rx > 0 {
+            answered += 1;
+        }
+        h.state_mut().hang_up();
+        h.run_steps(2);
+    }
+    assert!(answered >= 2, "only {answered} boards answered");
+}

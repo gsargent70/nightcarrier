@@ -28,6 +28,8 @@ mod drop;
 mod failure;
 mod files;
 mod find;
+#[cfg(test)]
+mod gui_tests;
 mod import;
 mod login;
 mod menus;
@@ -135,6 +137,9 @@ pub struct App {
     rx: u64,
     tx: u64,
     prev_mods: egui::Modifiers,
+    /// Calls started (for the whole-app tests).
+    #[cfg(test)]
+    calls_made: u32,
     // address-book window
     show_book: bool,
     /// Which address-book boards answer (BOOK-12).
@@ -205,6 +210,9 @@ pub struct App {
     /// Last typing or screen output; the cursor blinks from here, starting
     /// visible (TERM-11).
     cursor_activity: Instant,
+    /// Whether the last frame drew the cursor (for the whole-app tests).
+    #[cfg(test)]
+    cursor_drawn: bool,
     /// The screen flashes for the bell until then (TERM-12).
     bell_flash_until: Option<Instant>,
     /// Bells rung this run (for the control socket).
@@ -258,8 +266,17 @@ const BANNER: &[u8] = b"\x0e\x9b\x12                                        \x92
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, replay: Option<PathBuf>) -> Self {
+        Self::with_config_path(cc, replay, Config::default_path())
+    }
+
+    /// [`App::new`] with the settings file at `config_path` (tests use a
+    /// scratch folder, never the user's own settings).
+    pub fn with_config_path(
+        cc: &eframe::CreationContext<'_>,
+        replay: Option<PathBuf>,
+        config_path: Option<PathBuf>,
+    ) -> Self {
         setup_context(&cc.egui_ctx);
-        let config_path = Config::default_path();
         let config = config_path
             .as_deref()
             .and_then(|p| Config::load(p).ok())
@@ -301,6 +318,8 @@ impl App {
             rx: 0,
             tx: 0,
             prev_mods: egui::Modifiers::NONE,
+            #[cfg(test)]
+            calls_made: 0,
             show_book: false,
             probe: Probe::default(),
             ctx: cc.egui_ctx.clone(),
@@ -339,6 +358,8 @@ impl App {
             paste_requested: None,
             window_changed: None,
             cursor_activity: Instant::now(),
+            #[cfg(test)]
+            cursor_drawn: false,
             bell_flash_until: None,
             bells: 0,
             find: None,
@@ -425,6 +446,10 @@ impl App {
         // Calling a board by hand ends a dial queue (the queue's own calls
         // put it back).
         self.dial = None;
+        #[cfg(test)]
+        {
+            self.calls_made += 1;
+        }
         self.disconnect("");
         self.replay = None;
         self.failure = None;
@@ -1227,6 +1252,7 @@ impl App {
         let dialog_free = self.dialog.is_none();
         let native = self.machine.native_format();
         let mut action = None;
+        let mut cursor_drawn = false;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(bg))
             .show(ctx, |ui| {
@@ -1294,6 +1320,7 @@ impl App {
                             renderer.draw_row(&painter, origin, row, bg);
                         }
                         if r == crow && cursor_on {
+                            cursor_drawn = true;
                             let under = screen.row(r).and_then(|row| row.cells.get(ccol));
                             renderer.draw_cursor(
                                 &painter,
@@ -1349,6 +1376,12 @@ impl App {
                     );
                 }
             });
+        #[cfg(test)]
+        {
+            self.cursor_drawn = cursor_drawn;
+        }
+        #[cfg(not(test))]
+        let _ = cursor_drawn;
         if let Some(a) = action {
             self.selection_action(ctx, a);
         }
@@ -1413,6 +1446,14 @@ impl eframe::App for App {
         // Full screen works everywhere; no machine uses F11.
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F11)) {
             self.toggle_fullscreen(ctx);
+        }
+        // Esc closes the find bar, and goes no further: egui takes the
+        // focus off the find field on Esc before the bar sees the key, so
+        // the terminal would otherwise send it to the board.
+        if self.find.is_some()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
+            self.close_find();
         }
         if self.show_keys {
             self.keys_window(ctx);

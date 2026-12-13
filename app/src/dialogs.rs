@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+#[cfg(not(test))]
 use std::thread;
 
 use eframe::egui;
@@ -99,11 +100,19 @@ fn spawn(
     run: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
 ) -> Pending {
     let (tx, rx) = mpsc::channel();
-    let ctx = ctx.clone();
-    thread::spawn(move || {
-        tx.send(run()).ok();
-        ctx.request_repaint();
-    });
+    #[cfg(test)]
+    {
+        let _ = (run, ctx);
+        tx.send(script::next()).ok();
+    }
+    #[cfg(not(test))]
+    {
+        let ctx = ctx.clone();
+        thread::spawn(move || {
+            tx.send(run()).ok();
+            ctx.request_repaint();
+        });
+    }
     Pending { purpose, rx }
 }
 
@@ -113,6 +122,8 @@ pub fn open_file(
     title: &str,
     filters: &[Filter],
 ) -> Pending {
+    #[cfg(test)]
+    script::record(title, None, filters);
     let (title, filters) = (title.to_string(), filters.to_vec());
     spawn(ctx, purpose, move || {
         dialog(&title, &filters).pick_file().into_iter().collect()
@@ -120,6 +131,8 @@ pub fn open_file(
 }
 
 pub fn open_files(ctx: &egui::Context, purpose: Purpose, title: &str) -> Pending {
+    #[cfg(test)]
+    script::record(title, None, &[]);
     let title = title.to_string();
     spawn(ctx, purpose, move || {
         dialog(&title, &[]).pick_files().unwrap_or_default()
@@ -132,6 +145,8 @@ pub fn pick_folder(
     title: &str,
     start: Option<PathBuf>,
 ) -> Pending {
+    #[cfg(test)]
+    script::record(title, None, &[]);
     let title = title.to_string();
     spawn(ctx, purpose, move || {
         let mut d = rfd::FileDialog::new().set_title(title);
@@ -149,6 +164,8 @@ pub fn save_file(
     name: &str,
     filters: &[Filter],
 ) -> Pending {
+    #[cfg(test)]
+    script::record(title, Some(name), filters);
     let (title, name, filters) = (title.to_string(), name.to_string(), filters.to_vec());
     spawn(ctx, purpose, move || {
         dialog(&title, &filters)
@@ -157,4 +174,59 @@ pub fn save_file(
             .into_iter()
             .collect()
     })
+}
+
+/// Tests answer the file dialogs themselves: no window opens, the answer
+/// comes from [`script::answer`], and what the dialog would have shown is
+/// kept for [`script::seen`].
+#[cfg(test)]
+pub mod script {
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+    use std::path::PathBuf;
+
+    /// What a dialog would have shown.
+    #[derive(Clone, Debug)]
+    pub struct Seen {
+        pub title: String,
+        /// The suggested file name, for a save dialog.
+        pub name: Option<String>,
+        /// The file-type filters' extensions, first filter first.
+        pub extensions: Vec<Vec<String>>,
+    }
+
+    thread_local! {
+        static ANSWERS: RefCell<VecDeque<Vec<PathBuf>>> = const { RefCell::new(VecDeque::new()) };
+        static SEEN: RefCell<Vec<Seen>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// The paths the next dialog picks (none: cancelled).
+    pub fn answer(paths: Vec<PathBuf>) {
+        ANSWERS.with(|a| a.borrow_mut().push_back(paths));
+    }
+
+    /// The dialogs opened so far on this thread.
+    pub fn seen() -> Vec<Seen> {
+        SEEN.with(|s| s.borrow().clone())
+    }
+
+    pub(super) fn record(title: &str, name: Option<&str>, filters: &[super::Filter]) {
+        let extensions = filters
+            .iter()
+            .map(|(_, exts)| exts.iter().map(|e| e.to_string()).collect())
+            .collect();
+        SEEN.with(|s| {
+            s.borrow_mut().push(Seen {
+                title: title.into(),
+                name: name.map(String::from),
+                extensions,
+            })
+        });
+    }
+
+    pub(super) fn next() -> Vec<PathBuf> {
+        ANSWERS
+            .with(|a| a.borrow_mut().pop_front())
+            .unwrap_or_default()
+    }
 }

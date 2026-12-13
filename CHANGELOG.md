@@ -5,6 +5,15 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- Right-clicking an art file (`.ans`, `.seq`, `.vdt`, `.ata` and their
+  kin) in the file manager now offers **Open with NightCarrier**: the
+  packages register the art file types.
+- **Esc** closes the Find bar (it used to send Esc to the board).
+- Cancelling an SSH login, or not trusting a host key, hangs up quietly
+  instead of showing the "couldn't connect" notice.
+- The address book fits a small window (800 × 600).
+- Settings no longer grows wider than the screen when the download folder
+  is deep: it shows the folder's last part, and the full path on hover.
 - **Dial queue** (Terminal → Dial queue…, or under the address book's
   list): tick several boards and NightCarrier calls them in turn until one
   answers, counting "all nodes busy" hang-ups as no answer, for as many

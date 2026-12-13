@@ -19,6 +19,8 @@ mkdir -p "$BIN" "$APPS" "$DOC"
 install -m755 bin/nightcarrier "$BIN/nightcarrier"
 install -m644 share/applications/nightcarrier.desktop "$APPS/nightcarrier.desktop"
 sed -i "s|^Exec=.*|Exec=$BIN/nightcarrier %f|" "$APPS/nightcarrier.desktop"
+# The art file types, so file managers offer "Open with NightCarrier".
+install -Dm644 share/mime/packages/nightcarrier.xml "$DATA/mime/packages/nightcarrier.xml"
 for f in share/icons/hicolor/*/apps/nightcarrier.png; do
     install -Dm644 "$f" "$ICONS/${f#share/icons/hicolor/}"
 done
@@ -30,6 +32,8 @@ done
 
 command -v update-desktop-database >/dev/null 2>&1 && \
     update-desktop-database "$APPS" >/dev/null 2>&1 || true
+command -v update-mime-database >/dev/null 2>&1 && \
+    update-mime-database "$DATA/mime" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && \
     gtk-update-icon-cache -q -t -f "$ICONS" >/dev/null 2>&1 || true
 

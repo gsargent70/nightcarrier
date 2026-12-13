@@ -9,3 +9,4 @@ Terminal=false
 StartupWMClass=nightcarrier
 Categories=Network;Dialup;
 Keywords=BBS;C64;Commodore;PETSCII;telnet;XMODEM;Punter;retro;terminal;
+MimeType=text/x-ansi;application/x-petscii;application/x-viewdata;application/x-atascii;

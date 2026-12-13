@@ -38,6 +38,7 @@ mkdir -p "$OUT/bin" "$OUT/doc" "$OUT/share/applications"
 
 install -m755 "$REL/nightcarrier" "$OUT/bin/"
 install -m644 packaging/nightcarrier.desktop "$OUT/share/applications/"
+install -Dm644 packaging/nightcarrier-mime.xml "$OUT/share/mime/packages/nightcarrier.xml"
 # The app icon at each size, from the artwork in assets/icons (the PNG whose
 # name ends in NxN.png).
 for s in 16 32 48 64 128 256 512; do

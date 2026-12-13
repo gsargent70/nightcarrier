@@ -183,7 +183,7 @@ impl App {
     }
 
     /// One board's status, as `(colour, text)` for the list and details.
-    fn status_text(&self, e: &Entry) -> Option<(Color32, String)> {
+    pub(super) fn status_text(&self, e: &Entry) -> Option<(Color32, String)> {
         Some(match self.probe.status(&e.address, e.port)? {
             BoardStatus::Checking => (Color32::GRAY, "Checking…".into()),
             BoardStatus::Answers(ms) => (STATUS_UP, format!("Answers ({ms} ms)")),
@@ -200,12 +200,16 @@ impl App {
         let mut check = None;
         let mut dial = false;
         let editing = self.edit.is_some();
+        // Fit a small window too, frame and resize corner included: the
+        // title bar and margins take about 50 points.
+        let room = ctx.content_rect().size() - vec2(20.0, 50.0);
         egui::Window::new("Address Book")
             .open(&mut open)
             .resizable(true)
-            .default_size([780.0, 560.0])
+            .default_size([780f32.min(room.x), 560f32.min(room.y)])
             .min_width(640.0)
             .min_height(360.0)
+            .max_height(room.y.max(360.0))
             .show(ctx, |ui| {
                 // Claim the whole window first: panels inside a window don't
                 // grow its frame on their own.
@@ -937,9 +941,9 @@ fn colour_picker(
         let painter = ui.painter_at(rect.expand(2.0));
         painter.rect_filled(rect, 2.0, rgb(shown));
         let stroke = if same(*value, v) {
-            egui::Stroke::new(2.0, ui.visuals().selection.stroke.color)
+            egui::Stroke::new(2.0_f32, ui.visuals().selection.stroke.color)
         } else {
-            egui::Stroke::new(1.0, Color32::from_gray(90))
+            egui::Stroke::new(1.0_f32, Color32::from_gray(90))
         };
         painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Outside);
         let label = if wide {

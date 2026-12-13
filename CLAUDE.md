@@ -23,6 +23,25 @@ first machine profile. Private notes that must stay out of the repo are in
   the user wants to move to a newer Rust.
 - `Cargo.lock` is committed and the installer builds with `--locked`. Commit
   lock-file changes together with the dependency change that caused them.
+- **Whole-app tests** (`app/src/app/gui_tests/`, a child of `app` so they
+  reach `App`'s private fields) drive the real `App` with egui_kittest
+  against fake TCP boards (`support::FakeBoard`) and the in-process SSH
+  board (`ssh::test_board`), with no window. Find widgets by label or role,
+  never by position; `support::click` scrolls a widget into view and waits
+  for it to stop moving first. Test-only hooks: `notify::SHOWN` (captured
+  notifications), `dialogs::script` (answers file dialogs and records what
+  they'd show), `App::calls_made` and `App::cursor_drawn`. The YMODEM and
+  ZMODEM tests need lrzsz (they skip without it); CI installs it. Every new
+  test must fail when its feature is broken on purpose, and pass five runs
+  in a row.
+- Checks outside `cargo test`, each a script that cleans up after itself:
+  `tools/keyring-test/run.sh` (auto-login in a private Secret Service,
+  never the user's keyring), `tools/desktop-test/run.sh` (Open with
+  NightCarrier, in CI), `tools/png-test/run.sh` (the PNG matches the
+  screen; needs a test-control build and the offscreen desktop),
+  `tools/flatpak-test/run.sh BUNDLE` (a release bundle in a throwaway
+  Flatpak folder under `~/.cache/nightcarrier-test`), and the on-demand
+  `public_bbs_list_imports_and_calls` (`NIGHTCARRIER_TEST_BBS_LIST`).
 - `cargo clippy` and `cargo test` don't rebuild the binary you launch. Run
   `cargo build -p nightcarrier [--features test-control]` before GUI tests.
 
@@ -195,5 +214,6 @@ first machine profile. Private notes that must stay out of the repo are in
 - `docs/HAND-TESTING.md` is the user's hand-testing list: whatever the
   automated tests, oracles and CI can't check (real boards needing an
   account, real hardware or ROMs, Windows, look and feel). The PR that
-  ships a feature adds its items there; show the open items with the
+  ships a feature adds its items there, in the group whose setup they
+  need, with the next free number (numbers are never reused); show the open items with the
   `docs/FEATURES.md` ones at the end of each task.

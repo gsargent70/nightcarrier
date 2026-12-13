@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- File types NightCarrier opens as art (EDIT-11), so file managers offer
+     "Open with NightCarrier" for them. Installed to
+     share/mime/packages/nightcarrier.xml. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-ansi">
+    <comment>ANSI art</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.ans"/>
+    <glob pattern="*.ice"/>
+  </mime-type>
+  <mime-type type="application/x-petscii">
+    <comment>Commodore PETSCII art</comment>
+    <glob pattern="*.seq"/>
+    <glob pattern="*.pet"/>
+    <glob pattern="*.petscii"/>
+  </mime-type>
+  <mime-type type="application/x-viewdata">
+    <comment>Viewdata page</comment>
+    <glob pattern="*.vdt"/>
+    <glob pattern="*.vtx"/>
+  </mime-type>
+  <mime-type type="application/x-atascii">
+    <comment>Atari ATASCII art</comment>
+    <glob pattern="*.ata"/>
+    <glob pattern="*.atascii"/>
+  </mime-type>
+</mime-info>
