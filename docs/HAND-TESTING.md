@@ -151,6 +151,12 @@ release.
       macOS 14 (Intel), Option+A/C/V included, but nobody has used the
       app's window on a Mac yet, nor tried Apple Silicon. (SET-12, #27,
       v1.0.3)
+- [ ] **26.** Download and Install, once there's a signed release after
+      the first one: with the older app in Applications (renamed, if you
+      like), Help > Check for Updates… > Download and Install, then
+      Restart Now. The new version starts without asking Open Anyway again
+      (Help > About), still under its name. Needs a Mac's Gatekeeper.
+      (SET-17, #36, unreleased)
 
 ## Done
 

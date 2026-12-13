@@ -15,7 +15,7 @@ All notable changes to NightCarrier. Versions follow
   monthly or at each start); it never checks until you say so, and never
   interrupts a call.
 - **Download and Install** in Check for Updates, for the Linux release
-  folder, the AppImage and the Windows folder: it checks the download's
+  folder, the AppImage, the Windows folder and the Mac app: it checks the download's
   signature, and the new version takes the old one's place when
   NightCarrier quits (**Restart Now** does it at once). Release files now
   come with minisign signatures (`.minisig`).

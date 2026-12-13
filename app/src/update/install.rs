@@ -4,9 +4,10 @@
 //! NightCarrier quits, putting everything back if any step fails.
 //!
 //! Only a copy that can replace itself does this: the Linux release
-//! folder (`bin/nightcarrier` beside `INSTALL.txt`), an AppImage, or the
-//! Windows folder (`nightcarrier.exe` beside `doc/`), in a place it can
-//! write to. Everything else keeps the download page.
+//! folder (`bin/nightcarrier` beside `INSTALL.txt`), an AppImage, the
+//! Windows folder (`nightcarrier.exe` beside `doc/`) or a Mac app (SET-17;
+//! the whole bundle is replaced, so its signature stays whole), in a place
+//! it can write to. Everything else keeps the download page.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -36,6 +37,9 @@ pub enum Platform {
     AppImage,
     /// The Windows zip, unpacked.
     Windows,
+    /// `NightCarrier.app` from the macOS zip, wherever it was moved and
+    /// whatever it's called now.
+    Mac,
 }
 
 impl Platform {
@@ -45,6 +49,7 @@ impl Platform {
         match self {
             Platform::Linux | Platform::AppImage => format!("nightcarrier-{v}-x86_64-linux"),
             Platform::Windows => format!("nightcarrier-{v}-x86_64-windows"),
+            Platform::Mac => format!("nightcarrier-{v}-universal-macos"),
         }
     }
 
@@ -54,7 +59,7 @@ impl Platform {
         match self {
             Platform::Linux => format!("{}.tar.gz", self.stem(v)),
             Platform::AppImage => format!("nightcarrier-{v}-x86_64.AppImage"),
-            Platform::Windows => format!("{}.zip", self.stem(v)),
+            Platform::Windows | Platform::Mac => format!("{}.zip", self.stem(v)),
         }
     }
 
@@ -63,6 +68,8 @@ impl Platform {
         match self {
             Platform::Linux | Platform::AppImage => "bin/nightcarrier",
             Platform::Windows => "nightcarrier.exe",
+            // Inside the app bundle.
+            Platform::Mac => "Contents/MacOS/NightCarrier",
         }
     }
 }
@@ -88,6 +95,17 @@ pub fn find_target(
         Some(Target {
             platform: Platform::AppImage,
             path: file.to_path_buf(),
+        })
+    } else if let Some(app) = exe
+        .parent()
+        .filter(|d| d.ends_with("Contents/MacOS"))
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .filter(|a| a.extension().is_some_and(|e| e == "app"))
+    {
+        Some(Target {
+            platform: Platform::Mac,
+            path: app.to_path_buf(),
         })
     } else if exe
         .extension()
@@ -117,6 +135,7 @@ pub fn find_target(
     // Every folder an update writes to.
     let dirs: Vec<PathBuf> = match t.platform {
         Platform::AppImage => t.path.parent().map(Path::to_path_buf).into_iter().collect(),
+        Platform::Mac => t.path.parent().map(Path::to_path_buf).into_iter().collect(),
         Platform::Linux => vec![t.path.clone(), t.path.join("bin")],
         Platform::Windows => vec![t.path.clone()],
     };
@@ -220,6 +239,17 @@ pub fn unpack(data: &[u8], platform: Platform, version: &str) -> Result<Vec<Pack
         }
         Platform::Linux => untar(&gunzip(data)?, &stem)?,
         Platform::Windows => unzip(data, &stem)?,
+        // Just the app, its paths inside the bundle. ZIP keeps no modes
+        // that are read here, so the programs are made executable by where
+        // they are.
+        Platform::Mac => unzip(data, &stem)?
+            .into_iter()
+            .filter_map(|f| {
+                let path = f.path.strip_prefix("NightCarrier.app/")?.to_string();
+                let exec = path.starts_with("Contents/MacOS/");
+                Some(PackageFile { path, exec, ..f })
+            })
+            .collect(),
     };
     let main = platform.program();
     if !files.iter().any(|f| f.path == main) {
@@ -394,6 +424,11 @@ pub struct Staged {
 fn places(target: &Target, file: &str) -> (PathBuf, PathBuf) {
     match target.platform {
         Platform::AppImage => (suffixed(&target.path, NEW_SUFFIX), target.path.clone()),
+        // A whole new bundle beside the old one.
+        Platform::Mac => (
+            suffixed(&target.path, NEW_SUFFIX).join(file),
+            target.path.join(file),
+        ),
         _ => (target.path.join(NEW_DIR).join(file), target.path.join(file)),
     }
 }
@@ -435,6 +470,9 @@ pub fn swap(
     rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
 ) -> Result<PathBuf, String> {
     let t = &staged.target;
+    if t.platform == Platform::Mac {
+        return swap_bundle(staged, rename);
+    }
     let old_base = match t.platform {
         Platform::AppImage => suffixed(&t.path, OLD_SUFFIX),
         _ => {
@@ -501,9 +539,49 @@ pub fn swap(
     })
 }
 
+/// A Mac app: the old bundle moved aside, the new one moved in, the old
+/// one put back if that fails.
+fn swap_bundle(
+    staged: &Staged,
+    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+) -> Result<PathBuf, String> {
+    let app = &staged.target.path;
+    let (new, old) = (suffixed(app, NEW_SUFFIX), suffixed(app, OLD_SUFFIX));
+    let fail = |what: &str, p: &Path, e: std::io::Error| {
+        format!(
+            "couldn't {what} {}: {e}. The installed copy wasn't changed.",
+            p.display()
+        )
+    };
+    if !new.join(Platform::Mac.program()).is_file() {
+        clean_up(&staged.target);
+        return Err(format!(
+            "the staged {} has gone. The installed copy wasn't changed.",
+            new.display()
+        ));
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    if let Err(e) = rename(app, &old) {
+        clean_up(&staged.target);
+        return Err(fail("move aside", app, e));
+    }
+    if let Err(e) = rename(&new, app) {
+        let _ = std::fs::rename(&old, app);
+        clean_up(&staged.target);
+        return Err(fail("move in", app, e));
+    }
+    clean_up(&staged.target);
+    Ok(app.clone())
+}
+
 /// Remove what an earlier update left behind (best effort): run at start,
 /// and before and after each update.
 pub fn clean_up(target: &Target) {
+    if target.platform == Platform::Mac {
+        let _ = std::fs::remove_dir_all(suffixed(&target.path, NEW_SUFFIX));
+        let _ = std::fs::remove_dir_all(suffixed(&target.path, OLD_SUFFIX));
+        return;
+    }
     if target.platform == Platform::AppImage {
         let _ = std::fs::remove_file(suffixed(&target.path, NEW_SUFFIX));
         let _ = std::fs::remove_file(suffixed(&target.path, OLD_SUFFIX));
@@ -559,7 +637,15 @@ pub fn finish() {
 
 /// Start the newly installed copy (after this one has closed).
 pub fn launch(program: &Path) -> std::io::Result<()> {
-    std::process::Command::new(program).spawn().map(drop)
+    if program.extension().is_some_and(|e| e == "app") {
+        std::process::Command::new("open")
+            .arg("-n")
+            .arg(program)
+            .spawn()
+            .map(drop)
+    } else {
+        std::process::Command::new(program).spawn().map(drop)
+    }
 }
 
 /// Download a file, counting bytes into `got` and its size (once known)
@@ -844,6 +930,10 @@ pub(crate) mod tests {
             (
                 "build-appimage.sh",
                 "OUT=\"dist/nightcarrier-$VERSION-x86_64.AppImage\"",
+            ),
+            (
+                "build-macos.sh",
+                "NAME=\"nightcarrier-$VER-universal-macos\"",
             ),
         ] {
             assert!(read(root.join(script)).contains(line), "{script}");
@@ -1151,6 +1241,112 @@ pub(crate) mod tests {
         assert_eq!(read(&app), "\x7fELF new");
         let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().collect();
         assert_eq!(left.len(), 1, "leftovers: {left:?}");
+    }
+
+    /// The macOS zip as `build-macos.sh` lays it out.
+    fn mac_package(version: &str, program: &[u8]) -> Vec<u8> {
+        let stem = Platform::Mac.stem(version);
+        let p = |s: &str| format!("{stem}/{s}");
+        zip(&[
+            (&p("NightCarrier.app/Contents/MacOS/NightCarrier"), program),
+            (&p("NightCarrier.app/Contents/Info.plist"), b"new plist"),
+            (
+                &p("NightCarrier.app/Contents/_CodeSignature/CodeResources"),
+                b"new seal",
+            ),
+            (&p("README-MACOS.txt"), b"readme"),
+            (&p("doc/manual.md"), b"manual"),
+        ])
+    }
+
+    /// A Mac app, renamed and moved to its own Applications folder, with a
+    /// file the new version doesn't have.
+    fn installed_mac(name: &str) -> PathBuf {
+        let apps = temp_dir(name);
+        let app = apps.join("My NightCarrier.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::create_dir_all(app.join("Contents/Resources")).unwrap();
+        std::fs::write(app.join("Contents/MacOS/NightCarrier"), b"old program").unwrap();
+        std::fs::write(app.join("Contents/Info.plist"), b"old plist").unwrap();
+        std::fs::write(app.join("Contents/Resources/stale.txt"), b"stale").unwrap();
+        std::fs::write(apps.join("Other.app"), b"another app").unwrap();
+        app
+    }
+
+    #[test]
+    fn a_mac_app_is_replaced_whole() {
+        let app = installed_mac("mac");
+        let exe = app.join("Contents/MacOS/NightCarrier");
+        let target = Target {
+            platform: Platform::Mac,
+            path: app.clone(),
+        };
+        assert_eq!(find_target(&exe, None, &|_| true), Ok(Some(target.clone())));
+        assert!(find_target(&exe, None, &|_| false).is_err());
+        let files = unpack(
+            &mac_package("1.0.4", b"new program"),
+            Platform::Mac,
+            "1.0.4",
+        )
+        .unwrap();
+        let got: Vec<_> = files.iter().map(|f| (f.path.as_str(), f.exec)).collect();
+        assert_eq!(
+            got,
+            [
+                ("Contents/MacOS/NightCarrier", true),
+                ("Contents/Info.plist", false),
+                ("Contents/_CodeSignature/CodeResources", false),
+            ]
+        );
+        let staged = stage(&files, &target, "1.0.4").unwrap();
+        assert_eq!(read(&exe), "old program", "swapped too soon");
+        assert_eq!(swap(&staged, &|a, b| std::fs::rename(a, b)).unwrap(), app);
+        assert_eq!(read(&exe), "new program");
+        assert_eq!(
+            read(app.join("Contents/_CodeSignature/CodeResources")),
+            "new seal"
+        );
+        assert!(
+            !app.join("Contents/Resources/stale.txt").exists(),
+            "an old file stayed"
+        );
+        let mut left: Vec<_> = std::fs::read_dir(app.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["My NightCarrier.app", "Other.app"]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&exe).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o755);
+        }
+
+        // Either rename failing leaves the old app as it was.
+        for fail_at in 1..=2 {
+            let app = installed_mac("macfail");
+            let target = Target {
+                platform: Platform::Mac,
+                path: app.clone(),
+            };
+            let staged = stage(&files, &target, "1.0.4").unwrap();
+            let calls = std::cell::Cell::new(0);
+            let flaky = |a: &Path, b: &Path| {
+                calls.set(calls.get() + 1);
+                if calls.get() == fail_at {
+                    Err(std::io::Error::other("busy"))
+                } else {
+                    std::fs::rename(a, b)
+                }
+            };
+            let e = swap(&staged, &flaky).unwrap_err();
+            assert!(e.contains("wasn't changed"), "{e}");
+            assert_eq!(read(app.join("Contents/MacOS/NightCarrier")), "old program");
+            assert_eq!(read(app.join("Contents/Resources/stale.txt")), "stale");
+            assert_eq!(std::fs::read_dir(app.parent().unwrap()).unwrap().count(), 2);
+        }
     }
 
     /// The whole job against a fake GitHub: download, check, stage. A

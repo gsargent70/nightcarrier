@@ -669,8 +669,8 @@ NightCarrier was installed:
 - installed by the itch app: update it there (**Open itch.io Page**);
 - a Flatpak: from your software centre, or `flatpak update`;
 - from the AUR or another package manager: with that;
-- the Linux release folder, the AppImage or the Windows folder, where
-  NightCarrier can write: **Download and Install** (below);
+- the Linux release folder, the AppImage, the Windows folder or the Mac
+  app, where NightCarrier can write: **Download and Install** (below);
 - anything else (built from source, or a folder it can't write to):
   **Open Download Page**.
 
@@ -680,7 +680,8 @@ so a damaged or altered download is refused) and unpacks it beside this
 copy. Nothing changes until NightCarrier quits: then the new files take the
 old ones' place, and if anything goes wrong the old copy stays as it was.
 **Restart Now** quits and starts the new version. Both wait while a call or
-transfer is running. Files of your own in the folder are left alone.
+transfer is running. Files of your own in the folder are left alone. On a
+Mac the whole app is replaced, under the name you gave it.
 
 ## Known limitations
 

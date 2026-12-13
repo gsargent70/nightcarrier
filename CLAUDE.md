@@ -162,7 +162,8 @@ first machine profile. Private notes that must stay out of the repo are in
   (SET-16): it checks the minisign signature against
   `packaging/minisign.pub` (built in), unpacks beside the copy, and
   `main()` swaps the files in after `run_native` returns
-  (`install::ON_QUIT`, never set in tests), with rollback. A real-run
+  (`install::ON_QUIT`, never set in tests), with rollback; a Mac app is
+  replaced whole (SET-17). A real-run
   check needs a build with a throwaway key in `minisign.pub` (never
   commit one). On Linux, vsync is off: NVIDIA's Wayland driver
   otherwise blocks every frame while the window is covered. When testing
