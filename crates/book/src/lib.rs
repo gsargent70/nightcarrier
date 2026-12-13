@@ -46,6 +46,14 @@ fn dial_pause_default() -> u16 {
 fn is_dial_pause_default(n: &u16) -> bool {
     *n == dial_pause_default()
 }
+fn connect_timeout_default() -> u16 {
+    30
+}
+fn is_connect_timeout_default(n: &u16) -> bool {
+    *n == connect_timeout_default()
+}
+/// The connect timeout's range in Settings, in seconds (CONN-11).
+pub const CONNECT_TIMEOUT_RANGE: std::ops::RangeInclusive<u16> = 5..=300;
 fn is_c64(m: &str) -> bool {
     m == "c64"
 }
@@ -390,6 +398,12 @@ pub struct Config {
         skip_serializing_if = "is_dial_pause_default"
     )]
     pub dial_pause: u16,
+    /// Seconds to wait for a board to answer before giving up (CONN-11).
+    #[serde(
+        default = "connect_timeout_default",
+        skip_serializing_if = "is_connect_timeout_default"
+    )]
+    pub connect_timeout: u16,
     /// The window's inner size in points when NightCarrier last closed
     /// (TERM-13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -536,6 +550,7 @@ impl Default for Config {
             text_size: text_size_default(),
             dial_rounds: dial_rounds_default(),
             dial_pause: dial_pause_default(),
+            connect_timeout: connect_timeout_default(),
             macros: Vec::new(),
             notify_downloads: true,
             notify_words: String::new(),
@@ -761,6 +776,25 @@ mod tests {
         e.notes = "Handle: NIGHTOWL. Try the trivia door.".into();
         let back: Entry = serde_json::from_str(&serde_json::to_string(&e).unwrap()).unwrap();
         assert_eq!(back.notes, e.notes);
+    }
+
+    /// The connect timeout (CONN-11) is 30 s in older files, written only
+    /// when changed, and kept.
+    #[test]
+    fn connect_timeout_defaults_and_round_trips() {
+        let old: Config = serde_json::from_str(r#"{"version":1}"#).unwrap();
+        assert_eq!(old.connect_timeout, 30);
+        assert!(
+            !serde_json::to_string(&old)
+                .unwrap()
+                .contains("connectTimeout")
+        );
+        let mut c = old;
+        c.connect_timeout = 90;
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""connectTimeout":90"#), "{json}");
+        let back: Config = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.connect_timeout, 90);
     }
 
     const SAMPLE: &str = r#"{"addressBookEntry":"1","name":"Test","description":"d","address":"bbs.example.org","port":6400,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"DQ0OkpsgIA=="}"#;

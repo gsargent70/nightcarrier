@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- A call that gets no answer gives up after 30 seconds instead of two
+  minutes. **Settings → Calls → Give up after** changes it (5 seconds to 5
+  minutes). Over SSH it also covers a board that takes the call but never
+  starts SSH.
 - Right-clicking an art file (`.ans`, `.seq`, `.vdt`, `.ata` and their
   kin) in the file manager now offers **Open with NightCarrier**: the
   packages register the art file types.

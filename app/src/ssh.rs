@@ -96,6 +96,9 @@ pub fn describe_key(key: &PublicKeyOrCertificate) -> String {
 
 struct Client {
     send: Send,
+    /// Set once the board has got as far as showing its host key: it has
+    /// answered, so the connect timeout stops counting (CONN-11).
+    answered: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl client::Handler for Client {
@@ -105,6 +108,8 @@ impl client::Handler for Client {
         &mut self,
         key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
+        self.answered
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         let (reply, answer) = oneshot::channel();
         let asked = (self.send)(NetEvent::Ask(Question::HostKey {
             key: describe_key(key),
@@ -166,8 +171,12 @@ async fn session(
     send: Send,
     mut out: mpsc::UnboundedReceiver<Vec<u8>>,
 ) -> Result<Option<String>, String> {
-    let stream = match tokio::time::timeout(
-        connect_timeout,
+    // The timeout covers the connection and the start of the SSH
+    // handshake, up to the board showing its host key: a board that takes
+    // the call but never speaks SSH gives up like one that doesn't answer.
+    let deadline = tokio::time::Instant::now() + connect_timeout;
+    let stream = match tokio::time::timeout_at(
+        deadline,
         tokio::net::TcpStream::connect((host.as_str(), port)),
     )
     .await
@@ -188,12 +197,30 @@ async fn session(
         keepalive_interval: Some(Duration::from_secs(60)),
         ..Default::default()
     });
-    let mut handle = client::connect_stream(config, stream, Client { send: send.clone() })
-        .await
-        .map_err(|e| match e {
-            russh::Error::UnknownKey => "Connection refused: host key not trusted".to_string(),
-            e => format!("SSH failed ({e})"),
-        })?;
+    let answered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let handshake = client::connect_stream(
+        config,
+        stream,
+        Client {
+            send: send.clone(),
+            answered: answered.clone(),
+        },
+    );
+    tokio::pin!(handshake);
+    let result = tokio::select! {
+        r = &mut handshake => r,
+        () = tokio::time::sleep_until(deadline) => {
+            if !answered.load(std::sync::atomic::Ordering::Relaxed) {
+                return Err("Connection failed (timeout)".into());
+            }
+            // The user is being asked about the host key: no hurry.
+            handshake.await
+        }
+    };
+    let mut handle = result.map_err(|e| match e {
+        russh::Error::UnknownKey => "Connection refused: host key not trusted".to_string(),
+        e => format!("SSH failed ({e})"),
+    })?;
 
     if !login(&mut handle, params.user.clone(), &send).await? {
         return Ok(None);

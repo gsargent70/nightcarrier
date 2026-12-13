@@ -35,6 +35,7 @@ impl App {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         section(ui, "Display", |ui| changed |= self.display_settings(ui));
+                        section(ui, "Calls", |ui| changed |= self.call_settings(ui));
                         section(ui, "Machine", |ui| {
                             pick_font = self.machine_settings(ui, &mut changed)
                         });
@@ -436,6 +437,24 @@ impl App {
             .clone()
     }
 
+    /// How long a call may take to get through (CONN-11).
+    fn call_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.label("Give up after");
+        let changed = ui
+            .add(
+                egui::DragValue::new(&mut self.config.connect_timeout)
+                    .range(nightcarrier_book::CONNECT_TIMEOUT_RANGE)
+                    .suffix(" seconds"),
+            )
+            .on_hover_text(
+                "How long to wait for a board to answer before saying it didn't. \
+                 Raise it for boards on slow or distant links.",
+            )
+            .changed();
+        ui.end_row();
+        changed
+    }
+
     fn transfer_settings(&mut self, ui: &mut egui::Ui, pick_dir: &mut bool) -> bool {
         let mut changed = false;
         ui.label("Zmodem");
@@ -522,6 +541,7 @@ impl App {
         self.config.zmodem_auto = d.zmodem_auto;
         self.config.multi_punter_auto = d.multi_punter_auto;
         self.config.download_dir = d.download_dir;
+        self.config.connect_timeout = d.connect_timeout;
         self.config.paste_char_delay_ms = d.paste_char_delay_ms;
         self.config.paste_line_delay_ms = d.paste_line_delay_ms;
         self.config.theme = d.theme;

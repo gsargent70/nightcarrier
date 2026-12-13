@@ -270,3 +270,40 @@ fn zmodem_download_over_ssh() {
     });
     assert_eq!(std::fs::read(&got).unwrap(), data);
 }
+
+/// The connect timeout in Settings (CONN-11): a board that takes the call
+/// but never speaks SSH gives up after it, with the failure notice; but
+/// the clock stops once the board shows its host key, so the question can
+/// be read at leisure.
+#[test]
+fn the_connect_timeout_gives_up_but_never_mid_question() {
+    let silent = super::support::FakeBoard::start(super::support::Behaviour::Answer(Vec::new()));
+    let port = start_board(Board::new(Some("secret")));
+    let s = Scratch::new("timeout");
+    let mut config = s.config();
+    config.connect_timeout = 5;
+    config.address_book = vec![
+        ssh_entry("Silent board", silent.port, "sysop"),
+        ssh_entry("SSH board", port, "sysop"),
+    ];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+
+    let start = std::time::Instant::now();
+    open_and_connect(&mut h, "Silent board");
+    wait_for(&mut h, 15.0, "the failure notice", |h| {
+        h.state().failure.is_some()
+    });
+    let took = start.elapsed().as_secs_f32();
+    assert!((4.5..10.0).contains(&took), "gave up after {took:.1} s");
+
+    h.state_mut().failure = None;
+    open_and_connect(&mut h, "SSH board");
+    wait_for(&mut h, 5.0, "the host-key question", asking_host_key);
+    super::support::idle(&mut h, 7.0);
+    assert!(asking_host_key(&h), "the question timed out");
+    assert!(h.state().failure.is_none());
+    click(&mut h, "Trust and connect");
+    log_in(&mut h, "secret");
+    wait_welcome(&mut h);
+}

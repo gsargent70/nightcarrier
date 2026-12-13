@@ -31,7 +31,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-33 | A **System** theme that follows the desktop's light or dark setting | From the 2026-12 review (#29). Dark and Light only for now; check that eframe actually reports the system theme under Wayland before offering it |
-| IDEA-34 | A shorter connect timeout (it's 120 s per address) | From the 2026-12 review (#29). A dead board keeps "Connecting…" up for two minutes; Alt+H cancels. Most terminals give up after about 30 s. **Decided 2026-12-13:** 30 s by default, with a Settings field to raise it (Telnet, raw and SSH alike) |
 | IDEA-35 | Starter boards for more machines in a new address book | From the 2026-12 review (#29). A new book has four C64 boards only; Import BBS list… covers the rest, but ANSI and Atari newcomers see nothing of theirs |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
@@ -103,6 +102,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-08 | Keep auto-login passwords in the desktop keyring (Secret Service), not in the config file | S | Done v1.0.3 (#18) | Was IDEA-24. `keyring` 4 (zbus Secret Service on Linux, Credential Manager on Windows), on background threads; moved when an entry's address or user changes, deleted with the entry |
 | CONN-09 | Dial queue: call ticked boards in turn until one answers, for a number of rounds with a pause between; **Keep trying** on the failed-call notice redials one board | S | Done (unreleased, #30) | Was IDEA-38. 30 s per call; a hang-up within 10 s of answering counts as busy; Alt+H or calling a board by hand stops it; a notification when one answers. Checked live against local refusing, busy and answering boards |
 | CONN-10 | Cancelling an SSH login, or not trusting a host key, hangs up quietly instead of showing the failed-call notice | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
+| CONN-11 | Connect timeout: give up on a board that doesn't answer after 30 s (was 120), set in Settings → Calls (5 s to 5 min); over SSH it lasts until the host key, and the dial queue follows it | S | Done (unreleased, #33) | Was IDEA-34 (decided 2026-12-13: 30 s plus a setting) |
 
 ## 3. Address book (BOOK)
 

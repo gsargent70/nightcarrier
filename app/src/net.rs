@@ -7,9 +7,6 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
-/// Connect timeout.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
-
 pub enum NetEvent {
     Connected,
     Data(Vec<u8>),
@@ -48,9 +45,15 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// Start connecting. `wake` is called whenever an event is queued
-    /// (used to request a UI repaint).
-    pub fn open(host: String, port: u16, wake: impl Fn() + Send + 'static) -> Connection {
+    /// Start connecting, giving up after `timeout` for each address (the
+    /// Settings value, CONN-11). `wake` is called whenever an event is
+    /// queued (used to request a UI repaint).
+    pub fn open(
+        host: String,
+        port: u16,
+        timeout: Duration,
+        wake: impl Fn() + Send + 'static,
+    ) -> Connection {
         let (tx, events) = mpsc::channel();
         let (wtx, writer_rx) = mpsc::channel();
         thread::spawn(move || {
@@ -69,7 +72,7 @@ impl Connection {
             let mut last = None;
             let mut stream = None;
             for a in &addrs {
-                match TcpStream::connect_timeout(a, CONNECT_TIMEOUT) {
+                match TcpStream::connect_timeout(a, timeout) {
                     Ok(s) => {
                         stream = Some(s);
                         break;
@@ -128,6 +131,7 @@ impl Connection {
         host: String,
         port: u16,
         params: crate::ssh::SshParams,
+        timeout: Duration,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Connection {
         let (tx, events) = mpsc::channel();
@@ -141,7 +145,7 @@ impl Connection {
             ok
         });
         thread::spawn(move || {
-            crate::ssh::run(host, port, params, CONNECT_TIMEOUT, send, out_rx);
+            crate::ssh::run(host, port, params, timeout, send, out_rx);
         });
         Connection {
             writer: None,

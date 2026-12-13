@@ -16,8 +16,8 @@ For what each machine's screen does in detail, see the machine notes:
   without saving an entry. **Terminal → Disconnect** (Alt+H) hangs up, or
   stops a call that's still connecting.
 - If a call doesn't get through, a notice says why (the address wasn't
-  found, the board didn't answer, or it isn't taking calls on that port)
-  and offers **Try again**, or **Keep trying** to redial until it answers.
+  found, the board didn't answer within 30 seconds, or it isn't taking
+  calls on that port) and offers **Try again**, or **Keep trying** to redial until it answers.
 - Busy board? **Terminal → Dial queue…** calls several boards in turn
   until one answers (see [Dial queue](#dial-queue)).
 - **F11** (or **View → Full screen**) fills the screen with the terminal,
@@ -593,6 +593,12 @@ change what you see; copies and saved pictures stay clean.
 it did over a modem (a tenth of the baud rate in characters a second);
 **Off** shows it as fast as it arrives. File transfers always run at full
 speed.
+
+**Calls → Give up after**: how long to wait for a board to answer before
+saying it didn't, from 5 seconds to 5 minutes (30 by default). Raise it
+for boards on slow or distant links. Over SSH it counts until the board
+shows its host key, so you can take your time with that question; the
+dial queue moves on to the next board after the same time.
 
 **Scale**: each machine can be shown at 1×, 2×, 3×, 4×, 5× or 8× (View
 menu or Settings), for small screens on large monitors.

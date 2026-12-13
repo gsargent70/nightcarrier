@@ -442,6 +442,18 @@ impl App {
 
     // ------------------------------------------------------------ session
 
+    /// How long to wait for a board to answer (CONN-11), kept in range
+    /// whatever the settings file says.
+    pub(super) fn connect_timeout(&self) -> Duration {
+        let r = nightcarrier_book::CONNECT_TIMEOUT_RANGE;
+        Duration::from_secs(
+            self.config
+                .connect_timeout
+                .clamp(*r.start(), *r.end())
+                .into(),
+        )
+    }
+
     fn connect(&mut self, ctx: &egui::Context, entry: Entry) {
         // Calling a board by hand ends a dial queue (the queue's own calls
         // put it back).
@@ -466,6 +478,7 @@ impl App {
         let ctx2 = ctx.clone();
         let wake = move || ctx2.request_repaint();
         let g = self.machine.geometry();
+        let timeout = self.connect_timeout();
         let conn = if entry.ssh {
             let params = crate::ssh::SshParams {
                 user: entry.ssh_user.trim().to_string(),
@@ -473,9 +486,9 @@ impl App {
                 cols: g.cols as u32,
                 rows: g.rows as u32,
             };
-            Connection::open_ssh(entry.address.clone(), entry.port, params, wake)
+            Connection::open_ssh(entry.address.clone(), entry.port, params, timeout, wake)
         } else {
-            Connection::open(entry.address.clone(), entry.port, wake)
+            Connection::open(entry.address.clone(), entry.port, timeout, wake)
         };
         self.status = format!(
             "Connecting to {}:{}… (Alt+H to cancel)",

@@ -4,9 +4,11 @@
 
 use super::*;
 
-/// How long a call may take to get through before the next board is
-/// tried (a connection on its own waits much longer).
-const DIAL_TIMEOUT: Duration = Duration::from_secs(30);
+/// How much longer than the connect timeout (CONN-11) a call may take to
+/// get through before the next board is tried: a connection gives up by
+/// itself, so this only catches one stuck after connecting (an SSH
+/// handshake that never ends).
+const DIAL_GRACE: Duration = Duration::from_secs(5);
 /// A board that hangs up within this long of answering was busy (all its
 /// nodes in use); one that keeps the line longer has answered.
 const BUSY_WINDOW: Duration = Duration::from_secs(10);
@@ -57,6 +59,8 @@ pub(super) struct DialQueue {
     round: u32,
     rounds: u32,
     pause: Duration,
+    /// How long a call may take to get through.
+    timeout: Duration,
     phase: Phase,
 }
 
@@ -67,6 +71,7 @@ impl DialQueue {
         boards: Vec<Entry>,
         rounds: u32,
         pause: Duration,
+        timeout: Duration,
         now: Instant,
     ) -> Option<(DialQueue, Entry)> {
         let first = boards.first()?.clone();
@@ -76,6 +81,7 @@ impl DialQueue {
             round: 1,
             rounds: rounds.max(1),
             pause,
+            timeout,
             phase: Phase::Dialing {
                 started: now,
                 connected: None,
@@ -106,7 +112,7 @@ impl DialQueue {
                         Action::None
                     }
                 }
-                Line::Connecting if now.duration_since(*started) < DIAL_TIMEOUT => Action::None,
+                Line::Connecting if now.duration_since(*started) < self.timeout => Action::None,
                 // No answer in time, refused, or answered and hung up at
                 // once (busy).
                 Line::Connecting | Line::Idle => self.advance(now),
@@ -190,7 +196,9 @@ impl App {
     pub(super) fn start_dial(&mut self, ctx: &egui::Context, boards: Vec<Entry>) {
         let rounds = u32::from(self.config.dial_rounds);
         let pause = Duration::from_secs(self.config.dial_pause.into());
-        let Some((queue, first)) = DialQueue::start(boards, rounds, pause, Instant::now()) else {
+        let timeout = self.connect_timeout() + DIAL_GRACE;
+        let Some((queue, first)) = DialQueue::start(boards, rounds, pause, timeout, Instant::now())
+        else {
             return;
         };
         self.dial_setup = None;
@@ -406,7 +414,8 @@ mod tests {
     fn calls_each_board_in_turn_then_pauses_between_rounds() {
         let t = Instant::now();
         let pause = Duration::from_secs(30);
-        let (mut q, first) = DialQueue::start(boards(2), 2, pause, t).unwrap();
+        let (mut q, first) =
+            DialQueue::start(boards(2), 2, pause, Duration::from_secs(30), t).unwrap();
         assert_eq!(first.name, "Board 0");
         assert!(q.status(t).contains("board 1 of 2, round 1 of 2"));
         // Still connecting: wait.
@@ -440,7 +449,8 @@ mod tests {
     #[test]
     fn a_board_that_hangs_up_at_once_was_busy() {
         let t = Instant::now();
-        let (mut q, _) = DialQueue::start(boards(2), 1, Duration::ZERO, t).unwrap();
+        let (mut q, _) =
+            DialQueue::start(boards(2), 1, Duration::ZERO, Duration::from_secs(30), t).unwrap();
         assert_eq!(
             q.step(t + Duration::from_secs(1), Line::Connected),
             Action::None
@@ -462,7 +472,8 @@ mod tests {
     #[test]
     fn one_board_is_redialed() {
         let t = Instant::now();
-        let (mut q, _) = DialQueue::start(boards(1), 3, Duration::ZERO, t).unwrap();
+        let (mut q, _) =
+            DialQueue::start(boards(1), 3, Duration::ZERO, Duration::from_secs(30), t).unwrap();
         assert!(q.status(t).contains("try 1 of 3"));
         assert_eq!(q.step(t, Line::Idle), Action::Pause);
         assert_eq!(dialed(q.step(t, Line::Idle)), "Board 0");
@@ -474,6 +485,15 @@ mod tests {
 
     #[test]
     fn nothing_to_call() {
-        assert!(DialQueue::start(Vec::new(), 3, Duration::ZERO, Instant::now()).is_none());
+        assert!(
+            DialQueue::start(
+                Vec::new(),
+                3,
+                Duration::ZERO,
+                Duration::from_secs(30),
+                Instant::now()
+            )
+            .is_none()
+        );
     }
 }
