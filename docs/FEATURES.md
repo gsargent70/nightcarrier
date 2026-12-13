@@ -48,7 +48,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33 |
 | IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy) |
 | IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks |
-| IDEA-54 | Say when a new release is out (opt-in) | Off by default; one request to GitHub's releases, nothing else sent |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
@@ -210,7 +209,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-12 | macOS build | L | Done v1.0.3 (#27) | Universal NightCarrier.app (ad-hoc signed, not notarized), built and tested on macos-15 and started on Apple Silicon and Intel runners in release.yml. Split from SET-09. The settings paths need `~/Library/Application Support`; Sector64 ships an unsigned one |
 | SET-13 | Release review (2026-12): brand colours from the logo, text size, Reset appearance, a notice with Try again when a call fails, Alt+D / Alt+H, Help → Manual, a centred screen, clearer address-book buttons, and Settings that show all their sections | M | Done (unreleased, #29) | Measured first: every view draws in under 3 ms and the first frame comes 80–100 ms after launch, so no speed work. `app.rs` split into `app/transfer.rs`, `files.rs`, `menus.rs` and `control.rs`. egui no longer zooms the window on Ctrl+Plus / Minus / 0 (those keys go to the board) |
 | SET-14 | Settings fits the screen with a deep download folder: the folder is shown by its last folders, the full path on hover | S | Done (unreleased, #32) | Found by the whole-app tests on macOS 14, whose temporary folders are deep (TEST-10) |
-| SET-15 | Update checker, step 1: Help → Check for Updates… asks GitHub and itch.io for the newest version and shows its notes and where to get it (itch app, Flatpak, package manager or the download page); a first-run question turns on checks by themselves (never, each start, daily, weekly, monthly), which speak only for an unskipped new version and never during a call | M | Done (unreleased, #34) | Was IDEA-58 (2026-12-04 ideas round). **Decided 2026-12-13:** off until the user says yes in the first-launch question; check both GitHub and itch.io (downloads still from GitHub) |
+| SET-15 | Update checker, step 1: Help → Check for Updates… asks GitHub and itch.io for the newest version and shows its notes and where to get it (itch app, Flatpak, package manager or the download page); a first-run question turns on checks by themselves (never, each start, daily, weekly, monthly), which speak only for an unskipped new version and never during a call | M | Done (unreleased, #34) | Was IDEA-58 (2026-12-04 ideas round), and covers IDEA-54 (say when a release is out). **Decided 2026-12-13:** off until the user says yes in the first-launch question; check both GitHub and itch.io (downloads still from GitHub) |
 | SET-16 | Update checker, step 2: Download and install on Linux (tarball, AppImage) and Windows: minisign-signed release files (CI signs, the app has the public key built in), verified at once, files swapped when NightCarrier quits, rolled back on any failure; never during a call or transfer; Flatpak, AUR and the itch app keep notifying only | M | Done (unreleased, #35) | Decided 2026-12-13: verify now, swap on quit; a new NightCarrier-only signing key (the user makes it; `packaging/minisign.pub`) |
 | SET-17 | Update checker, step 3: Download and install on macOS: the whole NightCarrier.app replaced in two renames (its signature stays whole), under whatever name it has | S | Done (unreleased, #36) | After SET-16 |
 | SET-18 | Code review (2026-12-13): the terminal view and keyboard moved out of `app.rs` (1,708 lines down to 1,370 with the update checker in); Transfer → Open Download Folder and Open buttons for the download and log folders; a batch download's notice says where the files went; the dial queue counts a started transfer as an answer and notifies when it gives up; a test that every character in the interface's text exists in its fonts (five "→" drew as boxes); the windows' state grouped so a new window must say whether it blocks typing; status, warning and error text readable in both themes (Light was 2:1) | M | Done (unreleased, #37) | Measured: 77 MB of ANSI fed in 0.27 s, Find over it 0.07 s, frames under 1 ms except the address book with 2,000 entries (5.8 ms; left alone, see the review report). |
@@ -234,31 +233,51 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 ## Suggested order (a design choice; the user decides)
 
-0. **Release v1.0.3:** done 2026-12-01, with phases 1 to 5 below.
-   SET-07 (AUR) goes out whenever registration reopens.
-1. **Everyday polish:** done in #16 (TERM-11 to 13, EDIT-08, EDIT-09,
-   XFER-12).
-2. **The C64 file sections and logins:** XFER-10 (Multi-Punter, done in
-   #17); CONN-05, CONN-08 and TERM-20 (done in #18); XFER-11 (YMODEM, done
-   in #19).
-3. **The VT52 family:** MACH-12 and MACH-14 (VT52 and CP/M, done in #20),
-   MACH-13 (Atari ST, done in #21), MACH-15 (MSX, done in #22). MACH-23 (Apple oracle) whenever Apple IIe
-   ROMs are at hand.
-4. **Showing off the art:** EDIT-10 (PNG of the screen), TERM-17 (baud
-   emulation), TERM-10 (5× and 8×), done in #23; EDIT-11 (art viewer, done
-   in #24); TERM-18 (CRT look, done in #25).
-5. **More platforms:** SET-10 (Flatpak, done in #26), SET-12 (macOS, done in
-   #27).
-6. **Large or niche, when wanted:** TERM-19 (tabs; it reshapes the app's
-   one-session design, so it gets harder the more per-session features
-   exist), CONN-07 (serial port), MACH-16 to 18 (Spectrum, TI-99/4A,
-   TRS-80 / CoCo; check what their boards send first), MACH-21 (ANSI
-   music), TERM-09 (view buffer; the scrollback already covers most of it),
-   MACH-19 (RIPscrip, about one board).
-7. **Update checker:** SET-15 (check and notify, #34), then SET-16 (install on
-   Linux and Windows, #35) and SET-17 (macOS, #36).
-8. **Waiting on something outside:** MACH-20 (a board written for a real
-   PET) and MACH-22 (a description of ProTERM's codes).
+Revised 2026-12-13, after the update checker and the code review (#33 to
+#37). Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
+sections and logins, the VT52 family, showing off the art, more platforms
+and the update checker (the old phases 0 to 7); their rows say which PR.
+
+Every open item is in one wave, and each wave is meant to be one release
+(1.1, 1.2 and on). A wave mostly builds on the ones before it, but the
+items inside a wave can come in any order.
+
+0. **v1.0.4, what's merged:** CONN-11, SET-15 to SET-18 and the rest
+   since v1.0.3. The first signed release.
+1. **v1.1, finding boards and keeping track of them:** IDEA-59 (import
+   guesses the machine from the list's own board details: all 1,169
+   boards came in as ANSI), IDEA-35 (starter boards for every machine in
+   a new address book), IDEA-55 (import the Commodore BBS Outpost list;
+   check its format and terms first), IDEA-45 (online timer and call
+   statistics per board), IDEA-46 (offer the last screen as the entry's
+   preview).
+2. **v1.2, today's Synchronet and Mystic boards:** IDEA-39 (Telnet over
+   TLS), IDEA-40 (WebSocket addresses), IDEA-41 (80×50 and 132-column
+   ANSI screens, told to the board through NAWS), IDEA-42 (SyncTERM's
+   CTerm extensions: fonts by escape sequence and the rest). Each checked
+   against a local Synchronet or a fake board, never a public login.
+3. **v1.3, comfort and access:** IDEA-33 (System theme) with IDEA-51
+   (reduced motion, plus a Settings choice), IDEA-52 (screen reader
+   through AccessKit), IDEA-47 (character palette), TERM-09 (view buffer
+   window), IDEA-53 (portable mode for the Windows zip).
+4. **v1.4, sound:** one audio library first (it must not stop the app
+   starting on a system without sound), then IDEA-30 (a bell you hear),
+   MACH-21 (ANSI music) and IDEA-56 (optional modem sounds).
+5. **v1.5, more transfers and offline mail:** IDEA-36 (Kermit, checked
+   against gkermit), IDEA-37 (QWK mail reader and replies), IDEA-48 (open
+   a download in VICE, atari800 or Sector64).
+6. **v1.6, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
+   MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
+   what its boards really send.
+7. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+   design, so it gets harder the more per-session features exist),
+   CONN-07 (serial port: real and WiFi modems), IDEA-49 (animated GIF or
+   video of a session), IDEA-32 (CRT curvature shader), IDEA-57
+   (translations), MACH-19 (RIPscrip, about one board).
+8. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+   (a winit with Wayland drag and drop), MACH-20 (a board written for a
+   real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
+   own Apple IIe ROMs).
 
 ## Done by release
 
