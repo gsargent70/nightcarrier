@@ -61,6 +61,14 @@ fn tint(style: &mut Style) {
         v.selection.stroke = Stroke::new(1.0_f32, Color32::from_rgb(0x2A, 0x0F, 0x35));
         v.hyperlink_color = TEAL;
     }
+    // egui's own warning and error reds are hard to read on light panels
+    // (and its error red on dark ones).
+    v.error_fg_color = bad(v);
+    v.warn_fg_color = if v.dark_mode {
+        Color32::from_rgb(0xFF, 0x8F, 0x00)
+    } else {
+        Color32::from_rgb(0xA8, 0x4A, 0x00)
+    };
 }
 
 /// The colours of the one main action on a screen: (fill, text).
@@ -82,6 +90,24 @@ pub fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response {
         egui::Button::new(text)
     };
     ui.add_enabled(enabled, button)
+}
+
+/// "Good" text (a board that answers), readable on either theme's panels.
+pub fn good(visuals: &egui::Visuals) -> Color32 {
+    if visuals.dark_mode {
+        Color32::from_rgb(0x50, 0xC8, 0x78)
+    } else {
+        Color32::from_rgb(0x1A, 0x7F, 0x45)
+    }
+}
+
+/// Warning and error text, readable on either theme's panels.
+pub fn bad(visuals: &egui::Visuals) -> Color32 {
+    if visuals.dark_mode {
+        Color32::from_rgb(0xE0, 0x60, 0x60)
+    } else {
+        Color32::from_rgb(0xB0, 0x2A, 0x2A)
+    }
 }
 
 /// The heading style used in windows.
@@ -116,6 +142,26 @@ mod tests {
         assert!(contrast(TEAL, Color32::WHITE) >= 4.5);
         assert!(contrast(MAGENTA, Color32::WHITE) >= 4.5);
         assert!(contrast(LILAC, Color32::from_rgb(0x2A, 0x0F, 0x35)) >= 4.5);
+    }
+
+    /// Status, warning and error text is readable on each theme's window
+    /// and panel colours (it once was 2:1 on the light theme).
+    #[test]
+    fn status_colours_are_readable_in_both_themes() {
+        for visuals in [egui::Visuals::dark(), egui::Visuals::light()] {
+            let mut style = Style {
+                visuals,
+                ..Style::default()
+            };
+            tint(&mut style);
+            let v = &style.visuals;
+            for bg in [v.window_fill, v.panel_fill] {
+                for c in [good(v), bad(v), v.warn_fg_color, v.error_fg_color] {
+                    let r = contrast(c, bg);
+                    assert!(r >= 4.5, "{c:?} on {bg:?}: {r:.2}");
+                }
+            }
+        }
     }
 
     #[test]

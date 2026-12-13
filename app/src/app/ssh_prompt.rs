@@ -57,7 +57,7 @@ impl App {
                     let _ = reply.send(true);
                 }
                 KeyCheck::New => {
-                    self.prompt = Some(Prompt::HostKey {
+                    self.windows.prompt = Some(Prompt::HostKey {
                         board,
                         key,
                         old: None,
@@ -65,7 +65,7 @@ impl App {
                     })
                 }
                 KeyCheck::Changed(old) => {
-                    self.prompt = Some(Prompt::HostKey {
+                    self.windows.prompt = Some(Prompt::HostKey {
                         board,
                         key,
                         old: Some(old),
@@ -78,7 +78,7 @@ impl App {
                 failed,
                 reply,
             } => {
-                self.prompt = Some(Prompt::Login {
+                self.windows.prompt = Some(Prompt::Login {
                     user,
                     password: String::new(),
                     failed,
@@ -91,7 +91,7 @@ impl App {
 
     /// Answer the host-key question; trusting remembers the key.
     pub(super) fn answer_host_key(&mut self, trust: bool) -> Result<(), String> {
-        match self.prompt.take() {
+        match self.windows.prompt.take() {
             Some(Prompt::HostKey {
                 board, key, reply, ..
             }) => {
@@ -108,7 +108,7 @@ impl App {
                 Ok(())
             }
             other => {
-                self.prompt = other;
+                self.windows.prompt = other;
                 Err("no host-key question".into())
             }
         }
@@ -116,7 +116,7 @@ impl App {
 
     /// Answer the login question (`None` cancels).
     pub(super) fn answer_login(&mut self, login: Option<(String, String)>) -> Result<(), String> {
-        match self.prompt.take() {
+        match self.windows.prompt.take() {
             Some(Prompt::Login { reply, .. }) => {
                 let cancelled = login.is_none();
                 let _ = reply.send(login);
@@ -127,7 +127,7 @@ impl App {
                 Ok(())
             }
             other => {
-                self.prompt = other;
+                self.windows.prompt = other;
                 Err("no login question".into())
             }
         }
@@ -140,7 +140,7 @@ impl App {
             .map_or(String::new(), |s| s.name.clone());
         let mut host_key_answer = None;
         let mut login_answer = None;
-        let Some(prompt) = &mut self.prompt else {
+        let Some(prompt) = &mut self.windows.prompt else {
             return;
         };
         let title = match prompt {
@@ -170,7 +170,7 @@ impl App {
                             }
                             Some(old) => {
                                 ui.colored_label(
-                                    Color32::from_rgb(0xE0, 0x60, 0x60),
+                                    crate::theme::bad(ui.visuals()),
                                     format!(
                                         "The SSH key of {board} has changed since you \
                                          trusted it. The board may have been reinstalled, \
@@ -211,7 +211,7 @@ impl App {
                         ui.label(format!("Log in to {name} over SSH."));
                         if *failed {
                             ui.colored_label(
-                                Color32::from_rgb(0xE0, 0x60, 0x60),
+                                crate::theme::bad(ui.visuals()),
                                 "That user name or password was refused.",
                             );
                         }

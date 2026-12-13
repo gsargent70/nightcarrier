@@ -147,13 +147,13 @@ fn the_bell_flashes_and_asks_for_attention_until_turned_off() {
     });
 
     set_focused(&mut h, true);
-    h.state_mut().show_settings = true;
+    h.state_mut().windows.show_settings = true;
     h.run_steps(3);
     h.get_by_label("Off").scroll_to_me();
     h.run_steps(2);
     click(&mut h, "Off");
     assert_eq!(h.state().config.bell, "off");
-    h.state_mut().show_settings = false;
+    h.state_mut().windows.show_settings = false;
     h.state_mut().bell_flash_until = None;
     set_focused(&mut h, false);
     board.send(b"\x07");
@@ -195,7 +195,7 @@ fn find_walks_back_through_the_session() {
     press(&mut h, Modifiers::ALT, Key::F);
     h.run_steps(2);
     assert_eq!(
-        h.state().find.as_ref().map(|f| f.query.as_str()),
+        h.state().windows.find.as_ref().map(|f| f.query.as_str()),
         Some(""),
         "Alt+F opens an empty find bar"
     );
@@ -223,9 +223,9 @@ fn find_walks_back_through_the_session() {
     assert!(line(&h, older).contains("line 20"), "{:?}", line(&h, older));
     key_with(&mut h, Modifiers::NONE, Key::Enter);
     assert_eq!(row(&h), Some(newest), "wraps round");
-    assert_eq!(h.state().find.as_ref().unwrap().summary(), "2 of 2");
+    assert_eq!(h.state().windows.find.as_ref().unwrap().summary(), "2 of 2");
     key_with(&mut h, Modifiers::NONE, Key::Escape);
-    assert!(h.state().find.is_none(), "Esc closes the bar");
+    assert!(h.state().windows.find.is_none(), "Esc closes the bar");
     idle(&mut h, 0.2);
     assert_eq!(
         board.received(),
@@ -381,13 +381,13 @@ fn the_cursor_blinks_on_every_machine() {
         assert!(h.state().cursor_drawn, "the cursor went off while drawing");
     }
     // Blinking off: always on.
-    h.state_mut().show_settings = true;
+    h.state_mut().windows.show_settings = true;
     h.run_steps(3);
     h.get_by_label("Blinking").scroll_to_me();
     h.run_steps(2);
     click(&mut h, "Blinking");
     assert!(!h.state().config.cursor_blink);
-    h.state_mut().show_settings = false;
+    h.state_mut().windows.show_settings = false;
     let (_, off) = watch(&mut h, 1.2);
     assert_eq!(off, 0, "the cursor blinked with Blinking off");
 }
@@ -680,7 +680,13 @@ fn public_bbs_list_imports_and_calls() {
     script::answer(vec![list.into()]);
     click(&mut h, "Import BBS list…");
     h.run_steps(3);
-    let rows = &h.state().import.as_ref().expect("the import window").rows;
+    let rows = &h
+        .state()
+        .windows
+        .import
+        .as_ref()
+        .expect("the import window")
+        .rows;
     let mut by_machine = std::collections::BTreeMap::<String, Vec<String>>::new();
     for r in rows {
         by_machine
@@ -699,7 +705,7 @@ fn public_bbs_list_imports_and_calls() {
     eprintln!("{} boards, {blocked} can't be added", rows.len());
     let before = h.state().config.address_book.len();
     click(&mut h, "Tick all shown");
-    let n = h.state().import.as_ref().unwrap().chosen();
+    let n = h.state().windows.import.as_ref().unwrap().chosen();
     click(&mut h, &format!("Add {n} boards"));
     assert_eq!(h.state().config.address_book.len(), before + n);
 
@@ -726,7 +732,7 @@ fn public_bbs_list_imports_and_calls() {
         let ctx = h.ctx.clone();
         h.state_mut().connect(&ctx, entry.clone());
         let end = Instant::now() + Duration::from_secs(20);
-        while Instant::now() < end && h.state().rx < 200 && h.state().failure.is_none() {
+        while Instant::now() < end && h.state().rx < 200 && h.state().windows.failure.is_none() {
             h.step();
             std::thread::sleep(Duration::from_millis(20));
         }

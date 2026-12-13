@@ -270,7 +270,10 @@ extension when you save.
 **ZMODEM**, used by PC BBSes, starts by itself. When the BBS begins a
 download, NightCarrier receives it. Every file in a batch goes straight into
 your Downloads folder (or another folder chosen in Settings → Transfers), and
-existing files are never overwritten. When the BBS waits for an upload, the
+existing files are never overwritten. **Transfer → Open Download Folder**
+opens that folder in your file manager, and the notice NightCarrier shows
+when a download finishes in the background says where the files went.
+When the BBS waits for an upload, the
 file chooser opens. Turn this off in Settings → Transfers if you prefer
 Alt+Z / Alt+Y. ZMODEM has been checked against `lrzsz` (`sz`/`rz`) in both
 directions; see [docs/zmodem.md](zmodem.md).
@@ -532,12 +535,14 @@ the Terminal menu) opens a list of your boards. Tick the ones to call
 NightCarrier calls each board in turn and stops at the first one that
 answers. A board counts as not answering if it doesn't connect within 30
 seconds, refuses the call, or hangs up within 10 seconds of answering (the
-"all nodes are busy" message). After the last board, it waits (**Wait
+"all nodes are busy" message), unless a file transfer started: a board
+that sends you a file and hangs up has answered. After the last board, it waits (**Wait
 between rounds**, 30 seconds unless you change it) and starts again from the
 top, up to **Tries per board** times (10 unless you change it). The status
 bar shows which board it's calling and the round; **Alt+H** stops it, and
 so does connecting to a board yourself. If NightCarrier is in the
-background when a board answers, a desktop notification says which.
+background when a board answers, a desktop notification says which; if
+none answers, a notification says that too.
 
 To redial a single board, use **Keep trying** on the notice that appears
 when a call doesn't get through.
@@ -623,7 +628,8 @@ keep a log of every session. Each log is named after the board and the time
 it started (in UTC), such as `Antidote_2026-12-01_143005.seq`, with the
 machine's own file extension. Logs go in the `logs` folder of NightCarrier's
 data folder (`~/.local/share/nightcarrier/logs`, or
-`%APPDATA%\NightCarrier\logs` on Windows) unless you choose another. The
+`%APPDATA%\NightCarrier\logs` on Windows) unless you choose another;
+**Open** beside the folder in Settings shows it in your file manager. The
 log holds exactly what was drawn on screen, so files received with a
 transfer aren't in it. To watch a session again, choose its machine, then
 **Buffer → Load…** the log and **Replay**.

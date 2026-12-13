@@ -191,7 +191,7 @@ impl App {
             };
             let Some(text) = text else {
                 self.status =
-                    "Auto-login stopped: no password saved for this entry (Edit → Auto-login)"
+                    "Auto-login stopped: no password saved for this entry (Edit > Auto-login)"
                         .into();
                 self.login = None;
                 return;
@@ -225,7 +225,7 @@ impl App {
         let text = self.config.macros.get(n).cloned().unwrap_or_default();
         if text.is_empty() {
             self.status = format!(
-                "Macro {} is empty (Terminal → Settings → Macros).",
+                "Macro {} is empty (Terminal > Settings > Macros).",
                 macro_key(n)
             );
         } else if self.can_paste() {

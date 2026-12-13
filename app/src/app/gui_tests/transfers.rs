@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use egui_kittest::kittest::Queryable;
+
 use super::support::{Behaviour, FakeBoard, Scratch, app, click, click_item, wait_for};
 use crate::dialogs::script;
 
@@ -153,4 +155,81 @@ fn ymodem_sends_two_files() {
     for (name, data) in &files {
         assert_eq!(&std::fs::read(got(name)).unwrap(), data, "{name}");
     }
+}
+
+/// A board that sends a file and hangs up at once answered the dial
+/// queue: it isn't called again as if it were busy, and the notice says
+/// where the file went.
+#[test]
+fn a_quick_download_ends_the_dial_queue() {
+    let Some(sz) = lrzsz("sz") else {
+        eprintln!("lrzsz isn't installed: skipped");
+        return;
+    };
+    let s = Scratch::new("dialdl");
+    let board_dir = s.dir.join("board");
+    std::fs::create_dir_all(&board_dir).unwrap();
+    std::fs::write(board_dir.join("NEWS.TXT"), b"Short news.\r\n").unwrap();
+    let board = FakeBoard::start(Behaviour::Program(sz, vec!["NEWS.TXT".into()], board_dir));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Files board", "ansi")];
+    config.dial_rounds = 3;
+    config.dial_pause = 5;
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    super::support::set_focused(&mut h, false);
+    let ctx = h.ctx.clone();
+    let entry = config.address_book[0].clone();
+    h.state_mut().start_dial(&ctx, vec![entry]);
+    let downloads = s.dir.join("downloads");
+    wait_for(&mut h, 20.0, "the download and the queue", |h| {
+        h.state().dial.is_none() && downloads.join("NEWS.TXT").is_file()
+    });
+    // Past the old busy window: no second call.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(12);
+    while std::time::Instant::now() < until {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(board.calls(), 1, "the board was called again");
+    let shown = super::support::notifications();
+    assert!(
+        shown.iter().any(|(t, _)| t == "Files board answered"),
+        "{shown:?}"
+    );
+    let saved = shown
+        .iter()
+        .find(|(t, _)| t == "Download finished")
+        .map(|(_, b)| b.clone())
+        .unwrap_or_default();
+    assert!(saved.contains("NEWS.TXT"), "the notice says {saved:?}");
+}
+
+/// Transfer > Open Download Folder and Settings' Open buttons open the
+/// download and log folders (made first if need be).
+#[test]
+fn the_download_and_log_folders_open() {
+    let s = Scratch::new("openfolder");
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    let opened = || crate::open_folder::OPENED.with(|o| o.borrow().clone());
+    click(&mut h, "Transfer");
+    click_item(&mut h, "Open Download Folder");
+    let downloads = s.dir.join("downloads");
+    assert_eq!(opened(), vec![downloads.clone()]);
+    assert!(downloads.is_dir());
+    click(&mut h, "Terminal");
+    click_item(&mut h, "Settings…");
+    let buttons = h.query_all_by_label("Open").count();
+    assert_eq!(buttons, 2, "an Open button for each folder");
+    for i in 0..2 {
+        super::support::idle(&mut h, 0.3);
+        let b = h.query_all_by_label("Open").nth(i).unwrap();
+        b.scroll_to_me();
+        super::support::idle(&mut h, 0.3);
+        h.query_all_by_label("Open").nth(i).unwrap().click();
+        super::support::idle(&mut h, 0.3);
+    }
+    let log_dir = h.state().log_dir();
+    assert_eq!(opened(), vec![downloads.clone(), downloads, log_dir]);
 }

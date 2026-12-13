@@ -43,8 +43,12 @@ impl App {
                     l.path().display(),
                     l.bytes()
                 )),
-                self.find.as_ref().map_or("closed".into(), |f| f.summary()),
-                self.dropped_file
+                self.windows
+                    .find
+                    .as_ref()
+                    .map_or("closed".into(), |f| f.summary()),
+                self.windows
+                    .dropped_file
                     .as_ref()
                     .map_or("none".into(), |p| p.display().to_string()),
                 if self.login.is_some() {
@@ -60,8 +64,15 @@ impl App {
                     "none"
                 },
                 super::is_fullscreen(&self.ctx),
-                if self.show_notes { "open" } else { "closed" },
-                self.failure.as_ref().map_or("none", |f| f.why.as_str()),
+                if self.windows.show_notes {
+                    "open"
+                } else {
+                    "closed"
+                },
+                self.windows
+                    .failure
+                    .as_ref()
+                    .map_or("none", |f| f.why.as_str()),
             ),
             ("dial", list) => {
                 // `dial 0,2,5`: as if those entries were ticked in the
@@ -103,7 +114,7 @@ impl App {
                 "ok".into()
             }
             ("show", "notes") => {
-                self.show_notes = true;
+                self.windows.show_notes = true;
                 "ok".into()
             }
             ("show", "dial") => {
@@ -140,11 +151,14 @@ impl App {
             ("find", _) => {
                 let text = command.split_once(' ').map_or("", |(_, t)| t);
                 self.open_find();
-                if let Some(f) = &mut self.find {
+                if let Some(f) = &mut self.windows.find {
                     f.query = text.to_string();
                 }
                 self.find_step(None);
-                self.find.as_ref().map_or(String::new(), |f| f.summary())
+                self.windows
+                    .find
+                    .as_ref()
+                    .map_or(String::new(), |f| f.summary())
             }
             ("find-step", dir) => {
                 self.find_step(Some(if dir == "newer" {
@@ -155,7 +169,10 @@ impl App {
                 let sel = self.selection.map(|s| s.ordered().0);
                 format!(
                     "{}|at={}",
-                    self.find.as_ref().map_or(String::new(), |f| f.summary()),
+                    self.windows
+                        .find
+                        .as_ref()
+                        .map_or(String::new(), |f| f.summary()),
                     sel.map_or("none".into(), |p| format!("{},{}", p.row, p.gap))
                 )
             }
@@ -361,12 +378,12 @@ impl App {
             ("book-import-list", _) => {
                 let path = command.split_once(' ').map_or("", |(_, p)| p);
                 self.open_list(std::path::Path::new(path));
-                match &self.import {
+                match &self.windows.import {
                     Some(l) => format!("boards={}", l.rows.len()),
                     None => self.status.clone(),
                 }
             }
-            ("import-list", _) => self.import.as_ref().map_or("none".into(), |l| {
+            ("import-list", _) => self.windows.import.as_ref().map_or("none".into(), |l| {
                 l.rows
                     .iter()
                     .map(|r| {
@@ -381,21 +398,21 @@ impl App {
                     .collect::<Vec<_>>()
                     .join("|")
             }),
-            ("import-filter", _) => match &mut self.import {
+            ("import-filter", _) => match &mut self.windows.import {
                 Some(l) => {
                     l.filter = command.split_once(' ').map_or("", |(_, f)| f).into();
                     format!("shown={}", l.shown().len())
                 }
                 None => "error: no list".into(),
             },
-            ("import-tick", on) => match &mut self.import {
+            ("import-tick", on) => match &mut self.windows.import {
                 Some(l) => {
                     l.choose_shown(on != "off");
                     format!("chosen={}", l.chosen())
                 }
                 None => "error: no list".into(),
             },
-            ("import-machine", machine) => match &mut self.import {
+            ("import-machine", machine) => match &mut self.windows.import {
                 Some(l) => {
                     l.set_machine_of_chosen(machine);
                     format!("chosen={}", l.chosen())
@@ -403,7 +420,7 @@ impl App {
                 None => "error: no list".into(),
             },
             ("import-add", _) => format!("added={}", self.finish_import()),
-            ("prompt", _) => match &self.prompt {
+            ("prompt", _) => match &self.windows.prompt {
                 None => "none".into(),
                 Some(ssh_prompt::Prompt::HostKey {
                     board, key, old, ..
@@ -448,13 +465,13 @@ impl App {
                 .join("|"),
             ("buffer", _) => format!("buffer={}", self.buffer.len()),
             ("book-new", _) => {
-                self.show_book = true;
+                self.windows.show_book = true;
                 self.begin_edit(None);
                 "editing new entry".into()
             }
             ("book-edit", index) => match index.parse() {
                 Ok(i) => {
-                    self.show_book = true;
+                    self.windows.show_book = true;
                     self.selected = i;
                     self.begin_edit(Some(i));
                     "editing".into()
@@ -506,7 +523,7 @@ impl App {
                 Err(e) => format!("error: {e}"),
             },
             ("confirm", "delete") => {
-                self.show_book = true;
+                self.windows.show_book = true;
                 self.confirm = Some(Confirm::Delete(self.selected));
                 "ok".into()
             }
@@ -515,7 +532,7 @@ impl App {
                 format!(
                     "confirm={:?}|show_book={}|editing={}",
                     self.confirm,
-                    self.show_book,
+                    self.windows.show_book,
                     self.edit.is_some()
                 )
             }
@@ -524,7 +541,7 @@ impl App {
                 if self.edit.is_some() {
                     self.confirm = Some(Confirm::UnsavedEdits);
                 } else {
-                    self.show_book = false;
+                    self.windows.show_book = false;
                 }
                 format!("confirm={:?}", self.confirm)
             }
@@ -578,15 +595,15 @@ impl App {
                 self.status.clone()
             }
             ("show", "book") => {
-                self.show_book = true;
+                self.windows.show_book = true;
                 "ok".into()
             }
             ("show", "keys") => {
-                self.show_keys = true;
+                self.windows.show_keys = true;
                 "ok".into()
             }
             ("show", "settings") => {
-                self.show_settings = true;
+                self.windows.show_settings = true;
                 "ok".into()
             }
             ("settings-machine", id) => {
@@ -595,7 +612,7 @@ impl App {
                 self.settings_machine.unwrap_or_default().into()
             }
             ("close", "settings") => {
-                self.show_settings = false;
+                self.windows.show_settings = false;
                 "ok".into()
             }
             ("font", m) => {

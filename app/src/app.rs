@@ -37,6 +37,7 @@ mod notes;
 mod select;
 mod settings;
 mod ssh_prompt;
+mod terminal;
 mod transfer;
 mod updates;
 use book::{Confirm, EditState, Preview};
@@ -97,6 +98,59 @@ struct Replay {
     started: Instant,
 }
 
+/// Every window and bar that can be open over the terminal, with what each
+/// holds. `blocks_typing` names each one, so a new window must say whether
+/// keys still reach the board while it's open.
+#[derive(Default)]
+struct Windows {
+    show_book: bool,
+    /// A question from an SSH connection, waiting for the user.
+    prompt: Option<ssh_prompt::Prompt>,
+    /// A BBS list being imported (BOOK-13).
+    import: Option<import::ImportList>,
+    show_about: bool,
+    show_settings: bool,
+    show_keys: bool,
+    /// The last connection that failed before it was made, to explain
+    /// and offer another try.
+    failure: Option<Failure>,
+    /// The dial queue's setup window, while open.
+    dial_setup: Option<dial::DialSetup>,
+    /// The board-notes window is open, and its notes have unsaved changes.
+    show_notes: bool,
+    /// The find bar, when open (EDIT-09).
+    find: Option<find::Find>,
+    /// A file dropped on the window, waiting for a protocol (XFER-12).
+    dropped_file: Option<PathBuf>,
+}
+
+impl Windows {
+    /// A window is open that keeps keys from reaching the board.
+    fn blocks_typing(&self) -> bool {
+        let Windows {
+            show_book,
+            prompt,
+            import,
+            show_about,
+            show_settings,
+            show_keys: _,
+            failure,
+            dial_setup,
+            show_notes: _,
+            find: _,
+            dropped_file,
+        } = self;
+        *show_book
+            || *show_about
+            || *show_settings
+            || import.is_some()
+            || prompt.is_some()
+            || dropped_file.is_some()
+            || failure.is_some()
+            || dial_setup.is_some()
+    }
+}
+
 pub struct App {
     config: Config,
     config_path: Option<PathBuf>,
@@ -142,7 +196,6 @@ pub struct App {
     #[cfg(test)]
     calls_made: u32,
     // address-book window
-    show_book: bool,
     /// Which address-book boards answer (BOOK-12).
     probe: Probe,
     /// For repaints requested from background threads.
@@ -153,8 +206,6 @@ pub struct App {
     manual_protocol: Protocol,
     /// SSH user name for quick connect (empty: ask).
     manual_user: String,
-    /// A question from an SSH connection, waiting for the user.
-    prompt: Option<ssh_prompt::Prompt>,
     manual_machine: String,
     manual_charset: String,
     /// Address-book list filter.
@@ -162,8 +213,6 @@ pub struct App {
     preview: Option<Preview>,
     /// Address-book entry being edited.
     edit: Option<EditState>,
-    /// A BBS list being imported (BOOK-13).
-    import: Option<import::ImportList>,
     /// Pending yes/no question in the address book.
     confirm: Option<Confirm>,
     /// Mouse selection over the terminal (absolute rows).
@@ -173,28 +222,18 @@ pub struct App {
     screen_dropped: u64,
     /// Bytes waiting for the "Save selection as SEQ" dialog.
     selection_seq: Vec<u8>,
-    show_about: bool,
     /// The update checker (SET-15).
     updates: updates::Updates,
-    show_settings: bool,
     /// The machine Settings shows, if one other than the current was picked.
     settings_machine: Option<&'static str>,
-    show_keys: bool,
     /// The theme last applied, to apply changes only once.
     applied_theme: Option<egui::Theme>,
     /// The text size last applied (with the brand colours).
     applied_text_size: Option<u16>,
-    /// The last connection that failed before it was made, to explain
-    /// and offer another try.
-    failure: Option<Failure>,
     /// The entry of the latest connection, for Try again.
     last_entry: Option<Entry>,
     /// Boards being called in turn until one answers.
     dial: Option<dial::DialQueue>,
-    /// The dial queue's setup window, while open.
-    dial_setup: Option<dial::DialSetup>,
-    /// The board-notes window is open, and its notes have unsaved changes.
-    show_notes: bool,
     notes_dirty: bool,
     /// Show "F11 leaves full screen" until then.
     fullscreen_hint: Option<Instant>,
@@ -220,12 +259,8 @@ pub struct App {
     bell_flash_until: Option<Instant>,
     /// Bells rung this run (for the control socket).
     bells: u64,
-    /// The find bar, when open (EDIT-09).
-    find: Option<find::Find>,
     /// Scroll the terminal to show this absolute row on the next frame.
     scroll_to_row: Option<usize>,
-    /// A file dropped on the window, waiting for a protocol (XFER-12).
-    dropped_file: Option<PathBuf>,
     /// Files are being dragged over the window.
     drag_hover: bool,
     /// This session's log, when logging is on (EDIT-08).
@@ -248,6 +283,8 @@ pub struct App {
     notifications: u64,
     /// Keyring saves and deletes still running (CONN-08).
     keyring_jobs: Vec<std::sync::mpsc::Receiver<crate::secrets::Answer>>,
+    /// The windows and bars that are open (and what they hold).
+    windows: Windows,
 }
 
 /// How long the cursor stays on, then off, while blinking.
@@ -293,6 +330,7 @@ impl App {
         let mut screen = machine.new_screen(config.fixed_screen);
         machine.feed(BANNER, &mut screen);
         let mut app = App {
+            windows: Windows::default(),
             config,
             config_path,
             machine_id,
@@ -323,7 +361,6 @@ impl App {
             prev_mods: egui::Modifiers::NONE,
             #[cfg(test)]
             calls_made: 0,
-            show_book: false,
             probe: Probe::default(),
             ctx: cc.egui_ctx.clone(),
             selected: 0,
@@ -331,29 +368,21 @@ impl App {
             manual_port: "6400".into(),
             manual_protocol: Protocol::Raw,
             manual_user: String::new(),
-            prompt: None,
             manual_machine: "c64".into(),
             manual_charset: String::new(),
             book_filter: String::new(),
             preview: None,
             edit: None,
-            import: None,
             confirm: None,
             selection: None,
             screen_dropped: 0,
             selection_seq: Vec::new(),
-            show_about: false,
             updates: updates::Updates::new(),
-            show_settings: false,
             settings_machine: None,
-            show_keys: false,
             applied_theme: None,
             applied_text_size: None,
-            failure: None,
             last_entry: None,
             dial: None,
-            dial_setup: None,
-            show_notes: false,
             notes_dirty: false,
             fullscreen_hint: None,
             font_errors: HashMap::new(),
@@ -366,9 +395,7 @@ impl App {
             cursor_drawn: false,
             bell_flash_until: None,
             bells: 0,
-            find: None,
             scroll_to_row: None,
-            dropped_file: None,
             drag_hover: false,
             log: None,
             art_info: None,
@@ -472,7 +499,7 @@ impl App {
         }
         self.disconnect("");
         self.replay = None;
-        self.failure = None;
+        self.windows.failure = None;
         self.last_entry = Some(entry.clone());
         self.switch_machine(&entry.machine);
         self.apply_charset(&entry.charset);
@@ -558,12 +585,12 @@ impl App {
     fn disconnect(&mut self, why: &str) {
         self.save_zmodem_files();
         self.save_punter_files();
-        self.dropped_file = None;
+        self.windows.dropped_file = None;
         self.transfer = None;
         self.zmodem_detect.reset();
         self.paste = None;
         // Dropping an open question answers "no".
-        self.prompt = None;
+        self.windows.prompt = None;
         self.login = None;
         if let Some(mut s) = self.session.take() {
             s.conn.close();
@@ -757,15 +784,15 @@ impl App {
                 && !self.session.as_ref().is_some_and(|s| s.connected)
                 && let Some(entry) = self.last_entry.clone()
             {
-                self.failure = Some(Failure {
+                self.windows.failure = Some(Failure {
                     entry,
                     why: why.clone(),
                 });
             }
             self.session = None;
-            self.prompt = None;
+            self.windows.prompt = None;
             self.login = None;
-            self.dropped_file = None;
+            self.windows.dropped_file = None;
             if aborted {
                 self.status = format!("{why} — transfer aborted");
             } else if !self.status.ends_with(&why) {
@@ -811,148 +838,7 @@ impl App {
         }
     }
 
-    fn handle_keys(&mut self, ctx: &egui::Context) {
-        let (events, mods) = ctx.input(|i| (i.events.clone(), i.modifiers));
-        // egui reports no key events for modifiers alone; synthesise the
-        // SHIFT+C= chord when Shift and Ctrl become held together.
-        let both = |m: egui::Modifiers| m.shift && m.ctrl;
-        if both(mods) && !both(self.prev_mods) {
-            let ev = KeyEvent::down(
-                Key::ShiftLeft,
-                Mods {
-                    shift: true,
-                    ctrl: true,
-                    alt: false,
-                },
-            );
-            self.machine.key(&ev, &mut self.screen);
-        }
-        self.prev_mods = mods;
-
-        for ev in events {
-            // egui turns Ctrl+V/C/X into clipboard events and drops the key
-            // press. Ctrl is the C= key, so give those back to the machine
-            // (unless the paste is the one we asked for).
-            let clipboard_key = match &ev {
-                egui::Event::Paste(text) => {
-                    if self.paste_requested.take().is_some() {
-                        self.start_paste(text);
-                        continue;
-                    }
-                    Some(b'V')
-                }
-                egui::Event::Copy => Some(b'C'),
-                egui::Event::Cut => Some(b'X'),
-                _ => None,
-            };
-            if let Some(letter) = clipboard_key {
-                if self.transfer.is_none() && self.paste.is_none() && !mods.alt {
-                    let kev = KeyEvent::down(
-                        Key::Letter(letter),
-                        Mods {
-                            shift: mods.shift,
-                            ctrl: true,
-                            alt: false,
-                        },
-                    );
-                    if let Some(bytes) = self.machine.key(&kev, &mut self.screen) {
-                        self.send(&bytes);
-                    }
-                }
-                continue;
-            }
-            if let egui::Event::Text(text) = &ev {
-                if self.transfer.is_some() || self.paste.is_some() || mods.alt {
-                    continue;
-                }
-                for ch in text.chars() {
-                    if let Some(bytes) = self.machine.text_input(ch, &mut self.screen) {
-                        self.send(&bytes);
-                    }
-                }
-                continue;
-            }
-            if let egui::Event::Key {
-                key,
-                physical_key,
-                pressed,
-                repeat,
-                modifiers,
-            } = ev
-            {
-                if modifiers.alt {
-                    if pressed && !repeat {
-                        self.shortcut(ctx, key);
-                    }
-                    continue;
-                }
-                if self.transfer.is_some() {
-                    // The line belongs to the transfer; Esc (RUN/STOP) cancels.
-                    if pressed && key == egui::Key::Escape {
-                        self.cancel_transfer();
-                    }
-                    continue;
-                }
-                if self.paste.is_some() {
-                    // Typing would interleave with the paste; Esc stops it.
-                    if pressed && key == egui::Key::Escape {
-                        self.stop_paste();
-                    }
-                    continue;
-                }
-                let kev = KeyEvent {
-                    key: keys::map(physical_key.unwrap_or(key)),
-                    logical: keys::map(key),
-                    pressed,
-                    repeat,
-                    mods: Mods {
-                        shift: modifiers.shift,
-                        ctrl: modifiers.ctrl,
-                        alt: false,
-                    },
-                };
-                if let Some(bytes) = self.machine.key(&kev, &mut self.screen) {
-                    self.send(&bytes);
-                }
-            }
-        }
-    }
-
     // ---------------------------------------------------------- transfers
-
-    /// Alt+key application shortcuts.
-    fn shortcut(&mut self, ctx: &egui::Context, key: egui::Key) {
-        match key {
-            egui::Key::R => self.start_receive(Kind::XmodemReceive),
-            egui::Key::S => self.choose_send_file(ctx, Kind::XmodemSend),
-            egui::Key::K => self.choose_send_file(ctx, Kind::Xmodem1kSend),
-            egui::Key::P => self.start_receive(Kind::PunterReceive),
-            egui::Key::U => self.choose_send_file(ctx, Kind::PunterSend),
-            egui::Key::M => self.start_receive(Kind::MultiPunterReceive),
-            egui::Key::B => self.start_receive(Kind::YmodemReceive),
-            egui::Key::T => self.choose_send_file(ctx, Kind::YmodemSend),
-            egui::Key::N => self.choose_send_file(ctx, Kind::MultiPunterSend),
-            egui::Key::Z => self.start_receive(Kind::ZmodemReceive),
-            egui::Key::Y => self.choose_send_file(ctx, Kind::ZmodemSend),
-            egui::Key::X => self.cancel_transfer(),
-            egui::Key::W => self.choose_save_received(ctx),
-            egui::Key::C => self.selection_action(ctx, SelAction::CopyText),
-            egui::Key::A => self.selection_action(ctx, SelAction::SelectScreen),
-            egui::Key::V => self.request_paste(ctx),
-            egui::Key::F => self.open_find(),
-            // The dialing-directory and hang-up keys of DOS terminals.
-            egui::Key::D => {
-                self.failure = None;
-                self.show_book = true;
-            }
-            egui::Key::H => self.hang_up(),
-            k => {
-                if let Some(n) = login::macro_for_key(k) {
-                    self.run_macro(n);
-                }
-            }
-        }
-    }
 
     /// Alt+H: hang up, and stop a dial queue.
     fn hang_up(&mut self) {
@@ -966,38 +852,6 @@ impl App {
         } else if queue {
             self.status = "Dial queue stopped.".into();
         }
-    }
-
-    /// F11: full screen on or off. The menu and status bars hide while
-    /// it's on.
-    fn toggle_fullscreen(&mut self, ctx: &egui::Context) {
-        let full = is_fullscreen(ctx);
-        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
-        self.fullscreen_hint = (!full).then(|| Instant::now() + FULLSCREEN_HINT);
-    }
-
-    /// A reminder of how to leave full screen, for a moment after entering.
-    fn fullscreen_hint(&mut self, ctx: &egui::Context) {
-        let Some(until) = self.fullscreen_hint else {
-            return;
-        };
-        let now = Instant::now();
-        // The window manager takes a moment to report full screen.
-        let shown_for = FULLSCREEN_HINT.saturating_sub(until.saturating_duration_since(now));
-        let left = !is_fullscreen(ctx) && shown_for > Duration::from_secs(1);
-        if now >= until || left {
-            self.fullscreen_hint = None;
-            return;
-        }
-        egui::Area::new(egui::Id::new("fullscreen-hint"))
-            .anchor(egui::Align2::CENTER_TOP, vec2(0.0, 16.0))
-            .interactable(false)
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label("Full screen: F11 leaves it. Alt+D opens the address book.");
-                });
-            });
-        ctx.request_repaint_after(until - now);
     }
 
     // -------------------------------------------------------------- paste
@@ -1222,191 +1076,6 @@ impl App {
             None => {}
         }
     }
-
-    /// Does any cell in the viewport blink?
-    fn screen_has_blink(&self) -> bool {
-        self.screen.viewport().any(|r| {
-            self.screen.row(r).is_some_and(|row| {
-                row.cells
-                    .iter()
-                    .any(|c| c.attrs.contains(nightcarrier_core::Attrs::BLINK))
-            })
-        })
-    }
-
-    fn terminal(&mut self, ctx: &egui::Context, texture: Option<&TextureHandle>) {
-        let scale = self.config.scale_for(&self.machine_id) as f32;
-        let (gw, gh) = render::glyph_size(self.machine.as_ref());
-        let cell = vec2(gw * scale, gh * scale);
-        // Blink at about 1.5 Hz while anything on screen blinks.
-        let blink_on = ctx.input(|i| ((i.time * 3.0) as u64).is_multiple_of(2));
-        if self.screen_has_blink() {
-            ctx.request_repaint_after(Duration::from_millis(150));
-        }
-        // The cursor blinks from the last typing or output, starting on.
-        let cursor_on = !self.config.cursor_blink || {
-            let since = self.cursor_activity.elapsed();
-            let phase = since.as_millis() / CURSOR_BLINK.as_millis();
-            let left = CURSOR_BLINK.as_millis() - since.as_millis() % CURSOR_BLINK.as_millis();
-            ctx.request_repaint_after(Duration::from_millis(left as u64));
-            phase.is_multiple_of(2)
-        };
-        let flash = self.bell_flash_until.is_some_and(|t| Instant::now() < t);
-        let scroll_to = self.scroll_to_row.take();
-        let drop_note = self.drag_hover.then(|| match &self.session {
-            Some(s) if self.is_connected() => format!("Drop the file to upload it to {}", s.name),
-            _ => "Connect to a board to upload a file".to_string(),
-        });
-        let renderer = Renderer {
-            machine: self.machine.as_ref(),
-            texture,
-            cell,
-            cols: self.screen.cols(),
-            blink_on,
-            glow: self.config.crt_glow,
-        };
-        let crt = (self.config.crt_scanlines, self.config.crt_vignette);
-        let pixel = scale;
-        let bg = renderer.colour(self.screen.background());
-        let screen = &self.screen;
-        let selection = &mut self.selection;
-        let dialog_free = self.dialog.is_none();
-        let native = self.machine.native_format();
-        let mut action = None;
-        let mut cursor_drawn = false;
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(bg))
-            .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing = Vec2::ZERO;
-                let total = screen.total_rows();
-                let cols = screen.cols();
-                // Both ways: 80 columns can be wider than the window.
-                let mut area = egui::ScrollArea::both()
-                    .auto_shrink([false, false])
-                    .stick_to_bottom(true);
-                if let Some(row) = scroll_to {
-                    // Put the row a third of the way down the view.
-                    let y = row as f32 * cell.y - ui.available_height() / 3.0;
-                    area = area.vertical_scroll_offset(y.max(0.0));
-                }
-                // A screen narrower than the window sits in the middle.
-                let mut pad = 0.0;
-                area.show_rows(ui, cell.y, total, |ui, range| {
-                    let size = vec2(cell.x * cols as f32, cell.y * range.len() as f32);
-                    pad = ((ui.available_width() - size.x) / 2.0).floor().max(0.0);
-                    let (rect, resp) = ui
-                        .horizontal(|ui| {
-                            ui.add_space(pad);
-                            ui.allocate_exact_size(size, Sense::click_and_drag())
-                        })
-                        .inner;
-                    let painter = ui.painter_at(rect);
-                    let to_point = |p: egui::Pos2| {
-                        Point::from_pixels(
-                            p.x - rect.min.x,
-                            p.y - rect.min.y,
-                            range.start,
-                            cell.x,
-                            cell.y,
-                            cols,
-                        )
-                    };
-                    // Mouse: drag selects, double-click selects a word,
-                    // a plain click clears.
-                    if resp.drag_started_by(egui::PointerButton::Primary)
-                        && let Some(origin) = ui.input(|i| i.pointer.press_origin())
-                    {
-                        let p = to_point(origin);
-                        *selection = Some(Selection::new(p, p));
-                    } else if resp.dragged_by(egui::PointerButton::Primary)
-                        && let (Some(sel), Some(pos)) =
-                            (selection.as_mut(), resp.interact_pointer_pos())
-                    {
-                        sel.head = to_point(pos);
-                    }
-                    if resp.double_clicked()
-                        && let Some(pos) = resp.interact_pointer_pos()
-                    {
-                        let p = to_point(pos);
-                        let col = ((pos.x - rect.min.x) / cell.x).floor().max(0.0) as usize;
-                        *selection = Selection::word_at(screen, p.row, col);
-                    } else if resp.clicked() {
-                        *selection = None;
-                    }
-                    let (crow, ccol) = screen.cursor();
-                    let highlight = Color32::from_rgba_unmultiplied(0xBB, 0x99, 0xFF, 110);
-                    for (i, r) in range.clone().enumerate() {
-                        let origin = rect.min + vec2(0.0, i as f32 * cell.y);
-                        if let Some(row) = screen.row(r) {
-                            renderer.draw_row(&painter, origin, row, bg);
-                        }
-                        if r == crow && cursor_on {
-                            cursor_drawn = true;
-                            let under = screen.row(r).and_then(|row| row.cells.get(ccol));
-                            renderer.draw_cursor(
-                                &painter,
-                                origin + vec2(ccol as f32 * cell.x, 0.0),
-                                under,
-                                bg,
-                            );
-                        }
-                        if let Some((a, b)) = selection.and_then(|s| s.span(r, cols)) {
-                            let sel_rect = egui::Rect::from_min_size(
-                                origin + vec2(a as f32 * cell.x, 0.0),
-                                vec2((b - a) as f32 * cell.x, cell.y),
-                            );
-                            painter.rect_filled(sel_rect, 0.0, highlight);
-                        }
-                    }
-                    let has = selection.is_some_and(|s| !s.is_empty());
-                    resp.context_menu(|ui| {
-                        if let Some(a) = select::menu_items(ui, has, dialog_free, native) {
-                            action = Some(a);
-                        }
-                    });
-                });
-                let whole = ui.max_rect();
-                // The CRT effects cover the machine's screen, not the window.
-                let tube = egui::Rect::from_min_size(
-                    whole.min + vec2(pad, 0.0),
-                    vec2(
-                        cell.x * screen.cols() as f32,
-                        cell.y * screen.height() as f32,
-                    ),
-                )
-                .intersect(whole);
-                if crt.0 {
-                    render::draw_scanlines(ui.painter(), tube, pixel);
-                }
-                if crt.1 {
-                    render::draw_vignette(ui.painter(), tube);
-                }
-                if flash {
-                    ui.painter()
-                        .rect_filled(whole, 0.0, Color32::from_white_alpha(70));
-                }
-                if let Some(note) = &drop_note {
-                    ui.painter()
-                        .rect_filled(whole, 0.0, Color32::from_black_alpha(170));
-                    ui.painter().text(
-                        whole.center(),
-                        egui::Align2::CENTER_CENTER,
-                        note,
-                        egui::FontId::proportional(20.0),
-                        Color32::WHITE,
-                    );
-                }
-            });
-        #[cfg(test)]
-        {
-            self.cursor_drawn = cursor_drawn;
-        }
-        #[cfg(not(test))]
-        let _ = cursor_drawn;
-        if let Some(a) = action {
-            self.selection_action(ctx, a);
-        }
-    }
 }
 
 impl eframe::App for App {
@@ -1416,7 +1085,7 @@ impl eframe::App for App {
         if dropped > self.screen_dropped {
             let rows = (dropped - self.screen_dropped) as usize;
             self.selection = self.selection.and_then(|s| s.shifted_up(rows));
-            if let Some(f) = &mut self.find {
+            if let Some(f) = &mut self.windows.find {
                 f.shift_up(rows);
             }
             self.scroll_to_row = self.scroll_to_row.and_then(|r| r.checked_sub(rows));
@@ -1457,14 +1126,7 @@ impl eframe::App for App {
         if self.is_connected() {
             self.step_login();
         }
-        let modal = self.show_book
-            || self.show_about
-            || self.show_settings
-            || self.import.is_some()
-            || self.prompt.is_some()
-            || self.dropped_file.is_some()
-            || self.failure.is_some()
-            || self.dial_setup.is_some();
+        let modal = self.windows.blocks_typing();
         // Full screen works everywhere; no machine uses F11.
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F11)) {
             self.toggle_fullscreen(ctx);
@@ -1472,12 +1134,12 @@ impl eframe::App for App {
         // Esc closes the find bar, and goes no further: egui takes the
         // focus off the find field on Esc before the bar sees the key, so
         // the terminal would otherwise send it to the board.
-        if self.find.is_some()
+        if self.windows.find.is_some()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
             self.close_find();
         }
-        if self.show_keys {
+        if self.windows.show_keys {
             self.keys_window(ctx);
         }
         if !modal && !ctx.wants_keyboard_input() {
@@ -1493,7 +1155,7 @@ impl eframe::App for App {
         if !full || self.transfer.is_some() || self.dial.is_some() {
             self.status_bar(ctx);
         }
-        if self.show_book {
+        if self.windows.show_book {
             self.address_book(ctx, texture.as_ref());
         }
         self.find_bar(ctx);
@@ -1507,10 +1169,10 @@ impl eframe::App for App {
         self.fullscreen_hint(ctx);
         self.update_question(ctx);
         self.update_window(ctx);
-        if self.show_about {
+        if self.windows.show_about {
             self.about(ctx);
         }
-        if self.show_settings {
+        if self.windows.show_settings {
             self.settings(ctx);
         }
         self.terminal(ctx, texture.as_ref());

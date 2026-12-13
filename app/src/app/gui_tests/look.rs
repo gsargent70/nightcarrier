@@ -8,7 +8,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
-use super::support::{Scratch, app_sized, click, click_button, press};
+use super::support::{Scratch, app, app_sized, click, click_button, press};
 use crate::app::App;
 
 /// Roles of the widgets a person reads or clicks.
@@ -150,7 +150,7 @@ fn all_problems(text_size: u16, size: egui::Vec2) -> Vec<String> {
     for menu in ["Terminal", "Edit", "View", "Transfer", "Buffer", "Help"] {
         out.extend(menu_problems(&mut h, menu));
     }
-    h.state_mut().show_book = true;
+    h.state_mut().windows.show_book = true;
     h.run_steps(3);
     out.extend(window_problems(&h, "Address Book"));
     click_button(&mut h, "New");
@@ -162,8 +162,8 @@ fn all_problems(text_size: u16, size: egui::Vec2) -> Vec<String> {
             .map(|p| format!("entry editor: {p}")),
     );
     h.state_mut().edit = None;
-    h.state_mut().show_book = false;
-    h.state_mut().show_settings = true;
+    h.state_mut().windows.show_book = false;
+    h.state_mut().windows.show_settings = true;
     h.run_steps(3);
     out.extend(window_problems(&h, "Settings"));
     out
@@ -193,7 +193,7 @@ fn a_small_window_still_fits() {
     // Settings' last control can be scrolled into view and used.
     let s = Scratch::new("small");
     let mut h = app_sized(&s.config_path(), egui::vec2(800.0, 600.0));
-    h.state_mut().show_settings = true;
+    h.state_mut().windows.show_settings = true;
     h.run_steps(3);
     let reset = h.get_by_label("Reset appearance");
     let screen = screen_rect(&h);
@@ -220,7 +220,7 @@ fn reset_appearance_keeps_everything_else() {
     let book_len = config.address_book.len();
     s.save(&config);
     let mut h = app_sized(&s.config_path(), egui::vec2(1100.0, 760.0));
-    h.state_mut().show_settings = true;
+    h.state_mut().windows.show_settings = true;
     h.run_steps(3);
     h.get_by_label("Reset appearance").scroll_to_me();
     h.run_steps(2);
@@ -240,4 +240,132 @@ fn reset_appearance_keeps_everything_else() {
     // And the window follows at once.
     h.run_steps(2);
     assert_eq!(h.ctx.theme(), egui::Theme::Dark);
+}
+
+/// Settings changed in the Settings window apply at once and are still
+/// there after a restart.
+#[test]
+fn settings_changes_survive_a_restart() {
+    let s = Scratch::new("persist");
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    for label in [
+        "Light",
+        "Larger",
+        "Scanlines",
+        "Ask where to save after a download",
+    ] {
+        h.get_by_label(label).scroll_to_me();
+        h.run_steps(2);
+        click(&mut h, label);
+    }
+    h.run_steps(2);
+    assert_eq!(h.ctx.theme(), egui::Theme::Light, "applies at once");
+    drop(h);
+    let mut h = app(&s.config_path());
+    h.run_steps(3);
+    let c = &h.state().config;
+    assert_eq!(c.theme, "light");
+    assert!(c.text_size > 100, "text size {}", c.text_size);
+    assert!(c.crt_scanlines);
+    assert!(c.prompt_after_receive);
+    assert_eq!(h.ctx.theme(), egui::Theme::Light);
+}
+
+/// Every character the interface's own text uses exists in egui's fonts
+/// (a missing one draws as a box, as "→" did in five hints). Scans the
+/// string literals in `app/src`, leaving out tests and comments.
+#[test]
+fn interface_text_has_every_glyph() {
+    let s = Scratch::new("glyphs");
+    let h = app(&s.config_path());
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![root.clone()];
+    let mut missing = std::collections::BTreeMap::<char, String>::new();
+    let mut checked = 0;
+    while let Some(p) = files.pop() {
+        if p.is_dir() {
+            if p.file_name().is_some_and(|n| n == "gui_tests") {
+                continue;
+            }
+            files.extend(std::fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
+            continue;
+        }
+        if p.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&p).unwrap();
+        // The code before any test module.
+        let code = text.split("#[cfg(test)]\nmod tests").next().unwrap();
+        for (c, line) in string_chars(code) {
+            checked += 1;
+            let font = egui::FontId::proportional(14.0);
+            if !h.ctx.fonts_mut(|f| f.has_glyph(&font, c)) {
+                missing
+                    .entry(c)
+                    .or_insert_with(|| format!("{}:{line}", p.display()));
+            }
+        }
+    }
+    assert!(checked > 20, "found only {checked} characters to check");
+    assert!(missing.is_empty(), "no glyph for: {missing:#?}");
+}
+
+/// The non-ASCII characters inside the string literals of Rust `code`,
+/// with their line numbers; comments and `'"'` char literals are skipped.
+fn string_chars(code: &str) -> Vec<(char, usize)> {
+    let mut out = Vec::new();
+    let mut line = 1;
+    let mut in_string = false;
+    let mut chars = code.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\n' {
+            line += 1;
+        }
+        if in_string {
+            match c {
+                '\\' => {
+                    // An escape: `\"` doesn't end the string.
+                    if chars.next() == Some('\n') {
+                        line += 1;
+                    }
+                }
+                '"' => in_string = false,
+                c if !c.is_ascii() => out.push((c, line)),
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => in_string = true,
+            '/' if chars.peek() == Some(&'/') => {
+                // A comment, to the end of the line.
+                for c in chars.by_ref() {
+                    if c == '\n' {
+                        line += 1;
+                        break;
+                    }
+                }
+            }
+            '\'' => {
+                // '"' and '\'' are chars, not strings.
+                let mut ahead = chars.clone();
+                if let (Some(a), Some(b)) = (ahead.next(), ahead.next())
+                    && (b == '\'' || (a == '\\' && ahead.next() == Some('\'')))
+                {
+                    chars = ahead;
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+#[test]
+fn string_chars_reads_whole_strings() {
+    let code = "let a = '\"'; // “x”\nlet b = \"é \\\" ü\n  → end\";\nlet c = 'ö';";
+    assert_eq!(string_chars(code), vec![('é', 2), ('ü', 2), ('→', 3)]);
 }

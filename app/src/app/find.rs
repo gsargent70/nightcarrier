@@ -128,18 +128,18 @@ fn step(count: usize, current: Option<usize>, dir: Direction) -> Option<usize> {
 impl App {
     /// Open the find bar (Alt+F), or put the cursor back in it.
     pub(super) fn open_find(&mut self) {
-        let find = self.find.get_or_insert_with(Find::default);
+        let find = self.windows.find.get_or_insert_with(Find::default);
         find.focus = true;
     }
 
     pub(super) fn close_find(&mut self) {
-        self.find = None;
+        self.windows.find = None;
     }
 
     /// Search again if the query changed, then show the next match `dir`.
     /// A new query starts at the newest match.
     pub(super) fn find_step(&mut self, dir: Option<Direction>) {
-        let Some(find) = &mut self.find else {
+        let Some(find) = &mut self.windows.find else {
             return;
         };
         let current = find.current.map(|i| find.matches[i]);
@@ -169,7 +169,7 @@ impl App {
 
     /// The find bar, above the terminal.
     pub(super) fn find_bar(&mut self, ctx: &egui::Context) {
-        let Some(find) = &mut self.find else {
+        let Some(find) = &mut self.windows.find else {
             return;
         };
         let mut go = None;

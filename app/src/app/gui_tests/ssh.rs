@@ -24,11 +24,11 @@ fn ssh_entry(name: &str, port: u16, user: &str) -> Entry {
 }
 
 fn asking_host_key(h: &Harness<'static, App>) -> bool {
-    matches!(h.state().prompt, Some(Prompt::HostKey { .. }))
+    matches!(h.state().windows.prompt, Some(Prompt::HostKey { .. }))
 }
 
 fn asking_login(h: &Harness<'static, App>) -> bool {
-    matches!(h.state().prompt, Some(Prompt::Login { .. }))
+    matches!(h.state().windows.prompt, Some(Prompt::Login { .. }))
 }
 
 /// The SSH login window's password field (the second text field).
@@ -116,7 +116,10 @@ fn a_wrong_password_can_be_retried_or_cancelled() {
     click(&mut h, "Trust and connect");
     log_in(&mut h, "wrong");
     wait_for(&mut h, 5.0, "the refusal", |h| {
-        matches!(h.state().prompt, Some(Prompt::Login { failed: true, .. }))
+        matches!(
+            h.state().windows.prompt,
+            Some(Prompt::Login { failed: true, .. })
+        )
     });
     h.run_steps(2);
     assert!(shows(&h, "That user name or password was refused."));
@@ -132,11 +135,11 @@ fn a_wrong_password_can_be_retried_or_cancelled() {
         h.state().session.is_none()
     });
     idle(&mut h, 0.3);
-    assert!(h.state().prompt.is_none());
+    assert!(h.state().windows.prompt.is_none());
     assert!(
-        h.state().failure.is_none(),
+        h.state().windows.failure.is_none(),
         "Cancel isn't a failed call: {:?}",
-        h.state().failure.as_ref().map(|f| &f.why)
+        h.state().windows.failure.as_ref().map(|f| &f.why)
     );
 }
 
@@ -158,7 +161,7 @@ fn not_trusting_the_host_key_just_hangs_up() {
         h.state().session.is_none()
     });
     idle(&mut h, 0.3);
-    assert!(h.state().failure.is_none(), "no failure notice");
+    assert!(h.state().windows.failure.is_none(), "no failure notice");
     assert!(
         h.state().config.ssh_host_keys.is_empty(),
         "the key isn't kept"
@@ -180,7 +183,7 @@ fn a_board_that_logs_in_itself_needs_no_password() {
     h.run_steps(2);
     click(&mut h, "Trust and connect");
     wait_welcome(&mut h);
-    assert!(h.state().prompt.is_none());
+    assert!(h.state().windows.prompt.is_none());
 }
 
 /// Hang up and call again several times: each call gets through.
@@ -292,17 +295,17 @@ fn the_connect_timeout_gives_up_but_never_mid_question() {
     let start = std::time::Instant::now();
     open_and_connect(&mut h, "Silent board");
     wait_for(&mut h, 15.0, "the failure notice", |h| {
-        h.state().failure.is_some()
+        h.state().windows.failure.is_some()
     });
     let took = start.elapsed().as_secs_f32();
     assert!((4.5..10.0).contains(&took), "gave up after {took:.1} s");
 
-    h.state_mut().failure = None;
+    h.state_mut().windows.failure = None;
     open_and_connect(&mut h, "SSH board");
     wait_for(&mut h, 5.0, "the host-key question", asking_host_key);
     super::support::idle(&mut h, 7.0);
     assert!(asking_host_key(&h), "the question timed out");
-    assert!(h.state().failure.is_none());
+    assert!(h.state().windows.failure.is_none());
     click(&mut h, "Trust and connect");
     log_in(&mut h, "secret");
     wait_welcome(&mut h);

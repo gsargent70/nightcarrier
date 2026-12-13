@@ -33,13 +33,13 @@ impl App {
         } else if std::mem::take(&mut self.zmodem_upload_wanted) {
             self.start_send(Kind::ZmodemSend, &path);
         } else {
-            self.dropped_file = Some(path);
+            self.windows.dropped_file = Some(path);
         }
     }
 
     /// Upload the dropped file with `kind` (`None` cancels).
     pub(super) fn send_dropped(&mut self, kind: Option<Kind>) {
-        let Some(path) = self.dropped_file.take() else {
+        let Some(path) = self.windows.dropped_file.take() else {
             return;
         };
         if let Some(kind) = kind {
@@ -69,7 +69,7 @@ impl App {
 
     /// "Upload with which protocol?" for a dropped file.
     pub(super) fn drop_window(&mut self, ctx: &egui::Context) {
-        let Some(path) = &self.dropped_file else {
+        let Some(path) = &self.windows.dropped_file else {
             return;
         };
         let name = path.file_name().map_or(path.display().to_string(), |n| {

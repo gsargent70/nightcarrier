@@ -15,8 +15,8 @@ impl App {
                         .add(egui::Button::new("Address Book…").shortcut_text("Alt+D"))
                         .clicked()
                     {
-                        self.failure = None;
-                        self.show_book = true;
+                        self.windows.failure = None;
+                        self.windows.show_book = true;
                         ui.close();
                     }
                     if ui
@@ -45,7 +45,7 @@ impl App {
                         .on_hover_text("Your notes on this board, to read and add to during a call")
                         .clicked()
                     {
-                        self.show_notes = true;
+                        self.windows.show_notes = true;
                         ui.close();
                     }
                     if self.machine.keymaps().len() > 1 {
@@ -66,7 +66,7 @@ impl App {
                     }
                     ui.separator();
                     if ui.button("Settings…").clicked() {
-                        self.show_settings = true;
+                        self.windows.show_settings = true;
                         ui.close();
                     }
                     ui.separator();
@@ -221,6 +221,14 @@ impl App {
                         self.choose_save_received(ctx);
                         ui.close();
                     }
+                    if ui
+                        .button("Open Download Folder")
+                        .on_hover_text(self.download_dir().display().to_string())
+                        .clicked()
+                    {
+                        self.open_folder(&self.download_dir());
+                        ui.close();
+                    }
                     let a = ui
                         .checkbox(
                             &mut self.config.prompt_after_receive,
@@ -292,7 +300,7 @@ impl App {
                         .button(format!("Keyboard: {}", self.machine.name()))
                         .clicked()
                     {
-                        self.show_keys = true;
+                        self.windows.show_keys = true;
                         ui.close();
                     }
                     if ui
@@ -304,7 +312,7 @@ impl App {
                         ui.close();
                     }
                     if ui.button("About NightCarrier").clicked() {
-                        self.show_about = true;
+                        self.windows.show_about = true;
                         ui.close();
                     }
                 });
@@ -325,7 +333,7 @@ impl App {
                     ui.separator();
                     ui.label(format!("Active: {}", self.active.len()))
                         .on_hover_text(
-                            "Bytes shown since the last connect: what Buffer → Stash copies",
+                            "Bytes shown since the last connect: what Buffer > Stash copies",
                         );
                     ui.separator();
                     ui.label(format!("Rx: {} | Tx: {}", self.rx, self.tx))
@@ -337,11 +345,11 @@ impl App {
                     if self.session.is_some() && self.call_entry_index().is_some() {
                         ui.separator();
                         if ui
-                            .selectable_label(self.show_notes, "Notes")
+                            .selectable_label(self.windows.show_notes, "Notes")
                             .on_hover_text("Your notes on this board")
                             .clicked()
                         {
-                            self.show_notes = !self.show_notes;
+                            self.windows.show_notes = !self.windows.show_notes;
                         }
                     }
                     ui.separator();
@@ -355,7 +363,7 @@ impl App {
     /// Help → Keyboard: the current machine's special keys. Not modal, so
     /// it can stay open while typing.
     pub(super) fn keys_window(&mut self, ctx: &egui::Context) {
-        let mut open = self.show_keys;
+        let mut open = self.windows.show_keys;
         egui::Window::new(format!("Keyboard: {}", self.machine.name()))
             .id(egui::Id::new("keys-window"))
             .open(&mut open)
@@ -377,11 +385,11 @@ impl App {
                         }
                     });
             });
-        self.show_keys = open;
+        self.windows.show_keys = open;
     }
 
     pub(super) fn about(&mut self, ctx: &egui::Context) {
-        let mut open = self.show_about;
+        let mut open = self.windows.show_about;
         egui::Window::new("About NightCarrier")
             .open(&mut open)
             .collapsible(false)
@@ -397,6 +405,6 @@ impl App {
                     "Built-in fonts from Unscii (public domain) and Bedstead (CC0).",
                 );
             });
-        self.show_about = open;
+        self.windows.show_about = open;
     }
 }

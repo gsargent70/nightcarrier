@@ -138,7 +138,8 @@ first machine profile. Private notes that must stay out of the repo are in
   user files (`docs/fuzzing.md`); a short run is part of `cargo test`.
 - `app`: egui GUI. `machines.rs` is the profile registry; `control.rs` is
   the test-control socket (feature `test-control`), and `app/control.rs`
-  answers its commands. `app.rs` holds the session and the frame loop;
+  answers its commands. `app.rs` holds the session and the frame loop; `app/terminal.rs` draws the
+  screen and handles the keyboard and full screen;
   `app/transfer.rs` the file transfers, `app/files.rs` the file dialogs,
   `app/menus.rs` the menu and status bars, `app/book.rs` and
   `app/settings.rs` their windows, `app/failure.rs` the failed-call notice,

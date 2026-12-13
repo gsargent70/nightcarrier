@@ -121,12 +121,12 @@ impl App {
             );
             return;
         }
-        self.import = Some(list);
+        self.windows.import = Some(list);
     }
 
     /// Add the chosen boards to the address book and close the window.
     pub(super) fn finish_import(&mut self) -> usize {
-        let Some(list) = self.import.take() else {
+        let Some(list) = self.windows.import.take() else {
             return 0;
         };
         let entries = list.entries();
@@ -146,7 +146,9 @@ impl App {
     }
 
     pub(super) fn import_window(&mut self, ctx: &egui::Context) {
-        let Some(list) = &mut self.import else { return };
+        let Some(list) = &mut self.windows.import else {
+            return;
+        };
         let mut open = true;
         let mut finish = false;
         let mut cancel = false;
@@ -241,7 +243,7 @@ impl App {
         if finish {
             self.finish_import();
         } else if cancel || !open {
-            self.import = None;
+            self.windows.import = None;
         }
     }
 }

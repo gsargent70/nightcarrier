@@ -25,6 +25,9 @@ pub(super) enum Line {
     /// Connected, or the board is asking something (an SSH host key or
     /// password), which means it answered.
     Connected,
+    /// Connected and a file transfer has started: a busy board never gets
+    /// that far, however soon it hangs up afterwards.
+    InUse,
 }
 
 /// What the queue wants done.
@@ -104,6 +107,7 @@ impl DialQueue {
                 Action::Dial(Box::new(self.boards[self.next].clone()))
             }
             Phase::Dialing { started, connected } => match line {
+                Line::InUse => Action::Answered(self.boards[self.next].name.clone()),
                 Line::Connected => {
                     let since = *connected.get_or_insert(now);
                     if now.duration_since(since) >= BUSY_WINDOW {
@@ -184,12 +188,12 @@ impl App {
         if let Some(t) = ticked.get_mut(self.selected) {
             *t = true;
         }
-        self.dial_setup = Some(DialSetup {
+        self.windows.dial_setup = Some(DialSetup {
             ticked,
             filter: String::new(),
         });
-        self.show_book = false;
-        self.failure = None;
+        self.windows.show_book = false;
+        self.windows.failure = None;
     }
 
     /// Start calling `boards` in turn.
@@ -201,8 +205,8 @@ impl App {
         else {
             return;
         };
-        self.dial_setup = None;
-        self.show_book = false;
+        self.windows.dial_setup = None;
+        self.windows.show_book = false;
         self.connect(ctx, first);
         self.status = queue.status(Instant::now());
         self.dial = Some(queue);
@@ -216,7 +220,9 @@ impl App {
     fn dial_line(&self) -> Line {
         if self.session.is_none() {
             Line::Idle
-        } else if self.is_connected() || self.prompt.is_some() {
+        } else if self.is_connected() && self.transfer.is_some() {
+            Line::InUse
+        } else if self.is_connected() || self.windows.prompt.is_some() {
             Line::Connected
         } else {
             Line::Connecting
@@ -254,18 +260,20 @@ impl App {
                 if self.session.is_some() {
                     self.disconnect("");
                 }
-                self.failure = None;
+                self.windows.failure = None;
                 self.status = if rounds == 1 {
                     "Dial queue: no board answered.".to_string()
                 } else {
                     format!("Dial queue: no board answered in {rounds} tries each.")
                 };
+                // Said where the user is, as the good news is.
+                self.notify("No board answered".into(), self.status.clone());
                 return;
             }
         }
         if let Some(queue) = &self.dial {
             // The queue deals with failed calls itself.
-            self.failure = None;
+            self.windows.failure = None;
             if self.dial_line() != Line::Connected {
                 self.status = queue.status(now);
             }
@@ -275,7 +283,7 @@ impl App {
 
     /// Terminal → Dial queue…: pick the boards.
     pub(super) fn dial_window(&mut self, ctx: &egui::Context) {
-        let Some(setup) = &mut self.dial_setup else {
+        let Some(setup) = &mut self.windows.dial_setup else {
             return;
         };
         let book = &self.config.address_book;
@@ -386,9 +394,9 @@ impl App {
             self.save_config();
             self.start_dial(ctx, boards);
         } else if cancel || !open {
-            self.dial_setup = None;
+            self.windows.dial_setup = None;
             self.save_config();
-            self.show_book = true;
+            self.windows.show_book = true;
         }
     }
 }
@@ -467,6 +475,19 @@ mod tests {
             q.step(t2 + BUSY_WINDOW, Line::Connected),
             Action::Answered("Board 1".into())
         );
+    }
+
+    /// A transfer starting means the board answered, even if it hangs up
+    /// within the busy window afterwards (a short session, not a busy
+    /// signal).
+    #[test]
+    fn a_transfer_means_the_board_answered() {
+        let t = Instant::now();
+        let (mut q, _) =
+            DialQueue::start(boards(2), 2, Duration::ZERO, Duration::from_secs(30), t).unwrap();
+        assert_eq!(q.step(t, Line::Connected), Action::None);
+        let t2 = t + Duration::from_secs(2);
+        assert_eq!(q.step(t2, Line::InUse), Action::Answered("Board 0".into()));
     }
 
     #[test]

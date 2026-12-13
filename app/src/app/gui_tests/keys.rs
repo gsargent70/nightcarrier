@@ -45,7 +45,10 @@ fn alt_d_and_alt_h_stay_out_of_the_board() {
         s.save(&config);
         let mut h = app(&s.config_path());
         call(&mut h, "Test board", greeting);
-        assert!(!h.state().show_book, "Connect closes the address book");
+        assert!(
+            !h.state().windows.show_book,
+            "Connect closes the address book"
+        );
 
         // Something typed does reach the board (so the check below means
         // something).
@@ -56,9 +59,12 @@ fn alt_d_and_alt_h_stay_out_of_the_board() {
         board.clear();
 
         press(&mut h, Modifiers::ALT, Key::D);
-        assert!(h.state().show_book, "{machine}: Alt+D opens the book");
+        assert!(
+            h.state().windows.show_book,
+            "{machine}: Alt+D opens the book"
+        );
         press(&mut h, Modifiers::NONE, Key::Escape);
-        h.state_mut().show_book = false;
+        h.state_mut().windows.show_book = false;
         h.step();
         press(&mut h, Modifiers::ALT, Key::H);
         wait_for(&mut h, 2.0, "the hang-up", |h| !h.state().is_connected());

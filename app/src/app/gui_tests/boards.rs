@@ -49,7 +49,7 @@ fn failed_calls_explain_and_offer_the_way_on() {
         let mut h = app(&s.config_path());
         quick_connect(&mut h, host, port);
         wait_for(&mut h, 10.0, "the failure notice", |h| {
-            h.state().failure.is_some()
+            h.state().windows.failure.is_some()
         });
         h.run_steps(2);
         assert!(shows(&h, &format!("Couldn't connect to {host}")), "{host}");
@@ -59,12 +59,12 @@ fn failed_calls_explain_and_offer_the_way_on() {
         click(&mut h, "Try again");
         assert_eq!(h.state().calls_made, calls + 1, "Try again calls again");
         wait_for(&mut h, 10.0, "the second failure", |h| {
-            h.state().failure.is_some()
+            h.state().windows.failure.is_some()
         });
         h.run_steps(2);
         click(&mut h, "Address Book…");
-        assert!(h.state().failure.is_none());
-        assert!(h.state().show_book, "Address Book… opens the book");
+        assert!(h.state().windows.failure.is_none());
+        assert!(h.state().windows.show_book, "Address Book… opens the book");
     }
 }
 
@@ -87,7 +87,7 @@ fn keep_trying_redials_until_the_board_answers() {
     click_button(&mut h, "Late board");
     h.get_all_by_label("Connect").next().unwrap().click();
     wait_for(&mut h, 5.0, "the failure notice", |h| {
-        h.state().failure.is_some()
+        h.state().windows.failure.is_some()
     });
     h.run_steps(2);
     click(&mut h, "Keep trying");
@@ -325,4 +325,34 @@ fn f11_hides_the_bars_and_keeps_typing() {
         h.run_steps(2);
         assert!(shows(&h, "Help"), "{machine}: the bars come back");
     }
+}
+
+/// When no board answers, the queue says so in the status bar and, in the
+/// background, in a notification, as it does for an answer.
+#[test]
+fn a_dial_queue_that_gives_up_says_so() {
+    let s = Scratch::new("dialgiveup");
+    let mut config = s.config();
+    config.dial_rounds = 1;
+    config.address_book = vec![nightcarrier_book::Entry::new(
+        "Down board",
+        "127.0.0.1",
+        FakeBoard::closed_port(),
+    )];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    set_focused(&mut h, false);
+    let ctx = h.ctx.clone();
+    h.state_mut().start_dial(&ctx, config.address_book.clone());
+    wait_for(&mut h, 10.0, "the queue to give up", |h| {
+        h.state().dial.is_none()
+    });
+    assert_eq!(h.state().status, "Dial queue: no board answered.");
+    let shown = notifications();
+    assert!(
+        shown
+            .iter()
+            .any(|(t, b)| t == "No board answered" && b.contains("no board answered")),
+        "{shown:?}"
+    );
 }

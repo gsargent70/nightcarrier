@@ -17,7 +17,7 @@ impl App {
     /// The notes window, while open. Not modal, so the terminal keeps
     /// working beside it.
     pub(super) fn notes_window(&mut self, ctx: &egui::Context) {
-        if !self.show_notes {
+        if !self.windows.show_notes {
             return;
         }
         let index = self.call_entry_index();
@@ -48,13 +48,13 @@ impl App {
                 None => {
                     ui.label(
                         "This board isn't in the address book. Add it there \
-                         (Address Book → New) to keep notes on it.",
+                         (Address Book > New) to keep notes on it.",
                     );
                 }
             });
         let quitting = ctx.input(|i| i.viewport().close_requested());
         if !open {
-            self.show_notes = false;
+            self.windows.show_notes = false;
         }
         if self.notes_dirty && (lost_focus || !open || quitting) {
             self.notes_dirty = false;

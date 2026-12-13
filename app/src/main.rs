@@ -23,6 +23,7 @@ mod keys;
 mod machines;
 mod net;
 mod notify;
+mod open_folder;
 mod paste;
 mod probe;
 mod render;

@@ -13,7 +13,7 @@ const MAX_LINE_DELAY: u32 = 3000;
 
 impl App {
     pub(super) fn settings(&mut self, ctx: &egui::Context) {
-        let mut open = self.show_settings;
+        let mut open = self.windows.show_settings;
         let mut changed = false;
         let mut pick_font = None;
         let mut pick_dir = false;
@@ -79,7 +79,7 @@ impl App {
         if pick_log_dir {
             self.open_dialog(ctx, Purpose::PickLogDir);
         }
-        self.show_settings = open;
+        self.windows.show_settings = open;
         if !open {
             self.settings_machine = None; // next time, start at the current one
         }
@@ -224,15 +224,20 @@ impl App {
             )
             .on_hover_text(
                 "One file per session, named after the board and the time (UTC). \
-                 Replay it with Buffer → Load… and Replay.",
+                 Replay it with Buffer > Load… and Replay.",
             )
             .changed();
         ui.end_row();
         ui.label("Log folder");
         ui.horizontal(|ui| {
-            ui.label(self.log_dir().display().to_string());
+            let dir = self.log_dir();
+            ui.label(short_path(&dir, 40))
+                .on_hover_text(dir.display().to_string());
             if ui.button("Choose…").clicked() {
                 *pick_dir = true;
+            }
+            if ui.button("Open").clicked() {
+                self.open_folder(&dir);
             }
             if self.config.log_dir.is_some() && ui.button("Use default").clicked() {
                 self.config.log_dir = None;
@@ -469,11 +474,15 @@ impl App {
         ui.horizontal(|ui| {
             let dir = self.download_dir();
             ui.label(short_path(&dir, 40)).on_hover_text(format!(
-                "Zmodem downloads are saved here, never overwriting a file:\n{}",
+                "Zmodem, Ymodem and Multi-Punter downloads are saved here, never \
+                 overwriting a file:\n{}",
                 dir.display()
             ));
             if ui.button("Choose…").clicked() {
                 *pick_dir = true;
+            }
+            if ui.button("Open").clicked() {
+                self.open_folder(&dir);
             }
             if self.config.download_dir.is_some() && ui.button("Use Downloads").clicked() {
                 self.config.download_dir = None;

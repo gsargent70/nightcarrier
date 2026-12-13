@@ -39,6 +39,10 @@ You need: NightCarrier and a board or two (no account needed).
 - [ ] **4.** Covered window (NVIDIA + Wayland): start a large download and
       cover NightCarrier with another window: the download keeps going.
       (TERM-20, #18, v1.0.3)
+- [ ] **27.** Transfer → Open Download Folder, and **Open** beside the
+      download and log folders in Settings: your file manager opens on
+      that folder (also on Windows and the Mac when you're there). Tests
+      can't open a real file manager. (SET-18, #37, unreleased)
 
 ### At this PC: calling real boards for each machine
 

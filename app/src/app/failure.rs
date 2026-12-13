@@ -41,7 +41,9 @@ pub(super) fn explain(why: &str, host: &str, port: u16) -> String {
 impl App {
     /// The notice, while there is one.
     pub(super) fn failure_window(&mut self, ctx: &egui::Context) {
-        let Some(f) = &self.failure else { return };
+        let Some(f) = &self.windows.failure else {
+            return;
+        };
         let (name, host, port) = (f.entry.name.clone(), f.entry.address.clone(), f.entry.port);
         let text = explain(&f.why, &host, port);
         let detail = format!("{host}:{port} · {}", f.why);
@@ -76,25 +78,25 @@ impl App {
                         action = Some(false);
                     }
                     if ui.button("Close").clicked() {
-                        self.failure = None;
+                        self.windows.failure = None;
                     }
                 });
             });
         if !open {
-            self.failure = None;
+            self.windows.failure = None;
         }
-        if keep_trying && let Some(f) = self.failure.take() {
+        if keep_trying && let Some(f) = self.windows.failure.take() {
             self.start_dial(ctx, vec![f.entry]);
         }
         match action {
             Some(true) => {
-                if let Some(f) = self.failure.take() {
+                if let Some(f) = self.windows.failure.take() {
                     self.connect(ctx, f.entry);
                 }
             }
             Some(false) => {
-                self.failure = None;
-                self.show_book = true;
+                self.windows.failure = None;
+                self.windows.show_book = true;
             }
             None => {}
         }

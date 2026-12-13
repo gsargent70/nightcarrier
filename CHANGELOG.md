@@ -19,6 +19,19 @@ All notable changes to NightCarrier. Versions follow
   signature, and the new version takes the old one's place when
   NightCarrier quits (**Restart Now** does it at once). Release files now
   come with minisign signatures (`.minisig`).
+- **Transfer → Open Download Folder**, and an **Open** button beside the
+  download and log folders in Settings, show them in your file manager.
+  After a batch download (ZMODEM, YMODEM, Multi-Punter), the "Download
+  finished" notice says where the files went.
+- The dial queue no longer calls a board again when it sent you a file
+  and hung up within 10 seconds (that's an answer, not a busy board), and
+  a desktop notification now says when no board answered.
+- In the Light theme, the address book's "Answers" and "No answer" text,
+  and warning and error messages, are darker and easier to read.
+- Five hints showed a box instead of an arrow (such as "Terminal →
+  Settings → Macros"); they use ">" now, as the menus' own fonts lack the
+  arrow.
+
 - Right-clicking an art file (`.ans`, `.seq`, `.vdt`, `.ata` and their
   kin) in the file manager now offers **Open with NightCarrier**: the
   packages register the art file types.

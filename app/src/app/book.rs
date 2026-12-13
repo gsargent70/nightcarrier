@@ -9,10 +9,6 @@ const BOOK_LIST_WIDTH: f32 = 230.0;
 const BOOK_LIST_MIN: f32 = 180.0;
 const BOOK_LIST_MAX: f32 = 520.0;
 
-/// Status-dot colours: the board answers, or doesn't.
-const STATUS_UP: Color32 = Color32::from_rgb(0x50, 0xC8, 0x78);
-const STATUS_DOWN: Color32 = Color32::from_rgb(0xE0, 0x60, 0x60);
-
 /// An entry being edited (a copy; the book changes only on Save).
 pub(super) struct EditState {
     /// `None` = a new entry.
@@ -184,17 +180,20 @@ impl App {
 
     /// One board's status, as `(colour, text)` for the list and details.
     pub(super) fn status_text(&self, e: &Entry) -> Option<(Color32, String)> {
+        let visuals = &self.ctx.style().visuals;
         Some(match self.probe.status(&e.address, e.port)? {
             BoardStatus::Checking => (Color32::GRAY, "Checking…".into()),
-            BoardStatus::Answers(ms) => (STATUS_UP, format!("Answers ({ms} ms)")),
-            BoardStatus::NoAnswer(why) => (STATUS_DOWN, format!("No answer ({why})")),
+            BoardStatus::Answers(ms) => (crate::theme::good(visuals), format!("Answers ({ms} ms)")),
+            BoardStatus::NoAnswer(why) => {
+                (crate::theme::bad(visuals), format!("No answer ({why})"))
+            }
         })
     }
 
     // ------------------------------------------------------------- UI
 
     pub(super) fn address_book(&mut self, ctx: &egui::Context, texture: Option<&TextureHandle>) {
-        let mut open = self.show_book;
+        let mut open = self.windows.show_book;
         let mut connect_to = None;
         let mut book_dialog = None;
         let mut check = None;
@@ -222,7 +221,7 @@ impl App {
                     .width_range(BOOK_LIST_MIN..=BOOK_LIST_MAX)
                     .show_inside(ui, |ui| {
                         ui.add_enabled_ui(
-                            !editing && self.confirm.is_none() && self.import.is_none(),
+                            !editing && self.confirm.is_none() && self.windows.import.is_none(),
                             |ui| {
                                 self.book_list(
                                     ui,
@@ -258,7 +257,7 @@ impl App {
             open = true;
             self.confirm = Some(Confirm::UnsavedEdits);
         }
-        self.show_book = open;
+        self.windows.show_book = open;
         self.confirm_dialog(ctx);
         if let Some(purpose) = book_dialog {
             self.open_dialog(ctx, purpose);
@@ -270,7 +269,7 @@ impl App {
             self.open_dial_setup();
         }
         if let Some(e) = connect_to {
-            self.show_book = false;
+            self.windows.show_book = false;
             self.connect(ctx, e);
         }
     }
@@ -709,7 +708,7 @@ impl App {
                             .desired_width(260.0),
                     )
                     .on_hover_text(
-                        "Just for you. Also open while connected: Terminal → Board notes…",
+                        "Just for you. Also open while connected: Terminal > Board notes…",
                     );
                     ui.end_row();
                     ui.label("Machine");
@@ -803,7 +802,7 @@ impl App {
         });
         ui.separator();
         if let Some(err) = self.edit.as_ref().and_then(|e| e.error.clone()) {
-            ui.colored_label(Color32::from_rgb(0xE0, 0x60, 0x60), err);
+            ui.colored_label(crate::theme::bad(ui.visuals()), err);
         }
         ui.horizontal(|ui| {
             save = crate::theme::primary(ui, true, "Save").clicked();
@@ -868,12 +867,12 @@ impl App {
             (Confirm::Delete(i), "Delete") => self.delete_entry(i),
             (Confirm::UnsavedEdits, "Save") => {
                 if self.save_draft().is_ok() {
-                    self.show_book = false;
+                    self.windows.show_book = false;
                 }
             }
             (Confirm::UnsavedEdits, "Discard") => {
                 self.edit = None;
-                self.show_book = false;
+                self.windows.show_book = false;
             }
             _ => {} // Cancel
         }

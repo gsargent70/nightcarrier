@@ -244,6 +244,14 @@ impl App {
         self.finish_transfer(t);
     }
 
+    /// Open a folder in the file manager, saying so in the status bar if
+    /// it can't.
+    pub(super) fn open_folder(&mut self, dir: &std::path::Path) {
+        if let Err(why) = crate::open_folder::open(dir) {
+            self.status = why;
+        }
+    }
+
     /// A transfer has finished: report it, keep a received file.
     pub(super) fn finish_transfer(&mut self, t: Transfer) {
         self.status = t.progress_text();
@@ -257,16 +265,23 @@ impl App {
             self.drain_until = Some(Instant::now() + DRAIN_AFTER_ABORT);
         }
         let kind = t.kind();
-        if kind.is_receive() && t.status() == &Status::Complete && self.config.notify_downloads {
-            self.notify("Download finished".into(), t.progress_text());
-        }
-        if matches!(
+        let batch = matches!(
             kind,
             Kind::ZmodemReceive
                 | Kind::MultiPunterReceive
                 | Kind::YmodemReceive
                 | Kind::YmodemGReceive
-        ) {
+        );
+        if kind.is_receive() && t.status() == &Status::Complete && self.config.notify_downloads {
+            // A batch says where its files went.
+            let body = if batch {
+                self.zmodem_summary(&t)
+            } else {
+                t.progress_text()
+            };
+            self.notify("Download finished".into(), body);
+        }
+        if batch {
             // Files were saved as they arrived (save_zmodem_files,
             // save_punter_files).
             self.status = self.zmodem_summary(&t);
