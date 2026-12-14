@@ -37,7 +37,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
-| IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33. **Decided 2026-12-14:** follows the desktop by default (Settings can say Reduce or Full); the bell shows a bell symbol in the status bar instead of the flash, and flashing text and the cursor stay steady |
 | IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy). **Decided 2026-12-14:** new lines from the board are read out as they arrive, the whole screen can be read on request, and every control has a name |
 | IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
@@ -45,6 +44,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
 | IDEA-60 | SyncTERM's code-page fonts (CTerm fonts 0–31: Cyrillic, Greek, Eastern European and others), built from the public-domain Unscii font by matching each byte of a code page to its character | From TERM-23 (#46). Today a board that picks one gets the PC font. Mainly for non-English boards; check Unscii covers every character of each code page |
 | IDEA-61 | Your own font files for SyncTERM's Amiga scene fonts (CTerm 37 P0T NOoDLE, 38 mO'sOul, 39 MicroKnight Plus, 41 MicroKnight), chosen in Settings like the Amiga font | From TERM-23 (#46). Nothing bundled: their licences are unchecked, and copies in other terminals' source can't be used (clean room). Without a file, the PC font as now |
+| IDEA-62 | Follow Windows' own **Show animations** setting for reduced motion | From TERM-25. Reading it needs `SystemParametersInfoW`, an `unsafe` call the app forbids (`#![forbid(unsafe_code)]`); needs a safe crate that wraps it, or the user's OK for one small exception. Until then Windows users choose Reduce in Settings |
 
 ---
 
@@ -149,6 +149,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-22 | Bigger ANSI screens per entry: **Screen size** in the editor (80×25, 80×30, 80×43, 80×50, 80×60, 132×25, 132×37, 132×52), told to the board through Telnet NAWS, the SSH terminal request and cursor-position reports | M | Done (unreleased, #45) | Was IDEA-41. The Amiga flavour stays 80×25 |
 | TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Done (unreleased, #46) | Was IDEA-42. The code-page fonts (IDEA-60), MicroKnight, mO'sOul and P0T NOoDLE (IDEA-61) aren't included; ANSI music is MACH-21 |
 | TERM-24 | A **System** theme that follows the desktop's light or dark setting, live; the default for new settings | S | Done (unreleased, #47) | Was IDEA-33. On Linux the desktop portal's `color-scheme` over D-Bus (winit never asks under Wayland), elsewhere the window toolkit's report; then Dark. **Decided 2026-12-14:** new installs start on System, saved Dark or Light stays |
+| TERM-25 | Reduced motion: Settings → Display → **Motion** (Follow desktop, Reduce, Full). Reduced, flashing text and the cursor stay steady, egui doesn't animate, and the bell shows **🔔 Bell** in the status bar for 2 s instead of the flash (the status bar comes back in full screen) | S | Doing | Was IDEA-51. Linux: the portal's `reduced-motion`, GNOME's `enable-animations` or KDE's `AnimationDurationFactor`, live; the Mac: `defaults read com.apple.universalaccess reduceMotion` every 5 s; Windows: Settings only (IDEA-62) |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -257,8 +258,8 @@ items inside a wave can come in any order.
    132-column ANSI screens, told to the board through NAWS), TERM-23 (was IDEA-42: SyncTERM's
    CTerm extensions: fonts by escape sequence and the rest). Each checked
    against a local Synchronet or a fake board, never a public login.
-3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with IDEA-51
-   (reduced motion, plus a Settings choice), IDEA-52 (screen reader
+3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
+   (was IDEA-51: reduced motion, plus a Settings choice), IDEA-52 (screen reader
    through AccessKit), IDEA-47 (character palette), TERM-09 (view buffer
    window), IDEA-53 (portable mode for the Windows zip).
 4. **v1.4, sound:** one audio library first (it must not stop the app

@@ -48,8 +48,9 @@ minisign-verify = "0.2"
 [target.'cfg(windows)'.dependencies]
 eframe = { version = "0.33.3", features = ["wgpu"] }
 
-# The System theme (TERM-24): the desktop portal's appearance settings over
-# D-Bus. The same zbus the keyring and the screen-reader bridge use.
+# The System theme and reduced motion (TERM-24, TERM-25): the desktop
+# portal's settings over D-Bus. The same zbus the keyring and the
+# screen-reader bridge use.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 

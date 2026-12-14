@@ -167,10 +167,13 @@ first machine profile. Private notes that must stay out of the repo are in
   `websocket::test_board::front`, chainable after a TLS front) and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
   the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys, TLS certificates and
   logins. SSH tests run against an in-process russh server.
-  `desktop.rs` follows the desktop's light or dark setting (TERM-24): on
-  Linux the portal's `color-scheme` over zbus, in a thread started only
-  by `App::new` (tests set it by hand); its test serves a fake portal on
-  a private `dbus-daemon`.
+  `desktop.rs` follows the desktop's light or dark setting (TERM-24) and
+  reduced motion (TERM-25): on Linux the portal's settings over zbus
+  (`color-scheme`, `reduced-motion`, GNOME's `enable-animations`, KDE's
+  `AnimationDurationFactor`), on the Mac `defaults read`, on Windows
+  nothing (the app forbids `unsafe`); in a thread started only by
+  `App::new` (tests set it by hand). Its test serves a fake portal on a
+  private `dbus-daemon`. `App::motion_reduced` is the per-frame answer.
   `watch.rs` matches board output (auto-login prompts, notification
   words); `app/login.rs` runs auto-login and macros; `secrets.rs` keeps
   passwords in the desktop keyring (never write to the user's real keyring

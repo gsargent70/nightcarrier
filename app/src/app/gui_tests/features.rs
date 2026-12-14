@@ -44,7 +44,10 @@ pub(super) fn copied(h: &Harness<'static, App>) -> Option<String> {
         })
 }
 
-fn board_with(machine: &str, greeting: &[u8]) -> (Scratch, FakeBoard, nightcarrier_book::Config) {
+pub(super) fn board_with(
+    machine: &str,
+    greeting: &[u8],
+) -> (Scratch, FakeBoard, nightcarrier_book::Config) {
     let s = Scratch::new(machine);
     let board = FakeBoard::start(Behaviour::Answer(greeting.to_vec()));
     let mut config = s.config();

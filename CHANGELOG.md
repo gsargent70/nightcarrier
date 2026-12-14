@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Reduced motion:** when your desktop asks for less motion, or you
+  choose Settings → Display → Motion → Reduce, flashing text and the
+  cursor stay steady, windows don't animate, and the bell shows a bell
+  in the status bar instead of flashing the screen.
+
 - **System theme:** Settings → Display → Theme can follow your desktop's
   light or dark setting, and changes with it straight away. New
   installations start on it; a theme you already chose stays.

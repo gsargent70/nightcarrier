@@ -657,6 +657,11 @@ pub struct Config {
     /// (TERM-12).
     #[serde(default = "bell_default")]
     pub bell: String,
+    /// Motion (TERM-25): "system" follows the desktop's reduced-motion
+    /// setting, "reduce" keeps flashing text, the cursor and the bell
+    /// steady, "full" never does.
+    #[serde(default = "motion_default", skip_serializing_if = "is_motion_default")]
+    pub motion: String,
     /// Save every session's received bytes to a file (EDIT-08).
     #[serde(default, skip_serializing_if = "is_false")]
     pub log_sessions: bool,
@@ -793,6 +798,14 @@ fn theme_default() -> String {
     "dark".into()
 }
 
+fn motion_default() -> String {
+    "system".into()
+}
+
+fn is_motion_default(m: &str) -> bool {
+    m == "system"
+}
+
 fn bell_default() -> String {
     "flash".into()
 }
@@ -853,6 +866,7 @@ impl Default for Config {
             window_maximized: false,
             cursor_blink: true,
             bell: bell_default(),
+            motion: motion_default(),
             log_sessions: false,
             log_dir: None,
             address_book: default_book(),
@@ -1044,6 +1058,19 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Motion follows the desktop unless chosen (TERM-25), and the
+    /// default isn't written out.
+    #[test]
+    fn motion_defaults() {
+        let old: Config = serde_json::from_str(r#"{"version":1}"#).unwrap();
+        assert_eq!(old.motion, "system");
+        assert!(!serde_json::to_string(&old).unwrap().contains("motion"));
+        let mut c = old;
+        c.motion = "reduce".into();
+        let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.motion, "reduce");
+    }
 
     /// New settings follow the desktop's theme (TERM-24); a saved Dark or
     /// Light stays, and a file from before themes keeps the old Dark.

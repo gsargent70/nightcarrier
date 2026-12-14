@@ -676,10 +676,12 @@ address book and keyboard choices.
 **Theme** is **System** (the default), Dark or Light, both looks in the
 logo's colours. System follows your desktop's light or dark setting and
 changes with it while NightCarrier is open; on a desktop that doesn't say,
-it's Dark. Settings saved by an older version keep the theme they had. **Text size** makes menus and windows Large or
-Larger; the terminal has its own **Scale**. The terminal itself always
+it's Dark. Settings saved by an older version keep the theme they had.
+**Text size** makes menus and windows Large or Larger; the terminal has
+its own **Scale**. The terminal itself always
 uses the machine's own colours. **Reset appearance** puts the theme, text
-size, scales, CRT look, modem speed, cursor and bell back as they started,
+size, scales, CRT look, modem speed, cursor, bell and motion back as they
+started,
 and keeps everything else (address book, folders, transfers, macros,
 fonts).
 
@@ -716,6 +718,18 @@ afterwards.
 Viewdata has none), the screen flashes. If NightCarrier is in the
 background, the taskbar asks for attention too. NightCarrier doesn't play
 a sound. Choose **Off** to ignore the bell.
+
+**Motion**: **Follow desktop** (the default) keeps things still when your
+desktop asks for reduced motion; **Reduce** always does, and **Full**
+never does. With reduced motion, flashing and blinking text (ANSI blink,
+Viewdata and Commodore flashing) stays lit, the cursor doesn't blink,
+windows and menus don't animate, and the bell shows **🔔 Bell** in the
+status bar for two seconds instead of flashing the screen (in full
+screen, the status bar comes back while it shows). On Linux NightCarrier
+follows the desktop's reduced-motion or animations setting (GNOME, KDE
+and others through the desktop portal) as it changes, and on the Mac
+**Accessibility → Display → Reduce motion**. On Windows, choose
+**Reduce** here: NightCarrier can't read Windows' own setting yet.
 
 **Session logs**: turn on **Save everything each board sends to a file** to
 keep a log of every session. Each log is named after the board and the time

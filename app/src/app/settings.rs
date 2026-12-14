@@ -159,8 +159,9 @@ impl App {
                 (
                     "flash",
                     "Flash the screen",
-                    "When the board rings the bell, the screen flashes; in the \
-                     background, the taskbar asks for attention",
+                    "When the board rings the bell, the screen flashes (with reduced \
+                     motion, a bell shows in the status bar); in the background, \
+                     the taskbar asks for attention",
                 ),
                 ("off", "Off", "Ignore the bell"),
             ] {
@@ -171,11 +172,35 @@ impl App {
             }
         });
         ui.end_row();
+        ui.label("Motion");
+        ui.horizontal(|ui| {
+            for (value, label, tip) in [
+                (
+                    "system",
+                    "Follow desktop",
+                    "Keep things still when your desktop asks for reduced motion",
+                ),
+                (
+                    "reduce",
+                    "Reduce",
+                    "Flashing text and the cursor stay steady, the bell shows a \
+                     symbol in the status bar instead of flashing the screen, and \
+                     windows don't animate",
+                ),
+                ("full", "Full", "Flashing, blinking and animations as usual"),
+            ] {
+                changed |= ui
+                    .radio_value(&mut self.config.motion, value.to_string(), label)
+                    .on_hover_text(tip)
+                    .changed();
+            }
+        });
+        ui.end_row();
         ui.label("");
         if ui
             .button("Reset appearance")
             .on_hover_text(
-                "Theme, text size, scales, CRT look, modem speed, cursor and bell. \
+                "Theme, text size, scales, CRT look, modem speed, cursor, bell and motion. \
                  Keeps the address book, folders, transfers, macros and fonts.",
             )
             .clicked()
@@ -561,6 +586,7 @@ impl App {
         self.config.crt_glow = d.crt_glow;
         self.config.crt_vignette = d.crt_vignette;
         self.config.bell = d.bell;
+        self.config.motion = d.motion;
         self.config.log_sessions = d.log_sessions;
         self.config.log_dir = d.log_dir;
         self.config.notify_downloads = d.notify_downloads;
@@ -710,6 +736,7 @@ fn reset_appearance(config: &mut Config) {
     config.baud = d.baud;
     config.cursor_blink = d.cursor_blink;
     config.bell = d.bell;
+    config.motion = d.motion;
 }
 
 /// A titled settings section: heading, rule, and a two-column grid whose

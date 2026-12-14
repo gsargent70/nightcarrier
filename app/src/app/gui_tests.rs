@@ -11,6 +11,7 @@ mod features;
 mod keyring;
 mod keys;
 mod look;
+mod motion;
 mod screens;
 mod ssh;
 mod tls;

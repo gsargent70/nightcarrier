@@ -341,6 +341,13 @@ impl App {
                             .x;
                         ui.available_width() >= w + MESSAGE + 3.0 * ui.spacing().item_spacing.x
                     };
+                    // The bell, with reduced motion (TERM-25): first, so
+                    // it always fits.
+                    if self.bell_symbol_shown() {
+                        ui.label(egui::RichText::new("🔔 Bell").strong())
+                            .on_hover_text("The board rang the bell");
+                        ui.separator();
+                    }
                     let g = self.machine.geometry();
                     ui.label(format!("{} {}:{}", self.machine.name(), g.cols, g.rows));
                     if let Some(t) = self.online_for() {

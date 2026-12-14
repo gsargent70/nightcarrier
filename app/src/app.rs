@@ -261,6 +261,12 @@ pub struct App {
     applied_theme: Option<egui::Theme>,
     /// What the desktop says about its look (TERM-24).
     desktop: crate::desktop::Desktop,
+    /// Keep flashing, blinking and animations down this frame (TERM-25).
+    motion_reduced: bool,
+    /// The motion last applied to egui's own animations.
+    applied_motion: Option<bool>,
+    /// With reduced motion, the bell shows in the status bar until then.
+    bell_symbol_until: Option<Instant>,
     /// The text size last applied (with the brand colours).
     applied_text_size: Option<u16>,
     /// The entry of the latest connection, for Try again.
@@ -288,6 +294,10 @@ pub struct App {
     /// Whether the last frame drew the cursor (for the whole-app tests).
     #[cfg(test)]
     cursor_drawn: bool,
+    /// Whether the last frame showed blinking text (for the whole-app
+    /// tests).
+    #[cfg(test)]
+    blink_shown: bool,
     /// The screen flashes for the bell until then (TERM-12).
     bell_flash_until: Option<Instant>,
     /// Bells rung this run (for the control socket).
@@ -324,6 +334,8 @@ pub struct App {
 const CURSOR_BLINK: Duration = Duration::from_millis(400);
 /// How long the screen flashes for the bell.
 const BELL_FLASH: Duration = Duration::from_millis(150);
+/// How long the bell shows in the status bar instead, with reduced motion.
+const BELL_SYMBOL: Duration = Duration::from_secs(2);
 /// The window size is saved once it has been still this long.
 const WINDOW_SETTLE: Duration = Duration::from_secs(1);
 /// How long the "F11 leaves full screen" reminder stays up.
@@ -418,6 +430,9 @@ impl App {
             settings_machine: None,
             applied_theme: None,
             desktop: crate::desktop::Desktop::default(),
+            motion_reduced: false,
+            applied_motion: None,
+            bell_symbol_until: None,
             applied_text_size: None,
             last_entry: None,
             dial: None,
@@ -431,6 +446,8 @@ impl App {
             cursor_activity: Instant::now(),
             #[cfg(test)]
             cursor_drawn: false,
+            #[cfg(test)]
+            blink_shown: false,
             bell_flash_until: None,
             bells: 0,
             scroll_to_row: None,
@@ -1108,23 +1125,38 @@ impl App {
 
     /// The board rang the bell: flash the screen, and ask for attention
     /// when the window is in the background (TERM-12). A burst of bells
-    /// gives one flash.
+    /// gives one flash. With reduced motion (TERM-25) a bell shows in the
+    /// status bar instead of the flash.
     fn ring_bell(&mut self, ctx: &egui::Context) {
         self.bells += 1;
         if self.config.bell == "off" {
             return;
         }
         let now = Instant::now();
-        if self.bell_flash_until.is_some_and(|t| now < t + BELL_FLASH) {
-            return;
+        if self.motion_reduced {
+            let showing = self.bell_symbol_until.is_some_and(|t| now < t);
+            self.bell_symbol_until = Some(now + BELL_SYMBOL);
+            ctx.request_repaint_after(BELL_SYMBOL);
+            if showing {
+                return;
+            }
+        } else {
+            if self.bell_flash_until.is_some_and(|t| now < t + BELL_FLASH) {
+                return;
+            }
+            self.bell_flash_until = Some(now + BELL_FLASH);
+            ctx.request_repaint_after(BELL_FLASH);
         }
-        self.bell_flash_until = Some(now + BELL_FLASH);
-        ctx.request_repaint_after(BELL_FLASH);
         if !ctx.input(|i| i.viewport().focused.unwrap_or(true)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
                 egui::UserAttentionType::Informational,
             ));
         }
+    }
+
+    /// Is the bell showing in the status bar (reduced motion)?
+    fn bell_symbol_shown(&self) -> bool {
+        self.bell_symbol_until.is_some_and(|t| Instant::now() < t)
     }
 
     /// Remember the window's size and maximised state (TERM-13): saved
@@ -1192,6 +1224,23 @@ impl eframe::App for App {
         if self.applied_theme != Some(theme) {
             ctx.set_theme(egui::ThemePreference::from(theme));
             self.applied_theme = Some(theme);
+        }
+        // Reduced motion (TERM-25): egui's own animations too.
+        self.motion_reduced =
+            crate::desktop::reduce_motion(&self.config.motion, self.desktop.reduce_motion());
+        if self.applied_motion != Some(self.motion_reduced) {
+            let reduced = self.motion_reduced;
+            let usual = egui::Style::default();
+            ctx.all_styles_mut(|style| {
+                if reduced {
+                    style.animation_time = 0.0;
+                    style.scroll_animation = egui::style::ScrollAnimation::none();
+                } else {
+                    style.animation_time = usual.animation_time;
+                    style.scroll_animation = usual.scroll_animation;
+                }
+            });
+            self.applied_motion = Some(reduced);
         }
         if self.applied_text_size != Some(self.config.text_size) {
             crate::theme::apply(ctx, self.config.text_size);
@@ -1262,7 +1311,7 @@ impl eframe::App for App {
         if !full {
             self.menu_bar(ctx);
         }
-        if !full || self.transfer.is_some() || self.dial.is_some() {
+        if !full || self.transfer.is_some() || self.dial.is_some() || self.bell_symbol_shown() {
             self.status_bar(ctx);
         }
         if self.windows.show_book {

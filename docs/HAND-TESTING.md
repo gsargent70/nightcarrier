@@ -61,6 +61,14 @@ You need: NightCarrier and a board or two (no account needed).
       desktop's switch is the part only you can do. Try it on Windows and
       the Mac too when you're there (their own system setting). (TERM-24,
       #47, unreleased)
+- [ ] **33.** Turn your desktop's animations off (or its reduced-motion
+      setting on) while NightCarrier shows a board with flashing text:
+      the text stops flashing and the bell shows **🔔 Bell** in the
+      status bar. Turn them back on and it flashes again. Tested against
+      a fake desktop portal; your desktop's own switch, and whether the
+      steady look is comfortable, need you. On the Mac, try
+      Accessibility → Display → Reduce motion (that check has never run
+      on a real Mac). (TERM-25, unreleased)
 
 ### At this PC: calling real boards for each machine
 

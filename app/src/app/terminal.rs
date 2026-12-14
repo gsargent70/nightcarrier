@@ -193,13 +193,15 @@ impl App {
         let scale = self.config.scale_for(&self.machine_id) as f32;
         let (gw, gh) = render::glyph_size(self.machine.as_ref());
         let cell = vec2(gw * scale, gh * scale);
-        // Blink at about 1.5 Hz while anything on screen blinks.
-        let blink_on = ctx.input(|i| ((i.time * 3.0) as u64).is_multiple_of(2));
-        if self.screen_has_blink() {
+        // Blink at about 1.5 Hz while anything on screen blinks; with
+        // reduced motion (TERM-25), flashing text stays on.
+        let still = self.motion_reduced;
+        let blink_on = still || ctx.input(|i| ((i.time * 3.0) as u64).is_multiple_of(2));
+        if !still && self.screen_has_blink() {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
         // The cursor blinks from the last typing or output, starting on.
-        let cursor_on = !self.config.cursor_blink || {
+        let cursor_on = still || !self.config.cursor_blink || {
             let since = self.cursor_activity.elapsed();
             let phase = since.as_millis() / CURSOR_BLINK.as_millis();
             let left = CURSOR_BLINK.as_millis() - since.as_millis() % CURSOR_BLINK.as_millis();
@@ -355,6 +357,7 @@ impl App {
         #[cfg(test)]
         {
             self.cursor_drawn = cursor_drawn;
+            self.blink_shown = blink_on;
         }
         #[cfg(not(test))]
         let _ = cursor_drawn;
