@@ -155,6 +155,22 @@ impl App {
                         self.read_screen_aloud();
                         ui.close();
                     }
+                    if ui
+                        .add(
+                            egui::Button::selectable(
+                                self.windows.show_palette,
+                                "Character Palette",
+                            )
+                            .shortcut_text("Alt+G"),
+                        )
+                        .on_hover_text(
+                            "The machine's characters to click and send, with the key for each",
+                        )
+                        .clicked()
+                    {
+                        self.toggle_palette();
+                        ui.close();
+                    }
                 });
                 ui.menu_button("Transfer", |ui| {
                     let idle =

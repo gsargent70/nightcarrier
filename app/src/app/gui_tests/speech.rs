@@ -197,5 +197,9 @@ fn every_control_has_a_name() {
     // The check itself must find controls (a filter that finds nothing
     // would pass).
     assert!(h.query_by_label("My notes").is_some());
+    h.state_mut().windows.show_notes = false;
+    h.state_mut().windows.show_palette = true;
+    check(&mut h, "character palette");
+    assert!(h.query_by_label_contains("key Shift+A").is_some());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

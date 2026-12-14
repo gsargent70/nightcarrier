@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Character palette:** **View → Character Palette** (Alt+G) shows
+  every character the machine can show, in its own font. Click one to
+  send it, or point at it to see which key types it.
+
 - **Screen readers:** NightCarrier now works with Orca, NVDA, Narrator
   and VoiceOver. What a board sends is read aloud as it arrives, **View →
   Read Screen Aloud** (Alt+L) reads the whole screen, and every button

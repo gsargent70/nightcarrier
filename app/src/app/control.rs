@@ -117,6 +117,10 @@ impl App {
                 self.windows.show_notes = true;
                 "ok".into()
             }
+            ("show", "palette") => {
+                self.windows.show_palette = true;
+                "ok".into()
+            }
             ("show", "dial") => {
                 self.open_dial_setup();
                 "ok".into()

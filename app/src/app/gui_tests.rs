@@ -12,6 +12,7 @@ mod keyring;
 mod keys;
 mod look;
 mod motion;
+mod palette;
 mod screens;
 mod speech;
 mod ssh;

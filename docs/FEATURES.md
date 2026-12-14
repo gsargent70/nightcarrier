@@ -34,7 +34,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
-| IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
 | IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick |
@@ -193,6 +192,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | KEY-01 | C64 Positional and Hybrid keymaps (Left Ctrl = C=, Tab = CTRL) | M | Done v1.0.0 | egui can't tell Left from Right Ctrl |
 | KEY-02 | Keys per machine (Atari, ANSI, Amiga, Viewdata, …) | M | Done v1.0.0 | Added with each profile |
 | KEY-03 | Help → Keyboard lists each machine's keys | S | Done v1.0.0 | |
+| KEY-04 | **View → Character Palette** (Alt+G): every character the machine shows for one byte, in its own font and current character set, to click and send; pointing at one shows its byte and the key that types it | M | Done (unreleased, #PR) | Was IDEA-47. Worked out by asking a fresh copy of the machine (each byte on an empty screen, each key with Shift and Ctrl as the app presses it), so every profile has one; a character two bytes draw is listed once, under the byte a key sends |
 
 ## 8. Settings and packaging (SET)
 
@@ -260,7 +260,7 @@ items inside a wave can come in any order.
    against a local Synchronet or a fake board, never a public login.
 3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
-   reader through AccessKit), IDEA-47 (character palette), TERM-09 (view buffer
+   reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer
    window), IDEA-53 (portable mode for the Windows zip).
 4. **v1.4, sound:** one audio library first (it must not stop the app
    starting on a system without sound), then IDEA-30 (a bell you hear),

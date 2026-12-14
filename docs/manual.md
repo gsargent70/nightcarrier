@@ -463,6 +463,20 @@ match. **Enter** (or **Older**) goes to the match before; **Shift+Enter**
 **Esc** or **Close** closes the bar. Text is matched as **Copy as text**
 would show it, and a match can't run on from one row to the next.
 
+## Character palette
+
+**View → Character Palette** (Alt+G) shows every character the machine
+can show, in its own font and in the character set on screen now (the
+C64's upper-case or lower-case set, for example). While you're on line,
+click one to send it to the board. Point at a character to see its byte
+and the key that types it, such as **Shift+A** for the C64's ♠ or
+**Ctrl+,** for the Atari's ♥; **Keyboard** in the Help menu says what
+those keys stand for on that machine. Some characters have no key (the
+PC's shading blocks on an ANSI board, for example): click them instead.
+A character the machine draws for two bytes is shown once. Press Alt+G
+again, or close the window, to put it away; typing still goes to the
+board while it's open.
+
 ## Screen readers
 
 NightCarrier works with a screen reader (Orca on Linux, NVDA or Narrator

@@ -116,6 +116,9 @@ first machine profile. Private notes that must stay out of the repo are in
 ## Layout
 
 - `crates/core`: `Screen` (scrollback model), `Machine` trait, `KeyEvent`. No deps.
+  `palette.rs` (KEY-04) finds a machine's characters and their keys by
+  asking fresh copies of it; `app/palette.rs` is its window, cached per
+  machine, character set and keymap.
 - `crates/c64`: PETSCII interpreter, keymaps, export, chargen loading; one
   `Model` per Commodore machine (C64, VIC-20, Plus/4, PET 40 / 80 columns,
   C128 80 columns).

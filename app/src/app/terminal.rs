@@ -139,6 +139,7 @@ impl App {
             }
             egui::Key::H => self.hang_up(),
             egui::Key::L => self.read_screen_aloud(),
+            egui::Key::G => self.toggle_palette(),
             k => {
                 if let Some(n) = login::macro_for_key(k) {
                     self.run_macro(n);

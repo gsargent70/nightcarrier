@@ -34,6 +34,7 @@ mod import;
 mod login;
 mod menus;
 mod notes;
+mod palette;
 mod preview_offer;
 mod select;
 mod settings;
@@ -139,6 +140,8 @@ struct Windows {
     show_about: bool,
     show_settings: bool,
     show_keys: bool,
+    /// View → Character Palette (KEY-04).
+    show_palette: bool,
     /// The last connection that failed before it was made, to explain
     /// and offer another try.
     failure: Option<Failure>,
@@ -165,6 +168,7 @@ impl Windows {
             show_about,
             show_settings,
             show_keys: _,
+            show_palette: _,
             failure,
             dial_setup,
             show_notes: _,
@@ -270,6 +274,8 @@ pub struct App {
     bell_symbol_until: Option<Instant>,
     /// What the screen reader has been told (TERM-26).
     speech: speech::Speech,
+    /// The character palette, worked out for the machine as set up.
+    palette: Option<palette::Palette>,
     /// Where the terminal's top row was drawn, and its cell size, for the
     /// screen reader's text (TERM-26).
     terminal_origin: egui::Pos2,
@@ -441,6 +447,7 @@ impl App {
             applied_motion: None,
             bell_symbol_until: None,
             speech: speech::Speech::default(),
+            palette: None,
             terminal_origin: egui::Pos2::ZERO,
             terminal_cell: egui::Vec2::splat(16.0),
             applied_text_size: None,
@@ -1336,6 +1343,7 @@ impl eframe::App for App {
         self.preview_offer_window(ctx);
         self.dial_window(ctx);
         self.notes_window(ctx);
+        self.palette_window(ctx, texture.as_ref());
         self.fullscreen_hint(ctx);
         self.update_question(ctx);
         self.update_window(ctx);
