@@ -293,6 +293,45 @@ fn reset_appearance_keeps_everything_else() {
     assert_eq!(h.ctx.theme(), egui::Theme::Dark);
 }
 
+/// The System theme follows the desktop as it changes, and a chosen
+/// Dark or Light ignores it (TERM-24).
+#[test]
+fn system_theme_follows_the_desktop() {
+    let s = Scratch::new("system-theme");
+    let config = s.config();
+    assert_eq!(config.theme, "system", "new settings start on System");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    h.run_steps(2);
+    assert_eq!(h.ctx.theme(), egui::Theme::Dark, "the desktop hasn't said");
+    h.state().desktop.set_scheme(2);
+    h.run_steps(2);
+    assert_eq!(h.ctx.theme(), egui::Theme::Light, "desktop went light");
+    h.state().desktop.set_scheme(1);
+    h.run_steps(2);
+    assert_eq!(h.ctx.theme(), egui::Theme::Dark, "desktop went dark");
+    // Choosing Light in Settings wins over the dark desktop.
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    h.get_by_label("Light").scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "Light");
+    h.run_steps(2);
+    assert_eq!(h.ctx.theme(), egui::Theme::Light);
+    // And System follows the desktop again.
+    h.get_by_label("System").scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "System");
+    h.run_steps(2);
+    assert_eq!(h.ctx.theme(), egui::Theme::Dark);
+    assert_eq!(
+        nightcarrier_book::Config::load(&s.config_path())
+            .unwrap()
+            .theme,
+        "system"
+    );
+}
+
 /// Settings changed in the Settings window apply at once and are still
 /// there after a restart.
 #[test]

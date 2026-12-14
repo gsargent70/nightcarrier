@@ -2689,6 +2689,7 @@ dependencies = [
  "ureq",
  "webpki-roots 0.26.11",
  "winresource",
+ "zbus 5.19.0",
 ]
 
 [[package]]

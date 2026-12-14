@@ -588,7 +588,9 @@ pub struct Config {
     /// … and when any of these words or phrases (comma-separated) arrive.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notify_words: String,
-    /// Interface theme: "dark" or "light" (egui's built-in looks).
+    /// Interface theme: "system" (the desktop's light or dark, TERM-24),
+    /// "dark" or "light" (egui's built-in looks). New settings start on
+    /// System; a file without the field (from before themes) stays Dark.
     #[serde(default = "theme_default")]
     pub theme: String,
     /// Text size of menus and windows, in percent (not the terminal, which
@@ -831,7 +833,7 @@ impl Default for Config {
             book_list_width: None,
             paste_char_delay_ms: paste_char_delay_default(),
             paste_line_delay_ms: paste_line_delay_default(),
-            theme: theme_default(),
+            theme: "system".into(),
             text_size: text_size_default(),
             dial_rounds: dial_rounds_default(),
             dial_pause: dial_pause_default(),
@@ -1042,6 +1044,20 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// New settings follow the desktop's theme (TERM-24); a saved Dark or
+    /// Light stays, and a file from before themes keeps the old Dark.
+    #[test]
+    fn theme_defaults() {
+        assert_eq!(Config::default().theme, "system");
+        let old: Config = serde_json::from_str(r#"{"version":1,"scale":3}"#).unwrap();
+        assert_eq!(old.theme, "dark");
+        let dark: Config = serde_json::from_str(r#"{"version":1,"theme":"dark"}"#).unwrap();
+        assert_eq!(dark.theme, "dark");
+        let back: Config =
+            serde_json::from_str(&serde_json::to_string(&Config::default()).unwrap()).unwrap();
+        assert_eq!(back.theme, "system");
+    }
 
     /// A settings file written before the text size existed loads with
     /// the normal size, and a chosen size survives a save and load.

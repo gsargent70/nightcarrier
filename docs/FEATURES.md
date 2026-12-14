@@ -30,7 +30,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 |---|---|---|
 | IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
-| IDEA-33 | A **System** theme that follows the desktop's light or dark setting | From the 2026-12 review (#29). Dark and Light only for now; check that eframe actually reports the system theme under Wayland before offering it |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
@@ -38,9 +37,9 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
-| IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33 |
-| IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy) |
-| IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks |
+| IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33. **Decided 2026-12-14:** follows the desktop by default (Settings can say Reduce or Full); the bell shows a bell symbol in the status bar instead of the flash, and flashing text and the cursor stay steady |
+| IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy). **Decided 2026-12-14:** new lines from the board are read out as they arrive, the whole screen can be read on request, and every control has a name |
+| IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
@@ -134,7 +133,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-06 | Cursor shape per machine (a light purple bar for the C64, a block elsewhere) | S | Done v1.0.0 | |
 | TERM-07 | Menus that follow the current machine | S | Done v1.0.0 | |
 | TERM-08 | Dark / Light theme | S | Done v1.0.0 | |
-| TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have |
+| TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have. **Decided 2026-12-14:** a separate window with the whole session as selectable plain text, beside the live screen, that can be saved to a file; also easy for a screen reader |
 | TERM-10 | 5× and 8× scaling | S | Done v1.0.3 (#23) | View menu and Settings |
 | TERM-11 | Cursor blink | S | Done v1.0.3 (#16) | 400 ms on and off, restarting on output or typing; Settings → Display |
 | TERM-12 | Bell | S | Done v1.0.3 (#16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
@@ -149,6 +148,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-21 | Full screen (F11, View → Full screen), hiding the menu and status bars | S | Done (unreleased, #30) | Was IDEA-50. The status bar comes back during a transfer or dial queue; a reminder of F11 for 4 s; the saved window size ignores full screen. Checked on Hyprland |
 | TERM-22 | Bigger ANSI screens per entry: **Screen size** in the editor (80×25, 80×30, 80×43, 80×50, 80×60, 132×25, 132×37, 132×52), told to the board through Telnet NAWS, the SSH terminal request and cursor-position reports | M | Done (unreleased, #45) | Was IDEA-41. The Amiga flavour stays 80×25 |
 | TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Done (unreleased, #46) | Was IDEA-42. The code-page fonts (IDEA-60), MicroKnight, mO'sOul and P0T NOoDLE (IDEA-61) aren't included; ANSI music is MACH-21 |
+| TERM-24 | A **System** theme that follows the desktop's light or dark setting, live; the default for new settings | S | Doing | Was IDEA-33. On Linux the desktop portal's `color-scheme` over D-Bus (winit never asks under Wayland), elsewhere the window toolkit's report; then Dark. **Decided 2026-12-14:** new installs start on System, saved Dark or Light stays |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -257,7 +257,7 @@ items inside a wave can come in any order.
    132-column ANSI screens, told to the board through NAWS), TERM-23 (was IDEA-42: SyncTERM's
    CTerm extensions: fonts by escape sequence and the rest). Each checked
    against a local Synchronet or a fake board, never a public login.
-3. **v1.3, comfort and access:** IDEA-33 (System theme) with IDEA-51
+3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with IDEA-51
    (reduced motion, plus a Settings choice), IDEA-52 (screen reader
    through AccessKit), IDEA-47 (character palette), TERM-09 (view buffer
    window), IDEA-53 (portable mode for the Windows zip).

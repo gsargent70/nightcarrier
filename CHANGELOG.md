@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **System theme:** Settings → Display → Theme can follow your desktop's
+  light or dark setting, and changes with it straight away. New
+  installations start on it; a theme you already chose stays.
+
 - **SyncTERM fonts:** Synchronet boards that switch fonts by escape
   sequence (Commodore 64 and 128, Atari, Amiga Topaz, Prestel, Atari ST)
   or send their own now show them, and NightCarrier answers as CTerm

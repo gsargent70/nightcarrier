@@ -55,6 +55,12 @@ You need: NightCarrier and a board or two (no account needed).
       text looks right in its font and lines up with the PC text around
       it. The tests check each byte draws the right glyph; how a whole
       screen of it reads needs your eye. (TERM-23, #46, unreleased)
+- [ ] **32.** Settings → Display → Theme **System**, then switch your
+      desktop between a light and a dark theme: NightCarrier follows
+      within a moment. Tested against a fake desktop portal; your real
+      desktop's switch is the part only you can do. Try it on Windows and
+      the Mac too when you're there (their own system setting). (TERM-24,
+      unreleased)
 
 ### At this PC: calling real boards for each machine
 

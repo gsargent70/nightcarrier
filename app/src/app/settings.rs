@@ -89,7 +89,7 @@ impl App {
         let mut changed = false;
         ui.label("Theme");
         ui.horizontal(|ui| {
-            for (value, label) in [("dark", "Dark"), ("light", "Light")] {
+            for (value, label) in [("system", "System"), ("dark", "Dark"), ("light", "Light")] {
                 changed |= ui
                     .radio_value(&mut self.config.theme, value.to_string(), label)
                     .changed();

@@ -17,6 +17,7 @@ mod art;
 mod control;
 #[cfg(all(feature = "test-control", not(unix)))]
 compile_error!("the test-control feature needs UNIX sockets (Linux)");
+mod desktop;
 mod dialogs;
 mod downloads;
 mod keys;

@@ -673,8 +673,10 @@ machine at a time, starting with the one in use; pick another from **Settings
 for**. Changes apply and save immediately; **Reset to defaults** keeps the
 address book and keyboard choices.
 
-**Theme** switches the interface between Dark (the default) and Light,
-both in the logo's colours. **Text size** makes menus and windows Large or
+**Theme** is **System** (the default), Dark or Light, both looks in the
+logo's colours. System follows your desktop's light or dark setting and
+changes with it while NightCarrier is open; on a desktop that doesn't say,
+it's Dark. Settings saved by an older version keep the theme they had. **Text size** makes menus and windows Large or
 Larger; the terminal has its own **Scale**. The terminal itself always
 uses the machine's own colours. **Reset appearance** puts the theme, text
 size, scales, CRT look, modem speed, cursor and bell back as they started,

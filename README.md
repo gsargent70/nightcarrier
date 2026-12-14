@@ -51,7 +51,7 @@ running in emulators; the ANSI screen against tmux.
   the Telnet BBS Guide's.
 - **Scrollback** of the last 100,000 rows, mouse selection, **copy** as text
   or as the machine's own bytes, and paced **Paste to BBS**.
-- **Settings** per machine (scale, keyboard map, font), Dark and Light
+- **Settings** per machine (scale, keyboard map, font), System, Dark and Light
   themes.
 
 ![The address book](docs/screenshots/book.png)

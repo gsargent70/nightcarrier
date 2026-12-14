@@ -259,6 +259,8 @@ pub struct App {
     settings_machine: Option<&'static str>,
     /// The theme last applied, to apply changes only once.
     applied_theme: Option<egui::Theme>,
+    /// What the desktop says about its look (TERM-24).
+    desktop: crate::desktop::Desktop,
     /// The text size last applied (with the brand colours).
     applied_text_size: Option<u16>,
     /// The entry of the latest connection, for Try again.
@@ -337,7 +339,11 @@ const BANNER: &[u8] = b"\x0e\x9b\x12                                        \x92
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, replay: Option<PathBuf>) -> Self {
-        Self::with_config_path(cc, replay, Config::default_path())
+        let mut app = Self::with_config_path(cc, replay, Config::default_path());
+        // Tests leave this unset, so the user's desktop never decides
+        // their look.
+        app.desktop = crate::desktop::Desktop::watch(&cc.egui_ctx);
+        app
     }
 
     /// [`App::new`] with the settings file at `config_path` (tests use a
@@ -411,6 +417,7 @@ impl App {
             updates: updates::Updates::new(),
             settings_machine: None,
             applied_theme: None,
+            desktop: crate::desktop::Desktop::default(),
             applied_text_size: None,
             last_entry: None,
             dial: None,
@@ -1179,13 +1186,9 @@ impl eframe::App for App {
             self.scroll_to_row = self.scroll_to_row.and_then(|r| r.checked_sub(rows));
         }
         self.screen_dropped = dropped;
-        // egui's own Light / Dark looks; anything else (e.g. an older
-        // "system" value) means Dark.
-        let theme = if self.config.theme == "light" {
-            egui::Theme::Light
-        } else {
-            egui::Theme::Dark
-        };
+        // egui's own Light / Dark looks, chosen or the desktop's (TERM-24).
+        let theme =
+            crate::desktop::resolve(&self.config.theme, self.desktop.theme(), ctx.system_theme());
         if self.applied_theme != Some(theme) {
             ctx.set_theme(egui::ThemePreference::from(theme));
             self.applied_theme = Some(theme);
