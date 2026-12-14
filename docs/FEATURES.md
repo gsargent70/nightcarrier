@@ -45,7 +45,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33 |
 | IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy) |
 | IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks |
-| IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Blocked until the site gives consent or offers an export; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
+| IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
 
@@ -247,8 +247,7 @@ items inside a wave can come in any order.
 1. **v1.1, finding boards and keeping track of them:** BOOK-16 (was
    IDEA-59: import guesses the machine from the list's own board
    details: all 1,169 boards came in as ANSI), BOOK-17 (was IDEA-35: starter boards for every machine in
-   a new address book), IDEA-55 (import the Commodore BBS Outpost list;
-   check its format and terms first), BOOK-18 (was IDEA-45: online timer
+   a new address book), BOOK-18 (was IDEA-45: online timer
    and call statistics per board), BOOK-19 (was IDEA-46: offer the last screen as
    the entry's preview).
 2. **v1.2, today's Synchronet and Mystic boards:** IDEA-39 (Telnet over
@@ -277,7 +276,8 @@ items inside a wave can come in any order.
 8. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
    (a winit with Wayland drag and drop), MACH-20 (a board written for a
    real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
-   own Apple IIe ROMs).
+   own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
+   list, or its written consent: its terms forbid copying it).
 
 ## Done by release
 
