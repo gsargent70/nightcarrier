@@ -537,7 +537,7 @@ and the time spent on them ("7 calls, 3 hours 5 minutes in all"), kept
 the same way. During a call, **Online** in the status bar shows how long
 you've been on (`4:07`, then `1:02:09` after an hour). A call's time is
 counted when it ends, whoever hangs up, and when you quit during a call.
-Calls made before this version came in aren't counted.
+Calls made with earlier versions aren't counted.
 
 ### Notes
 
