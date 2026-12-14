@@ -60,21 +60,54 @@ where terminals differ, **[V]** VT100 behaviour checked against tmux.
 | `ESC [ n @/P/X` | insert/delete/erase n characters |
 | `ESC [ n S/T` | scroll the region up/down n lines |
 | `ESC [ t ; b r` | set the scroll region to rows t–b (default the whole screen) and home the cursor; `ESC [ r` resets it [V] |
-| `ESC [ … m` | SGR: 0 reset, 1 bold (bright text), 2/22 normal, 5/6 blink, 25 no blink, 7/27 reverse, 30–37/39 text, 40–47/49 background, 90–97/100–107 bright. `38;5;n` / `48;5;n` with n < 16 maps directly; other 256/24-bit colours are skipped. |
+| `ESC [ … m` | SGR: 0 reset, 1 bold (bright text), 2/22 normal, 5/6 blink, 25 no blink, 7/27 reverse, 30–37/39 text, 40–47/49 background, 90–97/100–107 bright. `38;5;n` / `48;5;n` with n < 16 maps directly; other 256/24-bit SGR colours are skipped (CTerm's own 24-bit form is below). |
 | `ESC [ s` / `ESC [ u`, `ESC 7` / `ESC 8` | save / restore the cursor |
 | `ESC [ 6n` | report the cursor: the terminal answers `ESC [ row ; col R` [D] |
 | `ESC [ 5n` | status: answers `ESC [ 0n` |
-| `ESC [ 255n` | screen size: answers `ESC [ 25 ; 80 R` (BBS convention) [I] |
+| `ESC [ 255n` | screen size: answers `ESC [ rows ; cols R`, e.g. `ESC [ 25 ; 80 R` (BBS convention) [I] |
 | `ESC [ ? 6 h/l` | origin mode: row positions count from the region's top and stay inside it; homes the cursor [V] |
 | `ESC [ ? 7 h/l` | autowrap on/off |
 | `ESC [ ? 25 h/l` | show/hide the cursor |
 | `ESC [ ? 33 h/l` | iCE colours: blink gives a bright background instead [I, SyncTERM] |
+| `ESC [ ? 31 / 32 / 34 / 35 h/l` | CTerm: bold text uses font slot 1 / bold doesn't brighten / blinking text uses font slot 2 / blink doesn't blink (bold and blink together: slot 3) |
 | `ESC D` / `ESC E` / `ESC M` | index / next line / reverse index |
 | `ESC c` | reset |
 
-Anything else (device attributes, ANSI music, 24-bit colour) is parsed and
-ignored. A control byte inside a sequence aborts the sequence and is
-obeyed.
+Anything else (ANSI music, SGR 24-bit colour) is parsed and ignored. A
+control byte inside a sequence aborts the sequence and is obeyed.
+
+Control strings (`ESC P` DCS, `ESC ]` OSC, `ESC _` APC, `ESC ^` PM and
+`ESC X` SOS, up to `ESC \`, or BEL after an OSC) never print. Only CTerm's
+font strings below are read; strings over 16 KB are cut short. [V: tmux]
+
+## CTerm extensions (TERM-23)
+
+From SyncTERM's published CTerm manual. NightCarrier says it is CTerm, so
+Synchronet boards use these. Not on the Amiga flavour.
+
+| Sequence | Meaning |
+|---|---|
+| `ESC [ c` | device attributes: answers `ESC [ = 67;84;101;114;109;1;213 c` ("CTerm" 1.213) |
+| `ESC [ < c` | CTerm attributes: answers `ESC [ < 0;1;2;5 c` (loadable fonts, bright backgrounds, font selection) |
+| `ESC [ s ; f SP D` | put font `f` in slot `s` (0 normal, 1 bold, 2 blink, 3 both; see `?31` / `?34`) |
+| `ESC P CTerm:Font:f:base64 ESC \` | a font the board sends, into slot `f` (46 or above): 256 glyphs of 8×16, 8×14 or 8×8 |
+| `ESC [ = 1 n` | font state: `ESC [ = 1 ; first free font ; last result (0 done, 1 failed, 99 none) ; slot 0 ; 1 ; 2 ; 3 n` |
+| `ESC [ = 2 n` | modes: `ESC [ = 2 ; each private mode that is on … n` |
+| `ESC [ = 3 n` | font size: `ESC [ = 3 ; height ; width n` |
+| `ESC [ 0 ; r ; g ; b t` / `ESC [ 1 ; r ; g ; b t` | background / text colour, drawn with the nearest of the 16 |
+
+Fonts: 0 and 26 are the CP437 font in use. 32 and 33 are the Commodore 64
+upper and lower case sets, 34 and 35 the Commodore 128's, 36 the Atari's,
+40 (Topaz Plus) and 42 (Topaz) both the Amiga font, 43 Prestel (Viewdata)
+and 44 the Atari ST's. Each is the font that profile uses (its ROM or its
+built-in Unscii font), scaled to the screen's cells. Bytes pick glyphs as
+SyncTERM does: Commodore by screen code, Atari by ATASCII (bit 7
+inverse), Prestel 0x20–0x7F letters and, with bit 7 set, mosaics. Any
+other number fails and the font state report says so. A new call starts
+with no fonts but the CP437 one; up to 24 others are kept at once.
+
+Waiting answers are capped at 1 KB, so a flood of queries can't make
+NightCarrier send many times what the board sent. [Fuzz]
 
 ## Scroll regions [V]
 

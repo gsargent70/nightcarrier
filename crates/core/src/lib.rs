@@ -21,8 +21,8 @@ pub use cell::{Attrs, Cell, DEFAULT_BG, Row};
 pub use font::BitmapFont;
 pub use key::{Key, KeyEvent, Mods};
 pub use machine::{
-    ColourRole, Cursor, CursorColour, CursorShape, ExportFormat, Geometry, Machine, NativeFormat,
-    Rgb,
+    ColourRole, Cursor, CursorColour, CursorShape, ExportFormat, FontSource, Geometry, Machine,
+    NativeFormat, Rgb,
 };
 pub use screen::Screen;
 pub use selection::{Point, Selection};

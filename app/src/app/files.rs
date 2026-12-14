@@ -170,6 +170,9 @@ impl App {
         }
         // Art is drawn at the machine's own size, not the last call's.
         self.use_screen_size(None);
+        // Art may switch fonts as boards do (TERM-23).
+        self.machine
+            .set_font_source(machines::font_source(&self.config));
         self.reset_screen();
         if sauce.as_ref().is_some_and(|s| s.ice) && self.machine_id == "ansi" {
             self.machine.feed(b"\x1b[?33h", &mut self.screen);

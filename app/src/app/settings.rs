@@ -616,7 +616,8 @@ impl App {
                 continue;
             }
             self.font_cache.remove(m);
-            self.textures.remove(m);
+            let prefix = format!("{m}|");
+            self.textures.retain(|k, _| !k.starts_with(&prefix));
             if m == self.machine_id {
                 let info = machines::load_font(m, self.config.font_choice(m));
                 self.machine.set_font(info.font.clone());

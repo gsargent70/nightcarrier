@@ -536,6 +536,8 @@ impl App {
         self.last_entry = Some(entry.clone());
         self.switch_machine(&entry.machine);
         self.use_screen_size(entry.screen_size());
+        self.machine
+            .set_font_source(machines::font_source(&self.config));
         self.apply_charset(&entry.charset);
         self.machine.set_default_background(entry.background);
         self.machine.set_default_foreground(entry.foreground);
@@ -1055,12 +1057,15 @@ impl App {
 
     fn texture(&mut self, ctx: &egui::Context) -> Option<TextureHandle> {
         let font = self.machine.font()?;
-        Some(
-            self.textures
-                .entry(format!("{}|{}", self.machine_id, self.charset))
-                .or_insert_with(|| render::font_texture(ctx, &self.machine_id, font))
-                .clone(),
-        )
+        let prefix = format!("{}|{}|", self.machine_id, self.charset);
+        let key = format!("{prefix}{}", self.machine.font_generation());
+        if !self.textures.contains_key(&key) {
+            // A board's CTerm fonts changed the drawing: drop the old one.
+            self.textures.retain(|k, _| !k.starts_with(&prefix));
+            let tex = render::font_texture(ctx, &key, font);
+            self.textures.insert(key.clone(), tex);
+        }
+        self.textures.get(&key).cloned()
     }
 
     /// Show queued text at the modem speed (TERM-17): `baud / 10` bytes a

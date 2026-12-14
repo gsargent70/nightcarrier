@@ -50,6 +50,11 @@ You need: NightCarrier and a board or two (no account needed).
       Vertrauen's login screen already reports `TERM: 132x37` (checked
       2026-12-13); the menus behind the login need your account.
       (TERM-22, #45, unreleased)
+- [ ] **31.** A Synchronet board that switches fonts (one with
+      PETSCII, Atari or Topaz screens for ANSI callers): the switched
+      text looks right in its font and lines up with the PC text around
+      it. The tests check each byte draws the right glyph; how a whole
+      screen of it reads needs your eye. (TERM-23, #PR, unreleased)
 
 ### At this PC: calling real boards for each machine
 

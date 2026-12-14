@@ -308,7 +308,16 @@ fn new_machine(target: &str) -> Box<dyn Machine> {
         "c128" => Box::new(C64::c128()),
         "atari" => Box::new(nightcarrier_atari::Atari::new()),
         "apple2" => Box::new(nightcarrier_apple2::Apple2::new()),
-        "ansi" => Box::new(nightcarrier_ansi::Ansi::new()),
+        "ansi" => {
+            // With a font, and CTerm fonts to switch to (TERM-23).
+            let mut m = nightcarrier_ansi::Ansi::new();
+            m.set_font(Some(nightcarrier_ansi::font::builtin()));
+            m.set_font_source(std::sync::Arc::new(|n| {
+                (n % 3 == 0)
+                    .then(|| nightcarrier_core::BitmapFont::new(12, 20, vec![0x5A; 256 * 40]))
+            }));
+            Box::new(m)
+        }
         "amiga" | "amiga-pc" => {
             let mut m = nightcarrier_ansi::Ansi::amiga();
             if target == "amiga-pc" {
@@ -341,6 +350,19 @@ fn machine(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
             }
             check(&s)?;
         }
+        // Every glyph is in the font drawn with (before the export below
+        // resets the machine and its CTerm fonts).
+        let count = m.font().map(|f| f.glyph_count());
+        for row in s.rows() {
+            for cell in &row.cells {
+                if let (Some(g), Some(n)) = (m.glyph(cell), count)
+                    && usize::from(g) >= n
+                {
+                    return Err(format!("glyph {g} past the font's {n}"));
+                }
+                m.fallback_char(cell);
+            }
+        }
         for format in [
             nightcarrier_core::ExportFormat::Native,
             nightcarrier_core::ExportFormat::Text,
@@ -350,12 +372,6 @@ fn machine(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
             m.reset();
             m.feed(&bytes, &mut again);
             check(&again)?;
-        }
-        for row in s.rows() {
-            for cell in &row.cells {
-                m.glyph(cell);
-                m.fallback_char(cell);
-            }
         }
     }
     Ok(())
@@ -542,6 +558,10 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
             transcripts(t)
         }
         "fonts" => font_seeds(),
+        "ansi" => vec![
+            b"\x1b[c\x1b[<c\x1b[0;36 DA\x1b[1;33 D\x1b[?31h\x1b[1mB\x1b[=1n\x1b[=2n\x1b[=3n\x1b[1;255;0;0tC".to_vec(),
+            b"\x1bPCTerm:Font:46:AAAA\x1b\\\x1b[0;46 Dx\x1b]0;t\x07\x1b_SyncTERM:Q\x1b\\".to_vec(),
+        ],
         "book" => vec![
             br#"{"addressBookEntry":"1","name":"X","description":"","address":"h","port":23,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"AAEC"}"#.to_vec(),
             br#"{"addressBook":[{"name":"A","address":"b","port":6400}]}"#.to_vec(),

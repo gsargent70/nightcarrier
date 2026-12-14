@@ -11,6 +11,7 @@
 pub mod amiga;
 pub mod colors;
 pub mod cp437;
+pub mod cterm;
 pub mod export;
 pub mod font;
 pub mod interp;
@@ -60,6 +61,10 @@ pub struct Ansi {
     default_fg: u8,
     default_bg: u8,
     font: Option<BitmapFont>,
+    /// The machine's font followed by every CTerm font in use (TERM-23),
+    /// built for `combined_for` (the fonts' generation).
+    combined: Option<BitmapFont>,
+    combined_for: u64,
     /// The screen size (TERM-22); the Amiga stays 80×25.
     size: Geometry,
 }
@@ -80,6 +85,8 @@ impl Ansi {
             default_fg: colors::DEFAULT_FG,
             default_bg: 0,
             font: None,
+            combined: None,
+            combined_for: 0,
             size: SIZES[0],
         }
     }
@@ -96,6 +103,24 @@ impl Ansi {
     /// Latin-1 text (the Amiga set), as opposed to CP437.
     fn latin1(&self) -> bool {
         self.amiga && !self.pc_charset
+    }
+
+    /// Rebuild the drawing font when a board switched to or sent a CTerm
+    /// font (TERM-23); just the machine's own font when there are none.
+    fn combine_fonts(&mut self) {
+        let generation = self.interp.fonts.generation;
+        if generation == self.combined_for {
+            return;
+        }
+        self.combined_for = generation;
+        let banks = self.interp.fonts.banks();
+        self.combined = match &self.font {
+            Some(base) if !banks.is_empty() => Some(cterm::combine(base, banks)),
+            _ => None,
+        };
+        if let Some(f) = &self.font {
+            self.interp.cell_size = (f.width, f.height);
+        }
     }
 
     /// Colour indices this flavour has (16 VGA colours or 8 Amiga pens).
@@ -138,6 +163,7 @@ impl Machine for Ansi {
 
     fn feed(&mut self, bytes: &[u8], screen: &mut Screen) {
         self.interp.feed(bytes, screen);
+        self.combine_fonts();
     }
 
     fn take_bell(&mut self) -> bool {
@@ -253,18 +279,33 @@ impl Machine for Ansi {
         if self.pc_charset {
             self.pc_font.as_ref()
         } else {
-            self.font.as_ref()
+            self.combined.as_ref().or(self.font.as_ref())
         }
     }
     fn set_font(&mut self, font: Option<BitmapFont>) {
         self.font = font;
+        self.combined_for = u64::MAX;
+        self.combine_fonts();
+    }
+    fn font_generation(&self) -> u64 {
+        self.interp.fonts.generation
+    }
+    fn set_font_source(&mut self, source: nightcarrier_core::FontSource) {
+        if !self.amiga {
+            self.interp.fonts.set_source(source);
+        }
     }
     fn glyph(&self, cell: &Cell) -> Option<u16> {
         if self.amiga {
-            amiga::glyph_index(cell)
-        } else {
-            font::glyph_index(cell)
+            return amiga::glyph_index(cell);
         }
+        let g = font::glyph_index(cell)?;
+        let bank = (cell.code >> cterm::BANK_SHIFT) as u16 & 0xFF;
+        Some(if bank > 0 && self.combined.is_some() {
+            bank * 256 + g
+        } else {
+            g
+        })
     }
     fn fallback_char(&self, cell: &Cell) -> char {
         if self.latin1() {
@@ -285,18 +326,51 @@ impl Machine for Ansi {
     }
 
     fn reset(&mut self) {
+        let mut fonts = std::mem::take(&mut self.interp.fonts);
+        fonts.clear();
         self.interp = if self.amiga {
             Interpreter::new_amiga(self.default_fg, self.default_bg)
         } else {
             Interpreter::new(self.default_fg, self.default_bg)
         };
         self.interp.pc_charset = self.pc_charset;
+        self.interp.fonts = fonts;
+        self.combine_fonts();
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cterm_fonts_draw_from_their_bank() {
+        let mut m = Ansi::new();
+        m.set_font(Some(BitmapFont::new(8, 16, vec![0; 256 * 16])));
+        m.set_font_source(std::sync::Arc::new(|n| {
+            (n == 36).then(|| BitmapFont::new(8, 8, vec![0xFF; 2048]))
+        }));
+        let mut s = m.new_screen(false);
+        let g0 = m.font_generation();
+        m.feed(b"A\x1b[0;36 DA", &mut s);
+        assert_ne!(m.font_generation(), g0);
+        let font = m.font().unwrap();
+        assert_eq!((font.glyph_count(), font.height), (512, 16));
+        let row = &s.rows()[0].cells;
+        assert_eq!(m.glyph(&row[0]), Some(0x41));
+        assert_eq!(m.glyph(&row[1]), Some(256 + 0x41));
+        assert_eq!(font.row(256 + 0x41, 15), 0xFF, "scaled to the cell");
+        // A new call starts with the machine's own font only.
+        m.reset();
+        assert_eq!(m.font().unwrap().glyph_count(), 256);
+        // The Amiga flavour has no CTerm fonts.
+        let mut a = Ansi::amiga();
+        a.set_font_source(std::sync::Arc::new(|_| {
+            Some(BitmapFont::new(8, 8, vec![0; 2048]))
+        }));
+        a.feed(b"\x1b[0;36 D", &mut s);
+        assert_eq!(a.font_generation(), 0);
+    }
 
     #[test]
     fn screen_sizes() {

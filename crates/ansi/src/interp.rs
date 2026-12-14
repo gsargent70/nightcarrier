@@ -13,7 +13,19 @@ enum State {
     Ground,
     Esc,
     Csi,
+    /// Inside a control string (`ESC P`, `ESC ]`, `ESC _`, `ESC ^`,
+    /// `ESC X`), whose introducer this is, up to its terminator.
+    Str(u8),
+    /// An ESC inside a control string: `\` ends it.
+    StrEsc(u8),
 }
+
+/// The longest control string kept (a board's 8 × 16 font is about 5.5
+/// KB of base64); the rest of a longer one is skipped.
+const MAX_STRING: usize = 16 * 1024;
+
+/// The most answer bytes kept waiting to be sent.
+const MAX_REPLY: usize = 1024;
 
 #[derive(Clone, Debug)]
 pub struct Interpreter {
@@ -59,6 +71,20 @@ pub struct Interpreter {
     margins: Option<(usize, usize)>,
     /// Origin mode (`DECOM`): row positions count from the region's top.
     origin: bool,
+    /// CTerm fonts (TERM-23): the banks in use and the four font slots.
+    pub fonts: crate::cterm::Fonts,
+    /// CTerm `CSI ? 31 h`: bold text uses font slot 1.
+    alt_bright: bool,
+    /// CTerm `CSI ? 32 h`: bold no longer brightens the colour.
+    bright_off: bool,
+    /// CTerm `CSI ? 34 h`: blinking text uses font slot 2.
+    alt_blink: bool,
+    /// CTerm `CSI ? 35 h`: blink no longer blinks.
+    blink_off: bool,
+    /// The control string being read.
+    string: Vec<u8>,
+    /// The font's cell in pixels, for CTerm's `CSI = 3 n`.
+    pub cell_size: (u8, u8),
 }
 
 impl Interpreter {
@@ -90,6 +116,13 @@ impl Interpreter {
             reply: Vec::new(),
             margins: None,
             origin: false,
+            fonts: crate::cterm::Fonts::new(),
+            alt_bright: false,
+            bright_off: false,
+            alt_blink: false,
+            blink_off: false,
+            string: Vec::new(),
+            cell_size: (8, 16),
         }
     }
 
@@ -173,6 +206,15 @@ impl Interpreter {
         self.fg
     }
 
+    /// Queue an answer for the board. Past [`MAX_REPLY`] waiting bytes,
+    /// answers are dropped, so a flood of queries can't make us send
+    /// many times what the board sent.
+    fn answer(&mut self, bytes: &[u8]) {
+        if self.reply.len() + bytes.len() <= MAX_REPLY {
+            self.reply.extend_from_slice(bytes);
+        }
+    }
+
     pub fn take_reply(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.reply)
     }
@@ -189,6 +231,49 @@ impl Interpreter {
             State::Ground => self.ground(b, s),
             State::Esc => self.escape(b, s),
             State::Csi => self.csi(b, s),
+            State::Str(kind) => match b {
+                0x1B => self.state = State::StrEsc(kind),
+                // OSC may also end with BEL.
+                0x07 if kind == b']' => self.end_string(kind),
+                _ => {
+                    if self.string.len() < MAX_STRING {
+                        self.string.push(b);
+                    }
+                }
+            },
+            State::StrEsc(kind) => {
+                if b == b'\\' {
+                    self.end_string(kind);
+                } else {
+                    // Not a terminator: the string ends unread, and this
+                    // ESC starts a new sequence.
+                    self.string.clear();
+                    self.state = State::Esc;
+                    self.escape(b, s);
+                }
+            }
+        }
+    }
+
+    /// A finished control string: CTerm's loadable fonts are kept; any
+    /// other string (palette changes, SyncTERM's APC commands) is ignored.
+    fn end_string(&mut self, kind: u8) {
+        self.state = State::Ground;
+        let text = std::mem::take(&mut self.string);
+        if kind != b'P' || self.amiga {
+            return;
+        }
+        let Some(rest) = text.strip_prefix(b"CTerm:Font:") else {
+            return;
+        };
+        let Some(colon) = rest.iter().position(|&c| c == b':') else {
+            return;
+        };
+        let number = std::str::from_utf8(&rest[..colon])
+            .ok()
+            .and_then(|n| n.parse::<u8>().ok());
+        if let (Some(n), Some(data)) = (number, crate::cterm::base64(&rest[colon + 1..])) {
+            self.fonts.load(n, &data);
         }
     }
 
@@ -262,10 +347,20 @@ impl Interpreter {
             b'8' => self.restore(s),
             b'c' => {
                 let (amiga, pc) = (self.amiga, self.pc_charset);
+                let mut fonts = std::mem::take(&mut self.fonts);
+                let cell_size = self.cell_size;
+                fonts.slots = [0; 4];
                 *self = Interpreter::new(self.default_fg, self.default_bg);
                 self.amiga = amiga;
                 self.pc_charset = pc;
+                self.fonts = fonts;
+                self.cell_size = cell_size;
                 s.clear();
+            }
+            // Control strings: DCS, OSC, APC, PM and SOS.
+            b'P' | b']' | b'_' | b'^' | b'X' => {
+                self.string.clear();
+                self.state = State::Str(b);
             }
             b'D' => self.line_feed(s),
             b'E' => {
@@ -301,6 +396,12 @@ impl Interpreter {
                 match self.intermediate {
                     None => self.dispatch(b, s),
                     Some(i) if self.amiga => self.amiga_intermediate(i, b, s),
+                    // CTerm font selection: CSI Ps1 ; Ps2 SP D.
+                    Some(b' ') if b == b'D' && self.private.is_none() => {
+                        let p = |i| self.params.get(i).copied().unwrap_or(0);
+                        let (slot, number) = (p(0), p(1));
+                        self.fonts.select(slot, number);
+                    }
                     Some(_) => {}
                 }
             }
@@ -323,8 +424,7 @@ impl Interpreter {
             }
             (b' ', b'q') => {
                 let (rows, cols) = (s.height(), s.cols());
-                self.reply
-                    .extend_from_slice(format!("\x1b[1;1;{rows};{cols} r").as_bytes());
+                self.answer(format!("\x1b[1;1;{rows};{cols} r").as_bytes());
             }
             _ => {}
         }
@@ -423,20 +523,17 @@ impl Interpreter {
                 self.newline_mode = f == b'h';
             }
             (None, b'n') => match self.params.first().copied().unwrap_or(0) {
-                5 => self.reply.extend_from_slice(b"\x1b[0n"),
+                5 => self.answer(b"\x1b[0n"),
                 6 => {
                     let r = if self.origin {
                         row.saturating_sub(top)
                     } else {
                         row
                     };
-                    self.reply
-                        .extend_from_slice(format!("\x1b[{};{}R", r + 1, col + 1).as_bytes());
+                    self.answer(format!("\x1b[{};{}R", r + 1, col + 1).as_bytes());
                 }
                 // SyncTERM's screen-size query.
-                255 => self
-                    .reply
-                    .extend_from_slice(format!("\x1b[{h};{w}R").as_bytes()),
+                255 => self.answer(format!("\x1b[{h};{w}R").as_bytes()),
                 _ => {}
             },
             (Some(b'?'), b'h' | b'l') => {
@@ -450,15 +547,76 @@ impl Interpreter {
                         }
                         7 => self.autowrap = on,
                         25 => self.cursor_visible = on,
+                        31 => self.alt_bright = on,
+                        32 => self.bright_off = on,
                         33 => self.ice = on,
+                        34 => self.alt_blink = on,
+                        35 => self.blink_off = on,
                         _ => {}
                     }
                 }
             }
-            // Device attributes, 24-bit colour and other extensions are
-            // accepted and ignored.
+            // CTerm (TERM-23): say who we are, what's supported, and
+            // the state of fonts and modes.
+            (None, b'c') if !self.amiga && self.params.first().copied().unwrap_or(0) == 0 => {
+                self.answer(crate::cterm::DA_REPLY);
+            }
+            (Some(b'<'), b'c') if !self.amiga => {
+                self.answer(crate::cterm::CTDA_REPLY);
+            }
+            (Some(b'='), b'n') if !self.amiga => self.cterm_report(),
+            // CTerm 24-bit colour, drawn with the nearest of the 16.
+            (None, b't') if !self.amiga && self.params.len() == 4 && self.params[0] <= 1 => {
+                let rgb = [self.params[1], self.params[2], self.params[3]];
+                let c = crate::cterm::nearest(&crate::colors::PALETTE, rgb);
+                if self.params[0] == 1 {
+                    self.fg = c;
+                } else {
+                    self.bg = c;
+                }
+            }
+            // Other extensions are accepted and ignored.
             _ => {}
         }
+    }
+
+    /// CTerm's `CSI = Ps n` state and mode reports.
+    fn cterm_report(&mut self) {
+        let reply = match self.params.first().copied().unwrap_or(1) {
+            1 => {
+                let f = &self.fonts;
+                let [s0, s1, s2, s3] = f.slots;
+                format!(
+                    "\x1b[=1;{};{};{s0};{s1};{s2};{s3}n",
+                    f.first_free(),
+                    f.result
+                )
+            }
+            2 => {
+                let modes: Vec<String> = [
+                    (6, self.origin),
+                    (7, self.autowrap),
+                    (25, self.cursor_visible),
+                    (31, self.alt_bright),
+                    (32, self.bright_off),
+                    (33, self.ice),
+                    (34, self.alt_blink),
+                    (35, self.blink_off),
+                ]
+                .iter()
+                .filter(|m| m.1)
+                .map(|m| m.0.to_string())
+                .collect();
+                format!("\x1b[=2;{}n", modes.join(";"))
+            }
+            3 => format!("\x1b[=3;{};{}n", self.cell_size.1, self.cell_size.0),
+            4 => "\x1b[=4;0n".into(),
+            5 => "\x1b[=5;0n".into(),
+            6 => "\x1b[=6;0n".into(),
+            7 => "\x1b[=7n".into(),
+            _ => return,
+        };
+        self.answer(reply.as_bytes());
     }
 
     fn sgr(&mut self) {
@@ -530,12 +688,12 @@ impl Interpreter {
     /// brightens the background in iCE mode, reverse swaps them.
     fn colours(&self) -> (u8, u8, bool) {
         // Amiga bold is a heavier font, not a brighter pen.
-        let fg = if self.bold && self.fg < 8 && !self.amiga {
+        let fg = if self.bold && self.fg < 8 && !self.amiga && !self.bright_off {
             self.fg + 8
         } else {
             self.fg
         };
-        let mut blink = self.blink;
+        let mut blink = self.blink && !self.blink_off;
         let bg = if self.ice && self.blink && self.bg < 8 && !self.amiga {
             blink = false;
             self.bg + 8
@@ -563,8 +721,12 @@ impl Interpreter {
         }
         // Concealed text: drawn in the background colour.
         let fg = if self.conceal { bg } else { fg };
+        // The CTerm font slot this text's attributes pick, and its bank.
+        let slot = usize::from(self.alt_bright && self.bold)
+            | usize::from(self.alt_blink && self.blink) << 1;
+        let bank = self.fonts.bank_of(self.fonts.slots[slot]);
         Cell {
-            code: WRITTEN | u32::from(code),
+            code: WRITTEN | u32::from(code) | u32::from(bank) << crate::cterm::BANK_SHIFT,
             fg,
             bg: if bg == self.default_bg {
                 DEFAULT_BG
@@ -704,6 +866,151 @@ mod tests {
 
     fn cell(s: &Screen, r: usize, c: usize) -> Cell {
         s.rows()[r].cells[c]
+    }
+
+    /// An interpreter whose CTerm fonts are 32 (C64) and 42 (Topaz).
+    fn with_fonts() -> (Interpreter, Screen) {
+        let mut i = Interpreter::new(DEFAULT_FG, 0);
+        i.fonts.set_source(std::sync::Arc::new(|n| {
+            matches!(n, 32 | 42).then(|| nightcarrier_core::BitmapFont::new(8, 8, vec![0; 2048]))
+        }));
+        (i, Screen::new(80, 25, true))
+    }
+
+    fn bank(s: &Screen, r: usize, c: usize) -> u32 {
+        cell(s, r, c).code >> crate::cterm::BANK_SHIFT
+    }
+
+    #[test]
+    fn cterm_font_selection() {
+        let (mut i, mut s) = with_fonts();
+        i.feed(b"A\x1b[0;32 DB\x1b[0;42 DC\x1b[0;0 DD", &mut s);
+        assert_eq!(text(&s, 0), "ABCD");
+        assert_eq!(
+            [
+                bank(&s, 0, 0),
+                bank(&s, 0, 1),
+                bank(&s, 0, 2),
+                bank(&s, 0, 3)
+            ],
+            [0, 1, 2, 0]
+        );
+        // A font this build lacks fails and leaves the slot alone.
+        i.feed(b"\x1b[0;32 D\x1b[0;5 DE\x1b[=1n", &mut s);
+        assert_eq!(bank(&s, 0, 4), 1);
+        assert_eq!(i.take_reply(), b"\x1b[=1;46;1;32;0;0;0n");
+        // Slots 1 and 2 are used by bold and blink only when asked for.
+        i.feed(
+            b"\x1b[0;0 D\x1b[1;42 D\x1b[2;32 D\x1b[1mF\x1b[?31hG\x1b[0;5mH\x1b[?34hI",
+            &mut s,
+        );
+        assert_eq!(
+            [
+                bank(&s, 0, 5),
+                bank(&s, 0, 6),
+                bank(&s, 0, 7),
+                bank(&s, 0, 8)
+            ],
+            [0, 2, 0, 1]
+        );
+        // ?32 and ?35 stop bold brightening and blink blinking.
+        i.feed(b"\x1b[0;1;5m\x1b[?32;35hJ", &mut s);
+        let j = cell(&s, 0, 9);
+        assert_eq!(j.fg, DEFAULT_FG);
+        assert!(!j.attrs.contains(Attrs::BLINK));
+        // RIS clears the slots but keeps the fonts fetched.
+        i.feed(b"\x1bcK", &mut s);
+        assert_eq!(bank(&s, 0, 0), 0);
+        assert_eq!(i.fonts.banks().len(), 2);
+    }
+
+    #[test]
+    fn cterm_loaded_font() {
+        let (mut i, mut s) = with_fonts();
+        let glyphs = [0x5Au8; 2048];
+        let b64 = base64_encode(&glyphs);
+        let mut seq = b"\x1bPCTerm:Font:46:".to_vec();
+        seq.extend_from_slice(b64.as_bytes());
+        seq.extend_from_slice(b"\x1b\\\x1b[0;46 DZ");
+        i.feed(&seq, &mut s);
+        assert_eq!(text(&s, 0), "Z", "the string printed nothing");
+        assert_eq!(bank(&s, 0, 0), 1);
+        assert_eq!(i.fonts.banks()[0].1.row(3, 2), 0x5A);
+        i.feed(b"\x1b[=1n", &mut s);
+        assert_eq!(i.take_reply(), b"\x1b[=1;47;0;46;0;0;0n");
+    }
+
+    fn base64_encode(data: &[u8]) -> String {
+        const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for c in data.chunks(3) {
+            let n = (u32::from(c[0]) << 16)
+                | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+                | u32::from(*c.get(2).unwrap_or(&0));
+            for k in 0..=c.len() {
+                out.push(A[(n >> (18 - 6 * k) & 63) as usize] as char);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_flood_of_queries_is_answered_only_so_far() {
+        // Found by fuzzing: 496 device-attribute queries made 13 KiB of
+        // answers from 1.5 KB.
+        let (mut i, _) = run(&b"\x1b[c".repeat(500));
+        let reply = i.take_reply();
+        assert!(
+            reply.len() <= MAX_REPLY && !reply.is_empty(),
+            "{}",
+            reply.len()
+        );
+        let (mut i, _) = run(&b"\x1b[6n".repeat(500));
+        assert!(i.take_reply().len() <= MAX_REPLY);
+    }
+
+    #[test]
+    fn control_strings_print_nothing() {
+        // OSC with BEL and ST, APC, PM, SOS and an unknown DCS.
+        let (_, s) = run(b"a\x1b]4;1;rgb:ff/00/00\x07b\x1b]0;t\x1b\\c\x1b_SyncTERM:C;L\x1b\\d\x1b^pm\x1b\\e\x1bXs\x1b\\f\x1bPq#0\x1b\\g");
+        assert_eq!(text(&s, 0), "abcdefg");
+        // An ESC that isn't ST ends the string and starts a sequence.
+        let (_, s) = run(b"\x1bPjunk\x1b[2Ch");
+        assert_eq!(text(&s, 0), "  h");
+        // A huge string is skipped without keeping it all.
+        let mut big = b"\x1bP".to_vec();
+        big.resize(100_000, b'x');
+        big.extend_from_slice(b"\x1b\\ok");
+        let (i, s) = run(&big);
+        assert_eq!(text(&s, 0), "ok");
+        assert!(i.string.capacity() <= 2 * MAX_STRING);
+    }
+
+    #[test]
+    fn cterm_queries_and_colour() {
+        let (mut i, s) = run(b"\x1b[c\x1b[<c\x1b[=3n\x1b[?7;33h\x1b[=2n");
+        let reply = i.take_reply();
+        assert_eq!(
+            reply,
+            [
+                crate::cterm::DA_REPLY,
+                crate::cterm::CTDA_REPLY,
+                b"\x1b[=3;16;8n",
+                b"\x1b[=2;7;25;33n",
+            ]
+            .concat()
+        );
+        drop(s);
+        let (_, s) = run(
+            b"\x1b[1;250;10;10t\x1b[1;255;80;90t\x1b[1;250;10;10t\x1b[0;0;0;170tX\x1b[0;1;2;3;4tY",
+        );
+        assert_eq!((cell(&s, 0, 0).fg, cell(&s, 0, 0).bg), (1, 4));
+        assert_eq!(cell(&s, 0, 1).fg, 1, "5 parameters: not CT24BC");
+        // The Amiga answers none of these.
+        let mut a = Interpreter::new_amiga(DEFAULT_FG, 0);
+        let mut s = Screen::new(80, 25, true);
+        a.feed(b"\x1b[c\x1b[<c\x1b[=1n", &mut s);
+        assert!(a.take_reply().is_empty());
     }
 
     #[test]

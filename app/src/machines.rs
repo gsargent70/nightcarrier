@@ -125,6 +125,121 @@ pub fn create(id: &str, choice: FontChoice) -> (Box<dyn Machine>, FontInfo) {
     (m, info)
 }
 
+/// The fonts an ANSI board may switch to with SyncTERM's CTerm font
+/// numbers (TERM-23), from the profiles that have them, each loaded as
+/// Settings chooses for that profile: 32–35 Commodore 64 and 128 upper and
+/// lower case, 36 Atari, 40 and 42 Topaz (the Amiga font), 43 Prestel
+/// (Viewdata) and 44 Atari ST. Each is laid out in the order bytes are
+/// drawn: Commodore and Prestel by screen code, Atari by ATASCII.
+pub fn font_source(config: &nightcarrier_book::Config) -> nightcarrier_core::FontSource {
+    let choices: Vec<(&'static str, Choice)> = ["c64", "c128", "atari", "amiga", "atarist"]
+        .into_iter()
+        .map(|id| (id, Choice::from(config.font_choice(id))))
+        .collect();
+    std::sync::Arc::new(move |number| {
+        let font = |id: &str| {
+            let c = &choices.iter().find(|c| c.0 == id)?.1;
+            load_font(id, c.as_choice()).font
+        };
+        match number {
+            32 | 33 => slice(&font("c64")?, usize::from(number - 32) * 256),
+            34 | 35 => slice(&font("c128")?, usize::from(number - 34) * 256),
+            36 => {
+                use nightcarrier_atari::font::internal_code;
+                let f = font("atari")?;
+                Some(pick(&f, |b| {
+                    Some((u16::from(internal_code(b & 0x7F)), b & 0x80 != 0))
+                }))
+            }
+            40 | 42 => slice(&font("amiga")?, 0),
+            43 => {
+                use nightcarrier_viewdata::font::mosaic_bits;
+                let f = nightcarrier_viewdata::font::build();
+                // 0x20–0x7F letters; with bit 7 set, the contiguous mosaics.
+                Some(pick(&f, |b| {
+                    let c = b & 0x7F;
+                    let mosaic = b & 0x80 != 0 && !(0x40..0x60).contains(&c);
+                    match c {
+                        0..0x20 => None,
+                        _ if mosaic => Some(((96 * 3 + mosaic_bits(c)) as u16, false)),
+                        _ => Some((u16::from(c - 0x20), false)),
+                    }
+                }))
+            }
+            44 => slice(&font("atarist")?, 0),
+            _ => None,
+        }
+    })
+}
+
+/// A font choice that can be kept (a [`FontChoice`] borrows the config).
+enum Choice {
+    Auto,
+    Builtin,
+    File(PathBuf),
+}
+
+impl From<FontChoice<'_>> for Choice {
+    fn from(c: FontChoice) -> Self {
+        match c {
+            FontChoice::Auto => Choice::Auto,
+            FontChoice::Builtin => Choice::Builtin,
+            FontChoice::File(p) => Choice::File(p.to_path_buf()),
+        }
+    }
+}
+
+impl Choice {
+    fn as_choice(&self) -> FontChoice<'_> {
+        match self {
+            Choice::Auto => FontChoice::Auto,
+            Choice::Builtin => FontChoice::Builtin,
+            Choice::File(p) => FontChoice::File(p),
+        }
+    }
+}
+
+/// Glyphs `from..from + 256` of `font`; `None` if it has fewer.
+fn slice(font: &BitmapFont, from: usize) -> Option<BitmapFont> {
+    (font.glyph_count() >= from + 256)
+        .then(|| pick(font, |b| Some(((from + usize::from(b)) as u16, false))))
+}
+
+/// A 256-glyph font: byte `b` draws `font`'s glyph `map(b)`, inverted
+/// when asked; `None` is blank.
+fn pick(font: &BitmapFont, map: impl Fn(u8) -> Option<(u16, bool)>) -> BitmapFont {
+    let mut data = Vec::with_capacity(256 * font.height as usize * font.stride());
+    let full: u16 = if font.width >= 16 {
+        0xFFFF
+    } else {
+        !(0xFFFF >> font.width)
+    };
+    for b in 0..=255u8 {
+        let m = map(b);
+        for y in 0..font.height {
+            let mut bits = match m {
+                Some((g, _)) if (g as usize) < font.glyph_count() => {
+                    if font.stride() == 2 {
+                        font.wide_row(g, y)
+                    } else {
+                        u16::from(font.row(g, y)) << 8
+                    }
+                }
+                _ => 0,
+            };
+            if m.is_some_and(|m| m.1) {
+                bits = !bits & full;
+            }
+            if font.stride() == 2 {
+                data.extend_from_slice(&bits.to_be_bytes());
+            } else {
+                data.push((bits >> 8) as u8);
+            }
+        }
+    }
+    BitmapFont::new(font.width, font.height, data)
+}
+
 /// Which font a machine ended up with, and why.
 #[derive(Clone, Debug, Default)]
 pub struct FontInfo {
@@ -386,6 +501,41 @@ mod tests {
 
     /// BOOK-17: the starter boards are on real machines, in each one's
     /// usual colours, and cover the machines most boards are for.
+    #[test]
+    fn cterm_fonts_in_byte_order() {
+        let mut config = nightcarrier_book::Config::default();
+        for id in ["c64", "c128", "atari", "amiga", "atarist"] {
+            config.set_builtin_font(id);
+        }
+        let source = font_source(&config);
+        for n in [32, 33, 34, 35, 36, 40, 42, 43, 44] {
+            let f = source(n).unwrap_or_else(|| panic!("font {n}"));
+            assert_eq!(f.glyph_count(), 256, "font {n}");
+        }
+        for n in [0, 1, 26, 37, 38, 39, 41, 45, 46, 255] {
+            assert!(source(n).is_none(), "font {n}");
+        }
+        // Commodore: screen code 1 is "A", the same glyph as in the C64
+        // font; 33 is the lower-case half.
+        let c64 = load_font("c64", FontChoice::Builtin).font.unwrap();
+        let rows = |f: &BitmapFont, g: u16| (0..f.height).map(|y| f.row(g, y)).collect::<Vec<_>>();
+        assert_eq!(rows(&source(32).unwrap(), 1), rows(&c64, 1));
+        assert_eq!(rows(&source(33).unwrap(), 1), rows(&c64, 257));
+        assert_ne!(rows(&c64, 1), rows(&c64, 257));
+        // Atari: ATASCII "A" (0x41) is internal code 0x21; 0xC1 is it inverted.
+        let atari = load_font("atari", FontChoice::Builtin).font.unwrap();
+        let a = source(36).unwrap();
+        assert_eq!(rows(&a, 0x41), rows(&atari, 0x21));
+        let inverted: Vec<u8> = rows(&atari, 0x21).iter().map(|r| !r).collect();
+        assert_eq!(rows(&a, 0xC1), inverted);
+        // Prestel: 0x41 is "A"; 0xFF is the full mosaic block.
+        let p = source(43).unwrap();
+        let vd = nightcarrier_viewdata::font::build();
+        assert_eq!(p.wide_row(0x41, 5), vd.wide_row(0x21, 5));
+        assert_eq!(p.wide_row(0xFF, 5), vd.wide_row((96 * 3 + 63) as u16, 5));
+        assert_ne!(p.wide_row(0xFF, 5), 0);
+    }
+
     #[test]
     fn starter_boards_use_each_machines_colours() {
         let book = nightcarrier_book::default_book();

@@ -4,6 +4,11 @@ use crate::{BitmapFont, Cell, KeyEvent, Row, Screen};
 
 pub type Rgb = [u8; 3];
 
+/// Fonts another profile has, asked for by number (SyncTERM's CTerm font
+/// numbers, TERM-23): 256 glyphs of any size in the order bytes are drawn,
+/// or `None` for one this build lacks.
+pub type FontSource = std::sync::Arc<dyn Fn(u8) -> Option<BitmapFont> + Send + Sync>;
+
 /// Native text-screen size of a machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Geometry {
@@ -223,6 +228,13 @@ pub trait Machine: Send {
     fn font(&self) -> Option<&BitmapFont>;
     /// Replace the bitmap font (`None` = draw with [`Machine::fallback_char`]).
     fn set_font(&mut self, font: Option<BitmapFont>);
+    /// Changes whenever [`Machine::font`] does by itself (a board switched
+    /// or sent a font), so a drawing of the old one isn't reused.
+    fn font_generation(&self) -> u64 {
+        0
+    }
+    /// Where the machine finds other profiles' fonts a board may switch to.
+    fn set_font_source(&mut self, _source: FontSource) {}
     /// Glyph index in [`Machine::font`] for a cell (`None` = draw nothing).
     fn glyph(&self, cell: &Cell) -> Option<u16>;
     /// Unicode approximation of a cell, used when no bitmap font is loaded.

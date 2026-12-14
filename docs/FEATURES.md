@@ -34,7 +34,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
-| IDEA-42 | SyncTERM (CTerm) extensions: switching fonts by escape sequence, and its other ANSI additions | Many Synchronet boards pick fonts (Topaz, PETSCII, Atari) this way. ANSI music is MACH-21 |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
 | IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
@@ -147,6 +146,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done v1.0.3 (#18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
 | TERM-21 | Full screen (F11, View → Full screen), hiding the menu and status bars | S | Done (unreleased, #30) | Was IDEA-50. The status bar comes back during a transfer or dial queue; a reminder of F11 for 4 s; the saved window size ignores full screen. Checked on Hyprland |
 | TERM-22 | Bigger ANSI screens per entry: **Screen size** in the editor (80×25, 80×30, 80×43, 80×50, 80×60, 132×25, 132×37, 132×52), told to the board through Telnet NAWS, the SSH terminal request and cursor-position reports | M | Done (unreleased, #45) | Was IDEA-41. The Amiga flavour stays 80×25 |
+| TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Doing | Was IDEA-42. The code-page fonts, MicroKnight and P0T NOoDLE aren't included; ANSI music is MACH-21 |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -252,7 +252,7 @@ items inside a wave can come in any order.
    the entry's preview).
 2. **v1.2, today's Synchronet and Mystic boards:** CONN-12 (was IDEA-39: Telnet
    over TLS), CONN-13 (was IDEA-40: WebSocket addresses), TERM-22 (was IDEA-41: 80×50 and
-   132-column ANSI screens, told to the board through NAWS), IDEA-42 (SyncTERM's
+   132-column ANSI screens, told to the board through NAWS), TERM-23 (was IDEA-42: SyncTERM's
    CTerm extensions: fonts by escape sequence and the rest). Each checked
    against a local Synchronet or a fake board, never a public login.
 3. **v1.3, comfort and access:** IDEA-33 (System theme) with IDEA-51

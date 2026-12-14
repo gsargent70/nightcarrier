@@ -127,6 +127,12 @@ first machine profile. Private notes that must stay out of the repo are in
   ANSI / PC offers bigger screens per entry (`SIZES`, TERM-22) through
   `Machine::screen_sizes` / `set_screen_size`; `App::use_screen_size`
   picks the entry's on each call and the machine's own for art.
+  `src/cterm.rs` is SyncTERM's CTerm extensions (TERM-23): each cell
+  keeps its font bank in bits 16–23 of its code, the machine draws from
+  one combined font (`Machine::font_generation` changes when it's
+  rebuilt, and the app's texture key carries it), and
+  `machines::font_source` hands it the other profiles' fonts in byte
+  order.
 - `crates/apple2`: Apple II, 40 and 80 columns (`docs/apple2-spec.md`): the
   IIe / IIc firmware's `COUT` codes, inverse and MouseText.
 - `crates/vt52`: VT52, CP/M (ADM-3A / Kaypro), Atari ST and MSX profiles:

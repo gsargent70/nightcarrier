@@ -202,6 +202,14 @@ BBSes. Details are in
   Synchronet and Mystic use), so boards that fit their menus to the screen
   use the room. A wide screen may need a smaller scale, or the window
   scrolls sideways. Art files and boards without a choice stay 80×25.
+- **SyncTERM fonts.** NightCarrier understands SyncTERM's CTerm
+  additions, so Synchronet boards can switch fonts with an escape
+  sequence: the Commodore 64 and 128, Atari, Amiga Topaz, Prestel and
+  Atari ST fonts (each the one that machine uses in NightCarrier, so a
+  ROM you chose in Settings is used here too), or a font the board sends
+  itself. Other fonts SyncTERM has (the code pages, MicroKnight, P0T
+  NOoDLE) aren't included; text in them stays in the PC font. 24-bit
+  colours are drawn with the nearest of the 16.
 - **Keys.** Arrows, Home/End, Page Up/Down and Insert send the usual ANSI
   key codes. Ctrl+letters send control codes (Ctrl+C included). See
   **Help → Keyboard**.

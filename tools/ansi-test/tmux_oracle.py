@@ -63,6 +63,9 @@ CASES = {
     "full_screen_il_dl": fill() + f"{E}3;1H{E}2L{E}10;1H{E}M",
     "full_screen_ri": fill() + f"{E}1;1H\x1bMTOP",
     "full_screen_su_sd": fill() + f"{E}2S{E}1T",
+    # Control strings (TERM-23) print nothing: OSC ended by BEL and by ST,
+    # a DCS, and an APC.
+    "control_strings": "a\x1b]0;title\x07b\x1b]2;t\x1b\\c\x1bP1$r\x1b\\d\x1b_x\x1b\\e",
 }
 
 

@@ -6,6 +6,7 @@
 mod support;
 
 mod boards;
+mod cterm;
 mod features;
 mod keyring;
 mod keys;

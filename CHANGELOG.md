@@ -5,6 +5,14 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **SyncTERM fonts:** Synchronet boards that switch fonts by escape
+  sequence (Commodore 64 and 128, Atari, Amiga Topaz, Prestel, Atari ST)
+  or send their own now show them, and NightCarrier answers as CTerm
+  does when a board asks what it supports. Boards' title and palette
+  strings no longer print as stray text.
+- **Fixed:** choosing a different font in Settings now shows straight
+  away; the old drawing used to stay until NightCarrier was restarted.
+
 - **Bigger ANSI screens:** an ANSI / PC entry can choose a screen size in
   its editor: 80×30, 80×43, 80×50, 80×60, 132×25, 132×37 or 132×52 as
   well as the usual 80×25. Boards are told the size when they ask, so
