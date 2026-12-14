@@ -12,12 +12,13 @@ use super::support::{app, click, set_focused, set_fullscreen, wait_for};
 use crate::app::App;
 use crate::desktop::MotionSource;
 
-/// Over `secs` of real time: how many frames showed the blinking text, the
-/// cursor, both off.
+/// Over at least `secs` of real time and 25 frames (a slow CI machine
+/// draws fewer frames a second): how many frames showed the blinking
+/// text, the cursor, both off.
 fn watch(h: &mut Harness<'static, App>, secs: f32) -> (usize, usize, usize) {
     let (mut text_off, mut cursor_off, mut frames) = (0, 0, 0);
     let end = Instant::now() + Duration::from_secs_f32(secs);
-    while Instant::now() < end {
+    while Instant::now() < end || frames < 25 {
         h.step();
         frames += 1;
         text_off += usize::from(!h.state().blink_shown);
@@ -62,6 +63,8 @@ fn reduced_motion_keeps_things_still() {
     wait_for(&mut h, 4.0, "the bell symbol to go", |h| {
         !h.state().bell_symbol_shown()
     });
+    // Its time is up; the next frames draw the status bar without it.
+    h.run_steps(2);
     assert!(h.query_by_label("🔔 Bell").is_none());
 
     // The desktop says full motion again: everything moves as before.
