@@ -49,6 +49,7 @@ impl Desktop {
 
     /// Record the portal's `color-scheme` value (0 none, 1 dark, 2 light;
     /// anything else counts as none).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn set_scheme(&self, value: u32) {
         let v = if value <= 2 { value as u8 } else { 0 };
         self.scheme.store(v, Ordering::Relaxed);
