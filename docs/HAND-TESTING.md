@@ -76,7 +76,7 @@ You need: NightCarrier and a board or two (no account needed).
       field. Try NVDA on Windows and VoiceOver on the Mac when you're
       there. The tests listen to what NightCarrier hands a screen reader
       (over real AT-SPI here); how it sounds, and whether it's pleasant
-      to use, needs you and a real screen reader. (TERM-26, #PR,
+      to use, needs you and a real screen reader. (TERM-26, #49,
       unreleased)
 
 ### At this PC: calling real boards for each machine

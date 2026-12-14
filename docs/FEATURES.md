@@ -14,7 +14,7 @@ what's built, what's planned, and ideas for later.
 - A feature's row is updated in the same change that builds it.
 
 **Status:** `Idea` (captured) · `Planned` (wanted) · `Doing` (on a branch,
-PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #PR)` until the
+PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #49)` until the
 release) · `Dropped` (reason in Notes)
 
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
@@ -149,7 +149,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Done (unreleased, #46) | Was IDEA-42. The code-page fonts (IDEA-60), MicroKnight, mO'sOul and P0T NOoDLE (IDEA-61) aren't included; ANSI music is MACH-21 |
 | TERM-24 | A **System** theme that follows the desktop's light or dark setting, live; the default for new settings | S | Done (unreleased, #47) | Was IDEA-33. On Linux the desktop portal's `color-scheme` over D-Bus (winit never asks under Wayland), elsewhere the window toolkit's report; then Dark. **Decided 2026-12-14:** new installs start on System, saved Dark or Light stays |
 | TERM-25 | Reduced motion: Settings → Display → **Motion** (Follow desktop, Reduce, Full). Reduced, flashing text and the cursor stay steady, egui doesn't animate, and the bell shows **🔔 Bell** in the status bar for 2 s instead of the flash (the status bar comes back in full screen) | S | Done (unreleased, #48) | Was IDEA-51. Linux: the portal's `reduced-motion`, GNOME's `enable-animations` or KDE's `AnimationDurationFactor`, live; the Mac: `defaults read com.apple.universalaccess reduceMotion` every 5 s; Windows: Settings only (IDEA-62) |
-| TERM-26 | Screen reader: what the board sends is read aloud once it stops sending (the newest 4,000 characters of a flood), **View → Read Screen Aloud** (Alt+L) reads the whole screen, the terminal hands its text to the screen reader row by row, and every control has a name | M | Done (unreleased, #PR) | Was IDEA-52. Through egui's AccessKit (AT-SPI on Linux, UI Automation on Windows, the Mac's accessibility); nothing runs unless a screen reader asks. **Decided 2026-12-14:** new lines read as they arrive, the whole screen on request. `tools/a11y-test/run.sh` listens over real AT-SPI |
+| TERM-26 | Screen reader: what the board sends is read aloud once it stops sending (the newest 4,000 characters of a flood), **View → Read Screen Aloud** (Alt+L) reads the whole screen, the terminal hands its text to the screen reader row by row, and every control has a name | M | Done (unreleased, #49) | Was IDEA-52. Through egui's AccessKit (AT-SPI on Linux, UI Automation on Windows, the Mac's accessibility); nothing runs unless a screen reader asks. **Decided 2026-12-14:** new lines read as they arrive, the whole screen on request. `tools/a11y-test/run.sh` listens over real AT-SPI |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
