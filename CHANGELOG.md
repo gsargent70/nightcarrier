@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- A new address book now has a board to try for each of the main
+  machines, besides the four C64 boards: Vertrauen (ANSI / PC), Atari
+  BBS Gateway (Atari 8-bit), Digital Highway (Amiga), Captain's
+  Quarters BBS (Apple II), DarkForce! BBS (Atari ST) and Telstar
+  (Viewdata). Existing address books don't change.
 - **Import BBS list** guesses far more boards' machines. With the Telnet
   BBS Guide's full listing beside its `syncterm.lst` (both come in the
   same zip), it goes by the software each board runs: of the December

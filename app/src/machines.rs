@@ -384,6 +384,42 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
 mod tests {
     use super::*;
 
+    /// BOOK-17: the starter boards are on real machines, in each one's
+    /// usual colours, and cover the machines most boards are for.
+    #[test]
+    fn starter_boards_use_each_machines_colours() {
+        let book = nightcarrier_book::default_book();
+        for e in &book {
+            assert!(
+                AVAILABLE.iter().any(|&(id, _)| id == e.machine),
+                "{}: no machine {}",
+                e.name,
+                e.machine
+            );
+            assert_eq!(
+                (e.foreground, e.background),
+                default_colours(&e.machine),
+                "{}",
+                e.name
+            );
+            assert!(e.validate().is_ok(), "{}", e.name);
+        }
+        for m in [
+            "c64",
+            "ansi",
+            "atari",
+            "amiga",
+            "apple2-80",
+            "atarist",
+            "viewdata",
+        ] {
+            assert!(
+                book.iter().any(|e| e.machine == m),
+                "no starter board for {m}"
+            );
+        }
+    }
+
     #[test]
     fn each_machine_rings_its_own_bell() {
         for &(id, _) in AVAILABLE {

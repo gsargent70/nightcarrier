@@ -31,7 +31,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-33 | A **System** theme that follows the desktop's light or dark setting | From the 2026-12 review (#29). Dark and Light only for now; check that eframe actually reports the system theme under Wayland before offering it |
-| IDEA-35 | Starter boards for more machines in a new address book | From the 2026-12 review (#29). A new book has four C64 boards only; Import BBS list… covers the rest, but ANSI and Atari newcomers see nothing of theirs |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
@@ -121,6 +120,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-14 | My notes per entry (handle, login hints, doors), separate from the description that lists fill in: in the details, the list's hover text and the filter, and in a window beside the terminal during a call | S | Done (unreleased, #30) | Was IDEA-44. `notes` in the entry, written only when set; exported with the entry |
 | BOOK-15 | The address book fits a small window (800 × 600) instead of running off its bottom edge | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
 | BOOK-16 | BBS-list import guesses the machine from the Telnet BBS Guide's full listing beside `syncterm.lst`: the software each board runs (Image BBS, AmiExpress, GBBS Pro…), and for shared or custom software the board's name and description | M | Done (unreleased, #39) | Was IDEA-59 (TEST-10: the December 2026 `syncterm.lst` has no screen modes, so all 1,169 boards came in as ANSI). `crates/book/src/guide.rs`; `examples/guide_machines.rs` shows the guesses for a real download (149 boards) |
+| BOOK-17 | Starter boards for more machines in a new address book: one each for ANSI, Atari 8-bit, Amiga, Apple II, Atari ST and Viewdata, besides the four C64 boards | S | Doing | Was IDEA-35 (2026-12 review, #29). Chosen from the December 2026 guide, all answering; existing books don't change. `starter_boards_answer` (on demand) calls each one, greeting only |
 
 ## 4. Terminal display (TERM)
 
@@ -246,7 +246,7 @@ items inside a wave can come in any order.
    since v1.0.3. The first signed release.
 1. **v1.1, finding boards and keeping track of them:** BOOK-16 (was
    IDEA-59: import guesses the machine from the list's own board
-   details: all 1,169 boards came in as ANSI), IDEA-35 (starter boards for every machine in
+   details: all 1,169 boards came in as ANSI), BOOK-17 (was IDEA-35: starter boards for every machine in
    a new address book), IDEA-55 (import the Commodore BBS Outpost list;
    check its format and terms first), IDEA-45 (online timer and call
    statistics per board), IDEA-46 (offer the last screen as the entry's

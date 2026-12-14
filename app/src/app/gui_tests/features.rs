@@ -802,3 +802,52 @@ fn public_bbs_list_imports_and_calls() {
     }
     assert!(answered >= 2, "only {answered} boards answered");
 }
+
+/// BOOK-17: every starter board in a new address book answers, through
+/// the app, and shows readable text on its machine. On demand only (it
+/// calls real boards, going no further than their greeting):
+/// `cargo test -p nightcarrier starter_boards_answer -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn starter_boards_answer() {
+    let s = Scratch::new("starters");
+    let mut config = s.config();
+    config.address_book = nightcarrier_book::default_book();
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let mut silent = Vec::new();
+    for entry in nightcarrier_book::default_book() {
+        let ctx = h.ctx.clone();
+        h.state_mut().connect(&ctx, entry.clone());
+        let end = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < end && h.state().rx < 300 && h.state().windows.failure.is_none() {
+            h.step();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // Give the greeting a moment to finish drawing.
+        for _ in 0..50 {
+            h.step();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let text = screen_text(h.state());
+        let words: Vec<&str> = text
+            .split_whitespace()
+            .filter(|w| w.len() > 2 && w.chars().all(|c| c.is_ascii_alphabetic()))
+            .take(8)
+            .collect();
+        eprintln!(
+            "{} ({} as {}): {} bytes; {:?}",
+            entry.name,
+            entry.address,
+            entry.machine,
+            h.state().rx,
+            words
+        );
+        if h.state().rx == 0 {
+            silent.push(entry.name.clone());
+        }
+        h.state_mut().hang_up();
+        h.run_steps(2);
+    }
+    assert!(silent.is_empty(), "no answer from {silent:?}");
+}

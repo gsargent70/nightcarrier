@@ -422,6 +422,14 @@ C64 (as do Ctrl+C and Ctrl+X).
 
 ## Address book
 
+A new address book starts with a few boards to try, one or more for each
+of the machines most boards are for: Antidote, Boar's Head Tavern,
+RetroCampus and The Hidden (Commodore 64), Vertrauen (ANSI / PC),
+Atari BBS Gateway (Atari 8-bit), Digital Highway (Amiga ANSI),
+Captain's Quarters BBS (Apple II, 80 columns), DarkForce! BBS (Atari ST)
+and Telstar (Viewdata). Delete any you don't want; [Import BBS
+list…](#importing-a-public-bbs-list) adds hundreds more.
+
 Terminal → Address Book… lists your BBSes:
 - **New / Edit / Delete** manage entries.
 - **Up / Down** reorder them.

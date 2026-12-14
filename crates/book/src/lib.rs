@@ -269,13 +269,64 @@ impl Entry {
     }
 }
 
-/// Starter address book: a few public C64 BBSes (no art).
+/// Starter address book (BOOK-17): a few public C64 BBSes, then one for
+/// each of the other machines most boards are for, all answering when
+/// chosen (December 2026). No art. The colours are each machine's usual
+/// ones (the app's `machines::default_colours`; a test there checks).
 pub fn default_book() -> Vec<Entry> {
+    let board =
+        |name: &str, address: &str, port: u16, machine: &str, telnet: bool, fg: u8, bg: u8| {
+            let mut e = Entry::new(name, address, port);
+            e.machine = machine.into();
+            e.telnet = telnet;
+            (e.foreground, e.background) = (fg, bg);
+            e
+        };
     vec![
         Entry::new("Antidote", "antidote.triad.se", 64128),
         Entry::new("Boar's Head Tavern", "byob.hopto.org", 64128),
         Entry::new("RetroCampus", "bbs.retrocampus.com", 6510),
         Entry::new("The Hidden", "the-hidden.hopto.org", 64128),
+        // Synchronet's home board.
+        board("Vertrauen", "vert.synchro.net", 23, "ansi", true, 7, 0),
+        board(
+            "Atari BBS Gateway",
+            "ataribbs.ddns.net",
+            6502,
+            "atari",
+            false,
+            0x0A,
+            0x94,
+        ),
+        board(
+            "Digital Highway",
+            "digitalhighway.com.se",
+            1084,
+            "amiga",
+            true,
+            7,
+            0,
+        ),
+        board(
+            "Captain's Quarters BBS",
+            "cqbbs.ddns.net",
+            6502,
+            "apple2-80",
+            false,
+            2,
+            0,
+        ),
+        board(
+            "DarkForce! BBS",
+            "darkforce-bbs.dyndns.org",
+            1040,
+            "atarist",
+            false,
+            3,
+            0,
+        ),
+        // The Prestel-style Viewdata service.
+        board("Telstar", "glasstty.com", 6502, "viewdata", false, 7, 0),
     ]
 }
 
@@ -974,11 +1025,12 @@ mod tests {
         assert_eq!(c.move_entry(0, true), 0, "top stays put");
         assert_eq!(c.move_entry(0, false), 1);
         assert_eq!(names(&c)[..2], ["Boar's Head Tavern", "Antidote"]);
-        assert_eq!(c.move_entry(3, false), 3, "bottom stays put");
-        assert_eq!(c.move_entry(9, true), 9, "out of range ignored");
+        let last = c.address_book.len() - 1;
+        assert_eq!(c.move_entry(last, false), last, "bottom stays put");
+        assert_eq!(c.move_entry(99, true), 99, "out of range ignored");
         assert_eq!(c.remove_entry(1).unwrap().name, "Antidote");
-        assert_eq!(c.address_book.len(), 3);
-        assert!(c.remove_entry(7).is_none());
+        assert_eq!(c.address_book.len(), last);
+        assert!(c.remove_entry(99).is_none());
     }
 
     #[test]
@@ -1034,7 +1086,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("nightcarrier-test-{}", std::process::id()));
         let path = dir.join("config.json");
         let cfg = Config::load(&path).unwrap();
-        assert_eq!(cfg.address_book.len(), 4);
+        assert_eq!(cfg.address_book, default_book());
         cfg.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), cfg);
         std::fs::remove_dir_all(dir).ok();
