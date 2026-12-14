@@ -83,7 +83,7 @@ You need: NightCarrier and a board or two (no account needed).
       one with the key the palette names: both show the same on the
       board. Do it on a C64 and an ANSI board. The tests check each key
       and byte against the machines' own keyboards; whether the window
-      is easy to find your way around needs you. (KEY-04, #PR,
+      is easy to find your way around needs you. (KEY-04, #50,
       unreleased)
 
 ### At this PC: calling real boards for each machine

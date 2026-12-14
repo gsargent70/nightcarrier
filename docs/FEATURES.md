@@ -192,7 +192,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | KEY-01 | C64 Positional and Hybrid keymaps (Left Ctrl = C=, Tab = CTRL) | M | Done v1.0.0 | egui can't tell Left from Right Ctrl |
 | KEY-02 | Keys per machine (Atari, ANSI, Amiga, Viewdata, …) | M | Done v1.0.0 | Added with each profile |
 | KEY-03 | Help → Keyboard lists each machine's keys | S | Done v1.0.0 | |
-| KEY-04 | **View → Character Palette** (Alt+G): every character the machine shows for one byte, in its own font and current character set, to click and send; pointing at one shows its byte and the key that types it | M | Done (unreleased, #PR) | Was IDEA-47. Worked out by asking a fresh copy of the machine (each byte on an empty screen, each key with Shift and Ctrl as the app presses it), so every profile has one; a character two bytes draw is listed once, under the byte a key sends |
+| KEY-04 | **View → Character Palette** (Alt+G): every character the machine shows for one byte, in its own font and current character set, to click and send; pointing at one shows its byte and the key that types it | M | Done (unreleased, #50) | Was IDEA-47. Worked out by asking a fresh copy of the machine (each byte on an empty screen, each key with Shift and Ctrl as the app presses it), so every profile has one; a character two bytes draw is listed once, under the byte a key sends |
 
 ## 8. Settings and packaging (SET)
 
