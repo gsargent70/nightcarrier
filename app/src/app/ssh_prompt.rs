@@ -1,5 +1,5 @@
-//! The questions an SSH connection asks: trust the board's host key, and
-//! the login (CONN-06).
+//! The questions a connection asks: trust the board's SSH host key or TLS
+//! certificate (CONN-12), and the SSH login (CONN-06).
 
 use super::*;
 use crate::net::Question;
@@ -8,6 +8,8 @@ use tokio::sync::oneshot;
 /// A question waiting for the user, with what they've typed so far.
 pub(super) enum Prompt {
     HostKey {
+        /// An SSH host key or a TLS certificate.
+        kind: KeyKind,
         /// `host:port`, as the key is stored.
         board: String,
         key: String,
@@ -25,6 +27,24 @@ pub(super) enum Prompt {
     },
 }
 
+/// What identifies the board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum KeyKind {
+    Ssh,
+    /// A TLS certificate no authority vouches for.
+    Tls,
+}
+
+impl KeyKind {
+    /// Where trusted keys of this kind are kept.
+    fn trusted(self, config: &Config) -> &std::collections::BTreeMap<String, String> {
+        match self {
+            KeyKind::Ssh => &config.ssh_host_keys,
+            KeyKind::Tls => &config.tls_certs,
+        }
+    }
+}
+
 /// What the host-key check decides without asking.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum KeyCheck {
@@ -36,8 +56,8 @@ pub(super) enum KeyCheck {
     Changed(String),
 }
 
-pub(super) fn check_key(config: &Config, board: &str, key: &str) -> KeyCheck {
-    match config.ssh_host_keys.get(board) {
+pub(super) fn check_key(config: &Config, kind: KeyKind, board: &str, key: &str) -> KeyCheck {
+    match kind.trusted(config).get(board) {
         Some(k) if k == key => KeyCheck::Known,
         Some(k) => KeyCheck::Changed(k.clone()),
         None => KeyCheck::New,
@@ -52,27 +72,10 @@ impl App {
             nightcarrier_book::board_key(&s.address, s.port)
         });
         match question {
-            Question::HostKey { key, reply } => match check_key(&self.config, &board, &key) {
-                KeyCheck::Known => {
-                    let _ = reply.send(true);
-                }
-                KeyCheck::New => {
-                    self.windows.prompt = Some(Prompt::HostKey {
-                        board,
-                        key,
-                        old: None,
-                        reply,
-                    })
-                }
-                KeyCheck::Changed(old) => {
-                    self.windows.prompt = Some(Prompt::HostKey {
-                        board,
-                        key,
-                        old: Some(old),
-                        reply,
-                    })
-                }
-            },
+            Question::HostKey { key, reply } => self.ask_key(KeyKind::Ssh, board, key, reply),
+            Question::Certificate { fingerprint, reply } => {
+                self.ask_key(KeyKind::Tls, board, fingerprint, reply)
+            }
             Question::Login {
                 user,
                 failed,
@@ -89,21 +92,50 @@ impl App {
         }
     }
 
+    /// Connect when `key` is the one trusted for `board`, else ask.
+    fn ask_key(&mut self, kind: KeyKind, board: String, key: String, reply: oneshot::Sender<bool>) {
+        let old = match check_key(&self.config, kind, &board, &key) {
+            KeyCheck::Known => {
+                let _ = reply.send(true);
+                return;
+            }
+            KeyCheck::New => None,
+            KeyCheck::Changed(old) => Some(old),
+        };
+        self.windows.prompt = Some(Prompt::HostKey {
+            kind,
+            board,
+            key,
+            old,
+            reply,
+        });
+    }
+
     /// Answer the host-key question; trusting remembers the key.
     pub(super) fn answer_host_key(&mut self, trust: bool) -> Result<(), String> {
         match self.windows.prompt.take() {
             Some(Prompt::HostKey {
-                board, key, reply, ..
+                kind,
+                board,
+                key,
+                reply,
+                ..
             }) => {
                 if trust {
-                    self.config.ssh_host_keys.insert(board, key);
+                    match kind {
+                        KeyKind::Ssh => self.config.ssh_host_keys.insert(board, key),
+                        KeyKind::Tls => self.config.tls_certs.insert(board, key),
+                    };
                     self.save_config();
                 }
                 let _ = reply.send(trust);
                 if !trust {
                     // The user said no: hang up here, so the refusal isn't
                     // reported as a failed call.
-                    self.disconnect("Not connected: host key not trusted");
+                    self.disconnect(match kind {
+                        KeyKind::Ssh => "Not connected: host key not trusted",
+                        KeyKind::Tls => "Not connected: certificate not trusted",
+                    });
                 }
                 Ok(())
             }
@@ -144,8 +176,16 @@ impl App {
             return;
         };
         let title = match prompt {
-            Prompt::HostKey { old: None, .. } => "New SSH host key",
-            Prompt::HostKey { .. } => "SSH host key changed",
+            Prompt::HostKey {
+                kind: KeyKind::Ssh,
+                old: None,
+                ..
+            } => "New SSH host key",
+            Prompt::HostKey {
+                kind: KeyKind::Ssh, ..
+            } => "SSH host key changed",
+            Prompt::HostKey { old: None, .. } => "New TLS certificate",
+            Prompt::HostKey { .. } => "TLS certificate changed",
             Prompt::Login { .. } => "SSH login",
         };
         egui::Window::new(title)
@@ -159,20 +199,35 @@ impl App {
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                 match prompt {
                     Prompt::HostKey {
-                        board, key, old, ..
+                        kind,
+                        board,
+                        key,
+                        old,
+                        ..
                     } => {
-                        match old {
-                            None => {
+                        match (&*old, *kind) {
+                            (None, KeyKind::Ssh) => {
                                 ui.label(format!(
                                     "This is the first SSH connection to {board}. \
                                      The board identifies itself with this key:"
                                 ));
                             }
-                            Some(old) => {
+                            (None, KeyKind::Tls) => {
+                                ui.label(format!(
+                                    "{board} encrypts the line with a certificate no \
+                                     authority vouches for. Most boards make their own, \
+                                     so this is usual. It identifies itself with:"
+                                ));
+                            }
+                            (Some(old), _) => {
+                                let what = match kind {
+                                    KeyKind::Ssh => "SSH key",
+                                    KeyKind::Tls => "TLS certificate",
+                                };
                                 ui.colored_label(
                                     crate::theme::bad(ui.visuals()),
                                     format!(
-                                        "The SSH key of {board} has changed since you \
+                                        "The {what} of {board} has changed since you \
                                          trusted it. The board may have been reinstalled, \
                                          or someone may be intercepting the connection."
                                     ),
@@ -195,7 +250,11 @@ impl App {
                                 if ui.button("Don't connect").clicked() {
                                     host_key_answer = Some(false);
                                 }
-                                if ui.button("Trust the new key").clicked() {
+                                let label = match kind {
+                                    KeyKind::Ssh => "Trust the new key",
+                                    KeyKind::Tls => "Trust the new certificate",
+                                };
+                                if ui.button(label).clicked() {
                                     host_key_answer = Some(true);
                                 }
                             }
@@ -268,6 +327,7 @@ mod tests {
     #[test]
     fn host_keys_are_checked_per_board() {
         let mut c = Config::default();
+        let check_key = |c: &Config, b: &str, k: &str| check_key(c, KeyKind::Ssh, b, k);
         assert_eq!(check_key(&c, "h:22", "ssh-ed25519 SHA256:a"), KeyCheck::New);
         c.ssh_host_keys
             .insert("h:22".into(), "ssh-ed25519 SHA256:a".into());
@@ -282,6 +342,25 @@ mod tests {
         assert_eq!(
             check_key(&c, "h:2222", "ssh-ed25519 SHA256:a"),
             KeyCheck::New
+        );
+    }
+
+    #[test]
+    fn certificates_are_kept_apart_from_host_keys() {
+        let mut c = Config::default();
+        c.ssh_host_keys.insert("h:992".into(), "SHA256:a".into());
+        assert_eq!(
+            check_key(&c, KeyKind::Tls, "h:992", "SHA256:a"),
+            KeyCheck::New
+        );
+        c.tls_certs.insert("h:992".into(), "SHA256:a".into());
+        assert_eq!(
+            check_key(&c, KeyKind::Tls, "h:992", "SHA256:a"),
+            KeyCheck::Known
+        );
+        assert_eq!(
+            check_key(&c, KeyKind::Tls, "h:992", "SHA256:b"),
+            KeyCheck::Changed("SHA256:a".into())
         );
     }
 }

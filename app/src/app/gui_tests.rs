@@ -11,5 +11,6 @@ mod keyring;
 mod keys;
 mod look;
 mod ssh;
+mod tls;
 mod transfers;
 mod updating;

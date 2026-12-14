@@ -2664,10 +2664,13 @@ dependencies = [
  "nightcarrier-vt52",
  "notify-rust",
  "rfd",
+ "ring",
  "russh",
+ "rustls",
  "serde_json",
  "tokio",
  "ureq",
+ "webpki-roots 0.26.11",
  "winresource",
 ]
 

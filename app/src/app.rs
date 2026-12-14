@@ -61,6 +61,8 @@ struct Session {
     port: u16,
     /// An SSH session (Telnet is never layered on SSH).
     ssh: bool,
+    /// Telnet inside TLS (CONN-12).
+    tls: bool,
     echo: bool,
     connected: bool,
     /// When the call got through, for the online timer and the board's
@@ -98,7 +100,8 @@ impl Session {
             None if self.ssh => "ssh".into(),
             None => "raw".into(),
             Some(t) => format!(
-                "telnet{}",
+                "telnet{}{}",
+                if self.tls { "+tls" } else { "" },
                 if t.server_binary() && t.client_binary() {
                     " 8-bit"
                 } else {
@@ -545,6 +548,9 @@ impl App {
                 rows: g.rows as u32,
             };
             Connection::open_ssh(entry.address.clone(), entry.port, params, timeout, wake)
+        } else if entry.tls {
+            let roots = crate::tls::system_roots();
+            Connection::open_tls(entry.address.clone(), entry.port, roots, timeout, wake)
         } else {
             Connection::open(entry.address.clone(), entry.port, timeout, wake)
         };
@@ -554,7 +560,7 @@ impl App {
         );
         self.watcher = Watcher::default();
         self.login = login::AutoLogin::for_entry(&entry, ctx);
-        let telnet = (entry.telnet && !entry.ssh).then(|| {
+        let telnet = ((entry.telnet || entry.tls) && !entry.ssh).then(|| {
             nightcarrier_telnet::Telnet::new(
                 self.machine.telnet_terminal_type(),
                 g.cols as u16,
@@ -567,6 +573,7 @@ impl App {
             address: entry.address,
             port: entry.port,
             ssh: entry.ssh,
+            tls: entry.tls && !entry.ssh,
             echo: entry.echo,
             connected: false,
             since: None,
@@ -1267,10 +1274,13 @@ struct Target {
     port: u16,
 }
 
-/// `host:port`, `telnet://host[:port]` or `ssh://[user@]host[:port]`.
+/// `host:port`, `telnet://host[:port]`, `telnets://host[:port]` or
+/// `ssh://[user@]host[:port]`.
 fn parse_target(arg: &str) -> Option<Target> {
     let (protocol, rest) = if let Some(r) = arg.strip_prefix("telnet://") {
         (Some(Protocol::Telnet), r)
+    } else if let Some(r) = arg.strip_prefix("telnets://") {
+        (Some(Protocol::TelnetTls), r)
     } else if let Some(r) = arg.strip_prefix("ssh://") {
         (Some(Protocol::Ssh), r)
     } else {
@@ -1283,13 +1293,7 @@ fn parse_target(arg: &str) -> Option<Target> {
     };
     let (host, port) = match rest.rsplit_once(':') {
         Some((h, p)) => (h, p.parse().ok()?),
-        None => (
-            rest,
-            match protocol? {
-                Protocol::Ssh => 22,
-                _ => 23,
-            },
-        ),
+        None => (rest, protocol?.usual_port()),
     };
     (!host.is_empty() && !host.contains(char::is_whitespace)).then(|| Target {
         protocol,
@@ -1412,6 +1416,10 @@ mod tests {
         assert_eq!(
             parse_target("ssh://bbs.example.org"),
             t(Some(Protocol::Ssh), "", "bbs.example.org", 22)
+        );
+        assert_eq!(
+            parse_target("telnets://bbs.example.org"),
+            t(Some(Protocol::TelnetTls), "", "bbs.example.org", 992)
         );
         assert_eq!(parse_target("ssh://h:notaport"), None);
         assert_eq!(parse_target("my file.seq"), None);

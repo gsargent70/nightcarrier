@@ -28,6 +28,7 @@ For what each machine's screen does in detail, see the machine notes:
   hiding the menu and status bars; F11 again brings them back.
 - From the command line: `nightcarrier host:port` connects straight away
   (raw), `nightcarrier telnet://host:port` uses Telnet,
+  `nightcarrier telnets://host:port` Telnet over TLS,
   `nightcarrier ssh://user@host:port` uses SSH, and
   `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
   entry has the same host and port, its machine and colours are used.
@@ -319,10 +320,11 @@ library NightCarrier uses doesn't receive dropped files there yet.
 To test locally, `transfer_peer` (see above) acts as a minimal BBS that sends
 or receives one file over XMODEM or Punter on `127.0.0.1:6465`.
 
-## Raw, Telnet or SSH
+## Raw, Telnet, Telnet over TLS or SSH
 
-Each address-book entry, and Quick connect, has a **Protocol**: Raw, Telnet
-or SSH.
+Each address-book entry, and Quick connect, has a **Protocol**: Raw, Telnet,
+Telnet over TLS or SSH. Changing it moves the port to the new protocol's
+usual one (23, 992 or 22) if the port was still the old one's.
 
 Connections are **raw** by default: bytes pass through untouched. That's
 what C64 BBSes behind tcpser and most PETSCII boards expect, and PETSCII uses
@@ -336,7 +338,26 @@ what C64 BBSes behind tcpser and most PETSCII boards expect, and PETSCII uses
 - lets the server echo, and refuses options it doesn't support.
 
 The status bar shows the line mode: `raw`, `telnet`, `telnet 8-bit` once
-binary mode is agreed, or `ssh`.
+binary mode is agreed, `telnet+tls 8-bit` over TLS, or `ssh`.
+
+### Telnet over TLS
+
+Synchronet and some other boards also take Telnet inside an encrypted TLS
+line ("telnets"), usually on port 992. Choose **Telnet over TLS**, or use
+`telnets://host:port` (port 992 when left out). Everything about Telnet
+above still applies; only the line is encrypted.
+
+- **Certificates:** a board whose certificate comes from an authority your
+  computer would trust (as a web site's does), for the name you dialled,
+  connects straight away. Most boards make their own certificate instead.
+  The first time you call one of those, NightCarrier shows the
+  certificate's fingerprint and asks whether to trust it, as it does with
+  SSH host keys. It's then remembered (in the settings file, by address and
+  port, apart from SSH keys) and checked on every later call; if it
+  changes, you get a warning and the choice to stop or trust the new one.
+- Nothing is sent to the board until the certificate is trusted.
+- A board that doesn't speak TLS on that port fails with `Connection failed
+  (TLS: …)`: check the port, or use plain Telnet.
 
 ### SSH
 

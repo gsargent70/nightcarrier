@@ -34,7 +34,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
-| IDEA-39 | Telnet over TLS (telnets, usually port 992) | Synchronet and others offer it. Needs a TLS library; trust on first use like SSH host keys |
 | IDEA-40 | WebSocket connections, for boards that now only open a web port (fTelnet) | `ws://` / `wss://` addresses in an entry |
 | IDEA-41 | Bigger ANSI screens per entry (80×50, 132×25, 132×37), reported to the board through NAWS | Synchronet and Mystic adapt their menus to the size the terminal reports |
 | IDEA-42 | SyncTERM (CTerm) extensions: switching fonts by escape sequence, and its other ANSI additions | Many Synchronet boards pick fonts (Topaz, PETSCII, Atari) this way. ANSI music is MACH-21 |
@@ -97,6 +96,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-09 | Dial queue: call ticked boards in turn until one answers, for a number of rounds with a pause between; **Keep trying** on the failed-call notice redials one board | S | Done (unreleased, #30) | Was IDEA-38. 30 s per call; a hang-up within 10 s of answering counts as busy; Alt+H or calling a board by hand stops it; a notification when one answers. Checked live against local refusing, busy and answering boards |
 | CONN-10 | Cancelling an SSH login, or not trusting a host key, hangs up quietly instead of showing the failed-call notice | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
 | CONN-11 | Connect timeout: give up on a board that doesn't answer after 30 s (was 120), set in Settings → Calls (5 s to 5 min); over SSH it lasts until the host key, and the dial queue follows it | S | Done (unreleased, #33) | Was IDEA-34 (decided 2026-12-13: 30 s plus a setting) |
+| CONN-12 | Telnet over TLS ("telnets", usually port 992): a protocol of its own in the editor and Quick connect, `telnets://` on the command line; a certificate no authority vouches for is asked about once and remembered per board, as SSH host keys are | M | Doing | Was IDEA-39 |
 
 ## 3. Address book (BOOK)
 
@@ -250,8 +250,8 @@ items inside a wave can come in any order.
    a new address book), BOOK-18 (was IDEA-45: online timer
    and call statistics per board), BOOK-19 (was IDEA-46: offer the last screen as
    the entry's preview).
-2. **v1.2, today's Synchronet and Mystic boards:** IDEA-39 (Telnet over
-   TLS), IDEA-40 (WebSocket addresses), IDEA-41 (80×50 and 132-column
+2. **v1.2, today's Synchronet and Mystic boards:** CONN-12 (was IDEA-39: Telnet
+   over TLS), IDEA-40 (WebSocket addresses), IDEA-41 (80×50 and 132-column
    ANSI screens, told to the board through NAWS), IDEA-42 (SyncTERM's
    CTerm extensions: fonts by escape sequence and the rest). Each checked
    against a local Synchronet or a fake board, never a public login.

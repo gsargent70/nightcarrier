@@ -627,7 +627,9 @@ impl App {
                     ui.end_row();
                 }
                 ui.weak("Protocol");
+                let before = self.manual_protocol;
                 protocol_combo(ui, "quick-protocol", &mut self.manual_protocol);
+                follow_usual_port(&mut self.manual_port, before, self.manual_protocol);
                 ui.end_row();
                 if self.manual_protocol == Protocol::Ssh {
                     ui.weak("SSH user");
@@ -757,12 +759,16 @@ impl App {
                     ui.checkbox(&mut edit.entry.echo, "Show what I type");
                     ui.end_row();
                     ui.label("Protocol");
-                    let mut protocol = edit.entry.protocol();
+                    let before = edit.entry.protocol();
+                    let mut protocol = before;
                     protocol_combo(ui, "entry-protocol", &mut protocol).on_hover_text(
                         "Raw for most PETSCII boards and tcpser; Telnet (8-bit binary \
-                         mode) for boards that negotiate it; SSH for boards that offer it.",
+                         mode) for boards that negotiate it; Telnet over TLS (usually \
+                         port 992) for an encrypted line to boards that offer it; SSH \
+                         for boards that offer it.",
                     );
                     edit.entry.set_protocol(protocol);
+                    follow_usual_port(&mut edit.port, before, protocol);
                     ui.end_row();
                     if protocol == Protocol::Ssh {
                         ui.label("SSH user");
@@ -1011,7 +1017,15 @@ fn colour_preview(ui: &mut egui::Ui, palette: &[Rgb], background: u8, text: u8) 
     );
 }
 
-/// Raw / Telnet / SSH.
+/// When the protocol changes and the port is still the old protocol's
+/// usual one, move it to the new protocol's (23, 992, 22).
+fn follow_usual_port(port: &mut String, before: Protocol, now: Protocol) {
+    if now != before && port.trim() == before.usual_port().to_string() {
+        *port = now.usual_port().to_string();
+    }
+}
+
+/// Raw / Telnet / Telnet over TLS / SSH.
 fn protocol_combo(ui: &mut egui::Ui, id: &str, protocol: &mut Protocol) -> egui::Response {
     egui::ComboBox::from_id_salt(id)
         .selected_text(protocol.label())
@@ -1084,6 +1098,18 @@ pub(super) fn entry_matches(e: &Entry, filter: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_port_follows_the_protocol_only_when_usual() {
+        let mut port = "23".to_string();
+        follow_usual_port(&mut port, Protocol::Telnet, Protocol::TelnetTls);
+        assert_eq!(port, "992");
+        follow_usual_port(&mut port, Protocol::TelnetTls, Protocol::Ssh);
+        assert_eq!(port, "22");
+        let mut port = "6400".to_string();
+        follow_usual_port(&mut port, Protocol::Raw, Protocol::TelnetTls);
+        assert_eq!(port, "6400", "a board's own port stays");
+    }
 
     #[test]
     fn moving_skips_entries_of_other_machines() {

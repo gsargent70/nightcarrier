@@ -109,6 +109,10 @@ pub struct Entry {
     /// own field; written only when true.
     #[serde(default, skip_serializing_if = "is_false")]
     pub ssh: bool,
+    /// Telnet inside TLS ("telnets", CONN-12). Always with `telnet`.
+    /// NightCarrier's own field; written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tls: bool,
     /// The SSH user name; empty means "ask when connecting". The password
     /// is never stored. NightCarrier's own field; written only when set.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -168,17 +172,34 @@ pub enum Protocol {
     /// A plain byte stream (PETSCII boards, tcpser).
     Raw,
     Telnet,
+    /// Telnet inside TLS (CONN-12), usually on port 992.
+    TelnetTls,
     Ssh,
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 3] = [Protocol::Raw, Protocol::Telnet, Protocol::Ssh];
+    pub const ALL: [Protocol; 4] = [
+        Protocol::Raw,
+        Protocol::Telnet,
+        Protocol::TelnetTls,
+        Protocol::Ssh,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Protocol::Raw => "Raw",
             Protocol::Telnet => "Telnet",
+            Protocol::TelnetTls => "Telnet over TLS",
             Protocol::Ssh => "SSH",
+        }
+    }
+
+    /// The port boards usually answer this protocol on.
+    pub fn usual_port(self) -> u16 {
+        match self {
+            Protocol::Raw | Protocol::Telnet => 23,
+            Protocol::TelnetTls => 992,
+            Protocol::Ssh => 22,
         }
     }
 }
@@ -200,6 +221,7 @@ impl Entry {
             telnet: false,
             charset: String::new(),
             ssh: false,
+            tls: false,
             ssh_user: String::new(),
             login_user: String::new(),
             login_steps: Vec::new(),
@@ -221,6 +243,8 @@ impl Entry {
     pub fn protocol(&self) -> Protocol {
         if self.ssh {
             Protocol::Ssh
+        } else if self.tls {
+            Protocol::TelnetTls
         } else if self.telnet {
             Protocol::Telnet
         } else {
@@ -230,7 +254,8 @@ impl Entry {
 
     pub fn set_protocol(&mut self, p: Protocol) {
         self.ssh = p == Protocol::Ssh;
-        self.telnet = p == Protocol::Telnet;
+        self.tls = p == Protocol::TelnetTls;
+        self.telnet = matches!(p, Protocol::Telnet | Protocol::TelnetTls);
     }
 
     pub fn screenshot_bytes(&self) -> Result<Vec<u8>, base64::DecodeError> {
@@ -527,6 +552,11 @@ pub struct Config {
     /// its type and SHA-256 fingerprint, e.g. `ssh-ed25519 SHA256:…`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ssh_host_keys: std::collections::BTreeMap<String, String>,
+    /// The TLS certificate trusted for each board that has no certificate
+    /// from an authority (CONN-12), keyed by [`board_key`]: `SHA256:…` of
+    /// the certificate.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub tls_certs: std::collections::BTreeMap<String, String>,
 }
 
 /// The largest display scale (TERM-10).
@@ -699,6 +729,7 @@ impl Default for Config {
             call_stats: Default::default(),
             preview_asked: Default::default(),
             ssh_host_keys: Default::default(),
+            tls_certs: Default::default(),
         }
     }
 }
@@ -1043,6 +1074,23 @@ mod tests {
         e.ssh_user.clear();
         assert!(!e.to_ccgbbs().contains("ssh"));
         assert_eq!(e.protocol(), Protocol::Telnet);
+    }
+
+    #[test]
+    fn tls_field_only_written_when_set() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert!(!e.to_ccgbbs().contains("tls"));
+        e.set_protocol(Protocol::TelnetTls);
+        assert!(e.tls && e.telnet && !e.ssh);
+        let json = e.to_ccgbbs();
+        assert!(json.contains(r#""telnet":true"#) && json.contains(r#""tls":true"#));
+        assert_eq!(
+            Entry::from_ccgbbs(&json).unwrap().protocol(),
+            Protocol::TelnetTls
+        );
+        e.set_protocol(Protocol::Telnet);
+        assert!(!e.tls && !e.to_ccgbbs().contains("tls"));
+        assert_eq!(Protocol::TelnetTls.usual_port(), 992);
     }
 
     #[test]

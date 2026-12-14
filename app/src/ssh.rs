@@ -629,6 +629,10 @@ mod tests {
                     let _ = reply.send(trust);
                     format!("hostkey {key}")
                 }
+                NetEvent::Ask(Question::Certificate { reply, .. }) => {
+                    let _ = reply.send(false);
+                    "certificate".to_string()
+                }
                 NetEvent::Ask(Question::Login {
                     user,
                     failed,

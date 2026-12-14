@@ -65,6 +65,13 @@ around).
       **(80 columns)**, whichever it uses: boxes, accents and colours look
       right, and the arrow keys work. (MACH-15, #22, v1.0.3)
 
+- [ ] **28.** Telnet over TLS on a board you know offers it (Synchronet
+      boards can, on port 992; none of the public boards tried on
+      2026-12-13 did): the certificate question comes up the first time
+      and not the second, and the board's screens and a download work as
+      over plain Telnet. Tests use an in-process TLS board. (CONN-12,
+      #PR, unreleased)
+
 ### At this PC: boards where you have an account
 
 You need: your logins for an SSH board and a C64 board with Multi-Punter.

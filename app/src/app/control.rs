@@ -423,9 +423,17 @@ impl App {
             ("prompt", _) => match &self.windows.prompt {
                 None => "none".into(),
                 Some(ssh_prompt::Prompt::HostKey {
-                    board, key, old, ..
+                    kind,
+                    board,
+                    key,
+                    old,
+                    ..
                 }) => {
-                    format!("hostkey|{board}|{key}|changed={}", old.is_some())
+                    let what = match kind {
+                        ssh_prompt::KeyKind::Ssh => "hostkey",
+                        ssh_prompt::KeyKind::Tls => "certificate",
+                    };
+                    format!("{what}|{board}|{key}|changed={}", old.is_some())
                 }
                 Some(ssh_prompt::Prompt::Login { user, failed, .. }) => {
                     format!("login|{user}|failed={failed}")

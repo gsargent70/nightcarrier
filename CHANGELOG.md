@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Telnet over TLS:** a new protocol for boards that offer an encrypted
+  Telnet line, usually on port 992 (also `nightcarrier telnets://host`).
+  Boards that make their own certificate are asked about once, as SSH
+  host keys are, and remembered.
+
 - When you hang up on an address-book board that has no preview yet,
   NightCarrier offers the screen you're looking at as its preview, once
   per board.

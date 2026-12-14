@@ -148,9 +148,13 @@ first machine profile. Private notes that must stay out of the repo are in
   `app/menus.rs` the menu and status bars, `app/book.rs` and
   `app/settings.rs` their windows, `app/failure.rs` the failed-call notice,
   `app/dial.rs` the dial queue (a pure state machine plus its window) and
-  `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP
-  and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
-  the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys and
+  `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP,
+  Telnet over TLS via `tls.rs` (CONN-12: rustls with *ring*, a
+  certificate no authority vouches for is asked about like an SSH host
+  key and kept in `Config::tls_certs`; `tls::test_board::front` puts a TLS
+  front with the throwaway certificates in `app/testdata/tls` before any
+  `FakeBoard`) and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
+  the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys, TLS certificates and
   logins. SSH tests run against an in-process russh server.
   `watch.rs` matches board output (auto-login prompts, notification
   words); `app/login.rs` runs auto-login and macros; `secrets.rs` keeps

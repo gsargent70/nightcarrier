@@ -32,6 +32,7 @@ mod session_log;
 mod snapshot;
 mod ssh;
 mod theme;
+mod tls;
 mod update;
 mod watch;
 
