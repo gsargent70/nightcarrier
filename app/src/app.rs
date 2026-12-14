@@ -65,11 +65,24 @@ struct Session {
     /// When the call got through, for the online timer and the board's
     /// call statistics (BOOK-18).
     since: Option<Instant>,
+    /// Tests: time to add to the call's length, standing in for a long
+    /// call (an `Instant` moved back past the computer's start panics on
+    /// Windows).
+    #[cfg(test)]
+    ahead: Duration,
     /// Telnet codec when the entry asks for Telnet; `None` = raw bytes.
     telnet: Option<nightcarrier_telnet::Telnet>,
 }
 
 impl Session {
+    /// How long the call has been through, if it has.
+    fn online(&self) -> Option<Duration> {
+        let t = self.since?.elapsed();
+        #[cfg(test)]
+        let t = t + self.ahead;
+        Some(t)
+    }
+
     /// Send application data: Telnet-escaped when Telnet is on.
     fn wire(&mut self, data: &[u8]) -> std::io::Result<()> {
         match &self.telnet {
@@ -550,6 +563,8 @@ impl App {
             echo: entry.echo,
             connected: false,
             since: None,
+            #[cfg(test)]
+            ahead: Duration::ZERO,
             telnet,
         });
     }
@@ -608,8 +623,8 @@ impl App {
 
     /// Add an ended call's time on the line to its board's statistics.
     fn count_call_time(&mut self, s: &Session) {
-        if let Some(since) = s.since {
-            let seconds = since.elapsed().as_secs();
+        if let Some(t) = s.online() {
+            let seconds = t.as_secs();
             self.config.record_call_time(&s.address, s.port, seconds);
             self.save_config();
         }
@@ -617,7 +632,7 @@ impl App {
 
     /// How long the current call has been through, if it has.
     pub(super) fn online_for(&self) -> Option<Duration> {
-        self.session.as_ref()?.since.map(|t| t.elapsed())
+        self.session.as_ref()?.online()
     }
 
     /// Close the log; the status bar says where it went.
@@ -1146,11 +1161,16 @@ impl eframe::App for App {
         // Quitting during a call: count its time so far (BOOK-18).
         if ctx.input(|i| i.viewport().close_requested())
             && let Some(s) = &mut self.session
-            && let Some(since) = s.since.replace(Instant::now())
+            && let Some(t) = s.online()
         {
+            // Counted from here on if the quit doesn't happen.
+            s.since = Some(Instant::now());
+            #[cfg(test)]
+            {
+                s.ahead = Duration::ZERO;
+            }
             let (address, port) = (s.address.clone(), s.port);
-            self.config
-                .record_call_time(&address, port, since.elapsed().as_secs());
+            self.config.record_call_time(&address, port, t.as_secs());
             self.save_config();
         }
         // The online timer ticks once a second.

@@ -531,8 +531,7 @@ fn online_timer_and_call_statistics() {
     };
     let mut h = app(&s.config_path());
     let backdate = |h: &mut Harness<'static, App>, secs: u64| {
-        h.state_mut().session.as_mut().unwrap().since =
-            Some(Instant::now() - Duration::from_secs(secs));
+        h.state_mut().session.as_mut().unwrap().ahead = Duration::from_secs(secs);
         h.run_steps(2);
     };
     assert!(!shows_containing(&h, "Online"), "no timer off line");
