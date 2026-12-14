@@ -492,6 +492,13 @@ impl App {
                 for (_, name) in machines::AVAILABLE {
                     ui.label(format!("  • {name}"));
                 }
+                if let Some(dir) = &self.portable {
+                    ui.separator();
+                    ui.label("Portable copy: settings and data are kept in");
+                    ui.monospace(dir.display().to_string());
+                    ui.weak("Saved passwords stay on each computer.");
+                    ui.separator();
+                }
                 ui.colored_label(
                     Color32::GRAY,
                     "Built-in fonts from Unscii (public domain) and Bedstead (CC0).",

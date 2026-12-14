@@ -39,6 +39,9 @@ first machine profile. Private notes that must stay out of the repo are in
   never the user's keyring), `tools/desktop-test/run.sh` (Open with
   NightCarrier, in CI), `tools/png-test/run.sh` (the PNG matches the
   screen; needs a test-control build and the offscreen desktop),
+  `tools/portable-test/run.sh` (portable mode with a copied test-control
+  build in a release-shaped folder: settings and ROMs in its `data`,
+  none in the throwaway XDG folders),
   `tools/a11y-test/run.sh` (what a screen reader hears, over real AT-SPI
   on the offscreen desktop's own accessibility bus via `offscreen.sh
   --a11y`; needs a test-control build, at-spi2-core, python-gobject and
@@ -97,7 +100,9 @@ first machine profile. Private notes that must stay out of the repo are in
   Windows the app draws with wgpu (Direct3D 12) and `app/build.rs` embeds
   `app/assets/nightcarrier.ico`. File locations go through
   `nightcarrier_core::paths` (XDG on Linux, `%APPDATA%` on Windows): never
-  read `HOME` or `XDG_*` directly. The `test-control` feature is Linux-only.
+  read `HOME` or `XDG_*` directly; they also give portable mode (SET-19:
+  a `portable` file beside the program puts both in its `data` folder).
+  The `test-control` feature is Linux-only.
 - **AUR:** `packaging/aur/` holds the `nightcarrier-bin` and `nightcarrier`
   PKGBUILDs. After each release, `sh packaging/aur/update.sh X.Y.Z` and
   push both to the AUR (`packaging/aur/README.md`). AUR commits use the

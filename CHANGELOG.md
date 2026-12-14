@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Portable copy:** an empty file named `portable` beside the program
+  keeps settings, the address book and ROMs in a `data` folder beside
+  it, for carrying NightCarrier on a USB stick. Passwords stay on each
+  computer.
+
 - **Session text:** **View → Session Text** (Alt+E) opens the whole
   session as plain text in its own window beside the terminal, to
   select, copy or save as a text file.

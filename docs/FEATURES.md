@@ -36,7 +36,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
-| IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
@@ -216,6 +215,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-16 | Update checker, step 2: Download and install on Linux (tarball, AppImage) and Windows: minisign-signed release files (CI signs, the app has the public key built in), verified at once, files swapped when NightCarrier quits, rolled back on any failure; never during a call or transfer; Flatpak, AUR and the itch app keep notifying only | M | Done (unreleased, #35) | Decided 2026-12-13: verify now, swap on quit; a new NightCarrier-only signing key (the user makes it; `packaging/minisign.pub`) |
 | SET-17 | Update checker, step 3: Download and install on macOS: the whole NightCarrier.app replaced in two renames (its signature stays whole), under whatever name it has | S | Done (unreleased, #36) | After SET-16 |
 | SET-18 | Code review (2026-12-13): the terminal view and keyboard moved out of `app.rs` (1,708 lines down to 1,370 with the update checker in); Transfer → Open Download Folder and Open buttons for the download and log folders; a batch download's notice says where the files went; the dial queue counts a started transfer as an answer and notifies when it gives up; a test that every character in the interface's text exists in its fonts (five "→" drew as boxes); the windows' state grouped so a new window must say whether it blocks typing; status, warning and error text readable in both themes (Light was 2:1) | M | Done (unreleased, #37) | Measured: 77 MB of ANSI fed in 0.27 s, Find over it 0.07 s, frames under 1 ms except the address book with 2,000 entries (5.8 ms; left alone, see the review report). |
+| SET-19 | Portable mode: an empty file named `portable` beside the program (or in the Linux release folder) keeps settings, the address book, logs and ROMs in a `data` folder beside it, for a USB stick; About says so | S | Done (unreleased, #PR) | Was IDEA-53. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick. Download and Install leaves `portable` and `data` alone |
 
 ## 9. Test tools (TEST)
 
@@ -261,7 +261,7 @@ items inside a wave can come in any order.
 3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
    reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer window, as
-   Session Text), IDEA-53 (portable mode for the Windows zip).
+   Session Text), SET-19 (was IDEA-53: portable mode for the Windows zip).
 4. **v1.4, sound:** one audio library first (it must not stop the app
    starting on a system without sound), then IDEA-30 (a bell you hear),
    MACH-21 (ANSI music) and IDEA-56 (optional modem sounds).

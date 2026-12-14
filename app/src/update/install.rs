@@ -1143,6 +1143,10 @@ pub(crate) mod tests {
     #[test]
     fn an_update_stages_then_swaps_in() {
         let root = installed_linux("swap");
+        // A portable copy's settings (SET-19) live in the install folder.
+        std::fs::write(root.join("portable"), b"").unwrap();
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        std::fs::write(root.join("data/config.json"), b"my settings").unwrap();
         let t = linux_target(&root);
         let files = unpack(
             &linux_package("1.0.4", b"new program"),
@@ -1164,6 +1168,8 @@ pub(crate) mod tests {
         assert_eq!(read(root.join("doc/manual.md")), "new manual");
         assert_eq!(read(root.join("install.sh")), "new install.sh");
         assert_eq!(read(root.join("my-notes.txt")), "mine");
+        assert_eq!(read(root.join("data/config.json")), "my settings");
+        assert!(root.join("portable").is_file());
         assert!(!root.join(NEW_DIR).exists() && !root.join(OLD_DIR).exists());
         #[cfg(unix)]
         {

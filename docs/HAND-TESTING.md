@@ -207,6 +207,14 @@ You need: a Windows PC and the Windows zip from the next release.
       `.nightcarrier-update-old` folder is left beside it. Needs Windows:
       only Windows holds on to a running program's file. (SET-16, #35,
       unreleased)
+- [ ] **37.** Unpack the Windows zip onto a USB stick, make an empty
+      file named `portable` beside `nightcarrier.exe`, start it, add a
+      board with a saved password and change a setting: the stick's
+      `data` folder holds them, Help → About names it, and
+      `%APPDATA%\NightCarrier` gains nothing. On a second PC, the board
+      and setting are there and the password is asked for again. Tested
+      on Linux with a copied build; Windows, its drive letters and a real
+      stick need you. (SET-19, #PR, unreleased)
 
 ### On a Mac
 

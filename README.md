@@ -105,7 +105,9 @@ sh install.sh               # install it for your user (no root); sh uninstall.s
 Each release also has `nightcarrier-<version>-x86_64-windows.zip`, for 64-bit
 Windows 10 and 11. Unzip it anywhere and run `nightcarrier.exe`; nothing is
 installed. Settings and the address book are kept in
-`%APPDATA%\NightCarrier`.
+`%APPDATA%\NightCarrier`. To carry it on a USB stick instead, make an
+empty file named `portable` beside `nightcarrier.exe`: everything then
+stays in a `data` folder beside it (see the manual's *Portable copy*).
 
 The program isn't signed, so the first time Windows may say "Windows
 protected your PC": choose **More info**, then **Run anyway**.

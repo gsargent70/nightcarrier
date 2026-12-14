@@ -796,6 +796,18 @@ Hyprland choose the size themselves.
 Everything is stored in
 `$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`),
 or on Windows in `%APPDATA%\NightCarrier\config.json`.
+
+**Portable copy:** to carry NightCarrier on a USB stick, unpack the
+Windows zip (or the Linux release) onto it and make an empty file named
+`portable` (no extension) beside `nightcarrier.exe` (in the Linux release,
+beside `INSTALL.txt`). NightCarrier then keeps its settings, address book,
+session logs and ROMs in a `data` folder beside it instead, and
+**Help → About** says so. Put ROMs and fonts in `data` (for example
+`data\c64\chargen`) so every computer finds them. Saved passwords stay
+in each computer's own password store, never on the stick: on another
+computer NightCarrier asks for them again. Downloads still go to each
+computer's Downloads folder unless you choose a folder on the stick in
+Settings. Download and Install keeps `portable` and `data` as they are.
 Address-book entries use the `.ccgbbs` format, so entries can be shared with
 other C64 terminal programs. Entries for machines other than the C64 add a
 `machine` field; to share those, export them as an `.ncbook` file.

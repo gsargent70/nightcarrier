@@ -194,6 +194,9 @@ impl Windows {
 pub struct App {
     config: Config,
     config_path: Option<PathBuf>,
+    /// Where settings and data are kept, when this copy is portable
+    /// (SET-19), to say so in About.
+    portable: Option<PathBuf>,
     machine_id: String,
     /// The current machine's character set ("" = its default).
     charset: String,
@@ -372,6 +375,7 @@ impl App {
         // Tests leave this unset, so the user's desktop never decides
         // their look.
         app.desktop = crate::desktop::Desktop::watch(&cc.egui_ctx);
+        app.portable = nightcarrier_core::paths::portable_dir();
         app
     }
 
@@ -397,6 +401,7 @@ impl App {
         machine.feed(BANNER, &mut screen);
         let mut app = App {
             windows: Windows::default(),
+            portable: None,
             config,
             config_path,
             machine_id,

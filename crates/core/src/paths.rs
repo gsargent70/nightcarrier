@@ -8,9 +8,40 @@
 //!
 //! Each function has a `*_in` twin that takes the platform and the
 //! environment, so both platforms' rules are tested everywhere.
+//!
+//! **Portable mode** (SET-19): a file named `portable` beside the program
+//! (or, for the Linux release's `bin/nightcarrier`, in the release folder)
+//! puts settings and data in a `data` folder beside it instead, for a copy
+//! carried on a USB stick. Saved passwords stay in each computer's own
+//! password store.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// The file that turns portable mode on.
+pub const PORTABLE_FILE: &str = "portable";
+/// The folder settings and data go in, in portable mode.
+pub const PORTABLE_DATA: &str = "data";
+
+/// Where settings and data go in portable mode, if this copy is portable.
+pub fn portable_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    portable_dir_in(exe.parent()?)
+}
+
+/// [`portable_dir`] for a program in `program_dir`.
+pub fn portable_dir_in(program_dir: &Path) -> Option<PathBuf> {
+    let mut places = vec![program_dir];
+    if program_dir.file_name().is_some_and(|n| n == "bin")
+        && let Some(release) = program_dir.parent()
+    {
+        places.push(release);
+    }
+    places
+        .into_iter()
+        .find(|p| p.join(PORTABLE_FILE).is_file())
+        .map(|p| p.join(PORTABLE_DATA))
+}
 
 /// The platform whose conventions to follow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +93,7 @@ pub fn home_in(platform: Platform, env: Env) -> Option<PathBuf> {
 
 /// NightCarrier's settings folder (it holds `config.json`).
 pub fn config_dir() -> Option<PathBuf> {
-    config_dir_in(Platform::current(), &real_env)
+    portable_dir().or_else(|| config_dir_in(Platform::current(), &real_env))
 }
 
 /// [`config_dir`] for `platform`, reading `env`.
@@ -78,7 +109,7 @@ pub fn config_dir_in(platform: Platform, env: Env) -> Option<PathBuf> {
 
 /// NightCarrier's data folder, where the user can put ROMs and fonts.
 pub fn data_dir() -> Option<PathBuf> {
-    data_dir_in(Platform::current(), &real_env)
+    portable_dir().or_else(|| data_dir_in(Platform::current(), &real_env))
 }
 
 /// [`data_dir`] for `platform`, reading `env`.
@@ -194,5 +225,30 @@ mod tests {
                     .join("NightCarrier")
             )
         );
+    }
+
+    #[test]
+    fn portable_mode_needs_the_file() {
+        let root = std::env::temp_dir().join(format!("nc-portable-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        // No file: not portable.
+        assert_eq!(portable_dir_in(&root), None);
+        assert_eq!(portable_dir_in(&bin), None);
+        // A folder of that name doesn't count.
+        std::fs::create_dir(root.join(PORTABLE_FILE)).unwrap();
+        assert_eq!(portable_dir_in(&root), None);
+        std::fs::remove_dir(root.join(PORTABLE_FILE)).unwrap();
+        // Beside the program (the Windows zip)...
+        std::fs::write(root.join(PORTABLE_FILE), "").unwrap();
+        assert_eq!(portable_dir_in(&root), Some(root.join("data")));
+        // ...or in the release folder above bin/ (the Linux tarball).
+        assert_eq!(portable_dir_in(&bin), Some(root.join("data")));
+        // But only above a folder called bin.
+        let other = root.join("other");
+        std::fs::create_dir(&other).unwrap();
+        assert_eq!(portable_dir_in(&other), None);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

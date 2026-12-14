@@ -9,7 +9,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::support::{
-    Behaviour, FakeBoard, Scratch, app, app_sized, click, click_button, press, wait_for,
+    Behaviour, FakeBoard, Scratch, app, app_sized, click, click_button, press, shows_containing,
+    wait_for,
 };
 use crate::app::App;
 
@@ -458,4 +459,26 @@ fn string_chars(code: &str) -> Vec<(char, usize)> {
 fn string_chars_reads_whole_strings() {
     let code = "let a = '\"'; // “x”\nlet b = \"é \\\" ü\n  → end\";\nlet c = 'ö';";
     assert_eq!(string_chars(code), vec![('é', 2), ('ü', 2), ('→', 3)]);
+}
+
+/// A portable copy (SET-19) says in About where it keeps its settings;
+/// an installed one says nothing about it.
+#[test]
+fn about_names_a_portable_copys_folder() {
+    let s = Scratch::new("portable");
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    h.state_mut().windows.show_about = true;
+    h.run_steps(3);
+    assert!(!shows_containing(&h, "Portable copy"));
+    h.state_mut().portable = Some(s.dir.join("data"));
+    h.run_steps(3);
+    assert!(shows_containing(
+        &h,
+        "Portable copy: settings and data are kept in"
+    ));
+    assert!(shows_containing(
+        &h,
+        &s.dir.join("data").display().to_string()
+    ));
 }
