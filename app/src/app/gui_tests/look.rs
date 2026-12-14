@@ -225,8 +225,7 @@ fn status_bar_fits_during_a_call() {
         let ctx = h.ctx.clone();
         h.state_mut().connect(&ctx, entry);
         wait_for(&mut h, 5.0, "the call", |h| h.state().is_connected());
-        h.state_mut().session.as_mut().unwrap().since =
-            Some(std::time::Instant::now() - std::time::Duration::from_secs(3 * 3600));
+        h.state_mut().session.as_mut().unwrap().ahead = std::time::Duration::from_secs(3 * 3600);
         h.run_steps(3);
         let timer = h.get_by_label_contains("Online 3:00:0").rect();
         let screen = screen_rect(&h);
