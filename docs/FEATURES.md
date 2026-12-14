@@ -45,7 +45,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-51 | Follow the desktop's reduced-motion setting: no bell flash, and steady text for flashing attributes | Viewdata, Plus/4 and C128 text can flash; also a Settings choice for desktops that don't say. Goes with IDEA-33 |
 | IDEA-52 | Screen-reader support: the terminal's text through AccessKit | egui has AccessKit; blind users still call BBSes, and the screen is already available as text (Copy) |
 | IDEA-53 | Portable mode: settings beside the program when a `portable` file is there | For the Windows zip and USB sticks |
-| IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
+| IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Blocked until the site gives consent or offers an export; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
 
@@ -120,7 +120,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-16 | BBS-list import guesses the machine from the Telnet BBS Guide's full listing beside `syncterm.lst`: the software each board runs (Image BBS, AmiExpress, GBBS Pro…), and for shared or custom software the board's name and description | M | Done (unreleased, #39) | Was IDEA-59 (TEST-10: the December 2026 `syncterm.lst` has no screen modes, so all 1,169 boards came in as ANSI). `crates/book/src/guide.rs`; `examples/guide_machines.rs` shows the guesses for a real download (149 boards) |
 | BOOK-17 | Starter boards for more machines in a new address book: one each for ANSI, Atari 8-bit, Amiga, Apple II, Atari ST and Viewdata, besides the four C64 boards | S | Done (unreleased, #40) | Was IDEA-35 (2026-12 review, #29). Chosen from the December 2026 guide, all answering; existing books don't change. `starter_boards_answer` (on demand) calls each one, greeting only |
 | BOOK-18 | An online timer in the status bar, and call statistics per board (calls that got through, total time) in the address book's details | S | Done (unreleased, #41) | Was IDEA-45; builds on BOOK-12's last-called times. `callStats` in the settings file, by address and port. Also fixes the status bar running its items into each other at 800 px or a large text size (found by the new look test) |
-| BOOK-19 | Offer the screen you hang up on as the entry's preview: after a call of 10 seconds or more that you end, for an entry with no preview, once per board | S | Doing | Was IDEA-46 (BOOK-05 is by hand). Not when the board hangs up (its goodbye screen). `previewAsked` in the settings file |
+| BOOK-19 | Offer the screen you hang up on as the entry's preview: after a call of 10 seconds or more that you end, for an entry with no preview, once per board | S | Done (unreleased, #42) | Was IDEA-46 (BOOK-05 is by hand). Not when the board hangs up (its goodbye screen). `previewAsked` in the settings file |
 
 ## 4. Terminal display (TERM)
 
