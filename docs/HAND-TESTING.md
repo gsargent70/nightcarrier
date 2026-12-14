@@ -60,7 +60,7 @@ You need: NightCarrier and a board or two (no account needed).
       within a moment. Tested against a fake desktop portal; your real
       desktop's switch is the part only you can do. Try it on Windows and
       the Mac too when you're there (their own system setting). (TERM-24,
-      unreleased)
+      #47, unreleased)
 
 ### At this PC: calling real boards for each machine
 
