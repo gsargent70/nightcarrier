@@ -214,7 +214,7 @@ You need: a Windows PC and the Windows zip from the next release.
       `%APPDATA%\NightCarrier` gains nothing. On a second PC, the board
       and setting are there and the password is asked for again. Tested
       on Linux with a copied build; Windows, its drive letters and a real
-      stick need you. (SET-19, #PR, unreleased)
+      stick need you. (SET-19, #52, unreleased)
 
 ### On a Mac
 
