@@ -545,6 +545,7 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
         "book" => vec![
             br#"{"addressBookEntry":"1","name":"X","description":"","address":"h","port":23,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"AAEC"}"#.to_vec(),
             br#"{"addressBook":[{"name":"A","address":"b","port":6400}]}"#.to_vec(),
+            br#"{"addressBookEntry":"1","name":"W","address":"wss://[::1]:11235/t","port":443,"telnet":true,"tls":true}"#.to_vec(),
             br#"{"nightcarrierAddressBook":1,"entries":[{"name":"A","address":"b","port":23,"machine":"apple2","ssh":true},{"name":"B","address":"B ","port":23}]}"#.to_vec(),
             b"\tPort =23\r\n\tConnectionType =Telnet\r\n[Board]\r\n\tAddress =h\r\n\tScreenMode =C64\r\n[B2]\nAddress=x\nPort=99999\nConnectionType=SSH\n".to_vec(),
             b"----------------------------------------\n   B2 &amp; C\n   Telnet: x:6400\n      SSH: x\n Software: C-Net, Custom   Total Nodes: 1\n\nA C64 &amp; PETSCII board.\n----------------------------------------\n".to_vec(),
@@ -605,10 +606,19 @@ fn fonts(data: &[u8]) {
 /// BBS lists (`syncterm.lst`), with the Telnet BBS Guide's full listing.
 fn book(data: &[u8]) {
     let text = String::from_utf8_lossy(data);
-    if let Ok(e) = nightcarrier_book::Entry::from_ccgbbs(&text) {
+    if let Ok(mut e) = nightcarrier_book::Entry::from_ccgbbs(&text) {
         let _ = e.validate();
         let _ = e.screenshot_bytes();
         let _ = e.to_ccgbbs();
+        // WebSocket addresses (CONN-13), and switching protocols on them.
+        let _ = (e.target(), e.host(), e.dial_port(), e.protocol());
+        for p in nightcarrier_book::Protocol::ALL {
+            e.set_protocol(p);
+            let _ = e.target();
+        }
+    }
+    if let Some(ws) = nightcarrier_book::WebSocketAddress::parse(&text) {
+        let _ = ws.url(23);
     }
     if let Ok(entries) = nightcarrier_book::file::read_entries(&text) {
         let again = nightcarrier_book::file::to_ncbook(&entries);

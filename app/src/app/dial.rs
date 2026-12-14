@@ -333,7 +333,7 @@ impl App {
                             let e = &book[i];
                             ui.horizontal(|ui| {
                                 ui.checkbox(&mut setup.ticked[i], &e.name);
-                                ui.weak(format!("{}:{}", e.address, e.port));
+                                ui.weak(e.target());
                             });
                         }
                     });

@@ -172,7 +172,8 @@ impl App {
             .iter()
             .enumerate()
             .filter(|(i, _)| only.is_none_or(|o| o == *i))
-            .map(|(_, e)| (e.address.clone(), e.port))
+            // A WebSocket board is checked at its host and port (CONN-13).
+            .map(|(_, e)| (e.host(), e.dial_port()))
             .collect();
         let ctx = self.ctx.clone();
         self.probe.start(boards, move || ctx.request_repaint());
@@ -181,7 +182,7 @@ impl App {
     /// One board's status, as `(colour, text)` for the list and details.
     pub(super) fn status_text(&self, e: &Entry) -> Option<(Color32, String)> {
         let visuals = &self.ctx.style().visuals;
-        Some(match self.probe.status(&e.address, e.port)? {
+        Some(match self.probe.status(&e.host(), e.dial_port())? {
             BoardStatus::Checking => (Color32::GRAY, "Checking…".into()),
             BoardStatus::Answers(ms) => (crate::theme::good(visuals), format!("Answers ({ms} ms)")),
             BoardStatus::NoAnswer(why) => {
@@ -303,7 +304,7 @@ impl App {
                 shown
                     .iter()
                     .map(|&i| &self.config.address_book[i])
-                    .map(|e| (e.address.as_str(), e.port))
+                    .map(|e| (e.host(), e.dial_port()))
             };
             let (answering, checked) = self.probe.tally(boards());
             if self.probe.busy() {
@@ -511,7 +512,7 @@ impl App {
                 .min_col_width(90.0)
                 .show(ui, |ui| {
                     ui.weak("Address");
-                    ui.label(format!("{}:{}", e.address, e.port));
+                    ui.label(e.target());
                     ui.end_row();
                     ui.weak("Machine");
                     ui.label(machines::display_name(&e.machine));
@@ -764,8 +765,9 @@ impl App {
                     protocol_combo(ui, "entry-protocol", &mut protocol).on_hover_text(
                         "Raw for most PETSCII boards and tcpser; Telnet (8-bit binary \
                          mode) for boards that negotiate it; Telnet over TLS (usually \
-                         port 992) for an encrypted line to boards that offer it; SSH \
-                         for boards that offer it.",
+                         port 992) for an encrypted line to boards that offer it; \
+                         WebSocket for boards that open a web port (the address becomes \
+                         a wss:// or ws:// URL); SSH for boards that offer it.",
                     );
                     edit.entry.set_protocol(protocol);
                     follow_usual_port(&mut edit.port, before, protocol);

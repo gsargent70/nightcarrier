@@ -153,7 +153,9 @@ first machine profile. Private notes that must stay out of the repo are in
   certificate no authority vouches for is asked about like an SSH host
   key and kept in `Config::tls_certs`; `tls::test_board::front` puts a TLS
   front with the throwaway certificates in `app/testdata/tls` before any
-  `FakeBoard`) and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
+  `FakeBoard`), WebSocket addresses via `websocket.rs` (CONN-13:
+  tungstenite over our own TCP or TLS `tls::Line`, Telnet inside;
+  `websocket::test_board::front`, chainable after a TLS front) and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
   the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys, TLS certificates and
   logins. SSH tests run against an in-process russh server.
   `watch.rs` matches board output (auto-login prompts, notification

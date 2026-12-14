@@ -48,6 +48,59 @@ enum Writer {
     Thread(mpsc::Sender<Vec<u8>>),
 }
 
+/// What goes around the TCP connection.
+#[derive(Clone, Default)]
+pub struct Wrap {
+    /// TLS, with the authorities trusted without asking (CONN-12).
+    pub tls: Option<rustls::RootCertStore>,
+    /// A WebSocket, at this URL (CONN-13).
+    pub websocket: Option<String>,
+}
+
+/// Dial, then shake hands with TLS when `tls` is given, asking about a
+/// certificate no authority vouches for. `None` once the failure (or the
+/// user's no) has been dealt with.
+fn open_line(
+    host: &str,
+    port: u16,
+    tls: Option<rustls::RootCertStore>,
+    timeout: Duration,
+    send: &impl Fn(NetEvent) -> bool,
+) -> Option<crate::tls::Line> {
+    use crate::tls::Line;
+    let s = match dial(host, port, timeout) {
+        Ok(s) => s,
+        Err(why) => {
+            send(NetEvent::Failed(why));
+            return None;
+        }
+    };
+    let Some(roots) = tls else {
+        return Some(Line::Plain(s));
+    };
+    let (stream, seen) = match crate::tls::handshake(s, host, roots, timeout) {
+        Ok(t) => t,
+        Err(why) => {
+            send(NetEvent::Failed(format!("Connection failed (TLS: {why})")));
+            return None;
+        }
+    };
+    let mut line = Line::Tls(Box::new(stream));
+    if !seen.authority {
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        let asked = send(NetEvent::Ask(Question::Certificate {
+            fingerprint: seen.fingerprint,
+            reply,
+        }));
+        // No answer (the call was cancelled) counts as no.
+        if !asked || answer.blocking_recv() != Ok(true) {
+            line.close();
+            return None;
+        }
+    }
+    Some(line)
+}
+
 /// Connect to the first of `host`'s addresses that answers, giving up on
 /// each after `timeout`. The error is the status-bar text.
 fn dial(host: &str, port: u16, timeout: Duration) -> Result<TcpStream, String> {
@@ -140,13 +193,14 @@ impl Connection {
         }
     }
 
-    /// Start Telnet over TLS (CONN-12): connect, shake hands, ask about a
-    /// certificate no authority in `roots` vouches for (the app answers
-    /// at once for one already trusted), then pass bytes both ways.
-    pub fn open_tls(
+    /// Start a connection through TLS (CONN-12), a WebSocket (CONN-13)
+    /// or both: connect, shake hands, ask about a certificate no authority
+    /// in the roots vouches for (the app answers at once for one already
+    /// trusted), then pass bytes both ways.
+    pub fn open_wrapped(
         host: String,
         port: u16,
-        roots: rustls::RootCertStore,
+        wrap: Wrap,
         timeout: Duration,
         wake: impl Fn() + Send + 'static,
     ) -> Connection {
@@ -158,46 +212,54 @@ impl Connection {
                 wake();
                 ok
             };
-            let s = match dial(&host, port, timeout) {
-                Ok(s) => s,
-                Err(why) => {
-                    send(NetEvent::Failed(why));
+            let subprotocols = [Some(crate::websocket::SUBPROTOCOL), None];
+            for (attempt, subprotocol) in subprotocols.into_iter().enumerate() {
+                let Some(mut line) = open_line(&host, port, wrap.tls.clone(), timeout, &send)
+                else {
                     return;
-                }
-            };
-            let (mut stream, seen) = match crate::tls::handshake(s, &host, roots, timeout) {
-                Ok(t) => t,
-                Err(why) => {
-                    send(NetEvent::Failed(format!("Connection failed (TLS: {why})")));
-                    return;
-                }
-            };
-            if !seen.authority {
-                let (reply, answer) = tokio::sync::oneshot::channel();
-                let asked = send(NetEvent::Ask(Question::Certificate {
-                    fingerprint: seen.fingerprint,
-                    reply,
-                }));
-                // No answer (the call was cancelled) counts as no.
-                if !asked || answer.blocking_recv() != Ok(true) {
-                    stream.conn.send_close_notify();
-                    let _ = stream.flush();
-                    return;
-                }
-            }
-            stream.sock.set_read_timeout(Some(crate::tls::POLL)).ok();
-            let (out_tx, out_rx) = mpsc::channel();
-            if wtx.send(Writer::Thread(out_tx)).is_err() || !send(NetEvent::Connected) {
-                return;
-            }
-            match crate::tls::pump(&mut stream, &out_rx, |b| send(NetEvent::Data(b))) {
-                Ok(()) => {
-                    stream.conn.send_close_notify();
-                    let _ = stream.flush();
-                }
-                Err(why) => {
+                };
+                let (out_tx, out_rx) = mpsc::channel();
+                let end = match &wrap.websocket {
+                    None => {
+                        line.socket().set_read_timeout(Some(crate::tls::POLL)).ok();
+                        if wtx.send(Writer::Thread(out_tx)).is_err() || !send(NetEvent::Connected) {
+                            return;
+                        }
+                        let end = crate::tls::pump(&mut line, &out_rx, |b| send(NetEvent::Data(b)));
+                        if end.is_ok() {
+                            line.close();
+                        }
+                        end
+                    }
+                    Some(url) => {
+                        use crate::websocket::Refused;
+                        let mut ws =
+                            match crate::websocket::handshake(url, line, subprotocol, timeout) {
+                                Ok(ws) => ws,
+                                Err(Refused::NoSubprotocol) if attempt == 0 => continue,
+                                Err(Refused::NoSubprotocol) => {
+                                    send(NetEvent::Failed(
+                                        "Connection failed (WebSocket: subprotocol)".into(),
+                                    ));
+                                    return;
+                                }
+                                Err(Refused::Other(why)) => {
+                                    send(NetEvent::Failed(format!(
+                                        "Connection failed (WebSocket: {why})"
+                                    )));
+                                    return;
+                                }
+                            };
+                        if wtx.send(Writer::Thread(out_tx)).is_err() || !send(NetEvent::Connected) {
+                            return;
+                        }
+                        crate::websocket::pump(&mut ws, &out_rx, |b| send(NetEvent::Data(b)))
+                    }
+                };
+                if let Err(why) = end {
                     send(NetEvent::Closed(format!("Disconnected ({why})")));
                 }
+                return;
             }
         });
         Connection {

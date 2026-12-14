@@ -72,6 +72,11 @@ around).
       over plain Telnet. Tests use an in-process TLS board. (CONN-12,
       #43, unreleased)
 
+- [ ] **29.** A board's WebSocket port (the one its "telnet in your
+      browser" page uses; Synchronet boards often have `wss://` on 11235):
+      the board's screens and a download work as over Telnet. Tests use
+      in-process WebSocket and TLS fronts. (CONN-13, #PR, unreleased)
+
 ### At this PC: boards where you have an account
 
 You need: your logins for an SSH board and a C64 board with Multi-Punter.

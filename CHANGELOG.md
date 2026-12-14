@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **WebSocket** addresses, for boards that can only be reached through
+  the web port their browser terminal uses: choose the WebSocket
+  protocol, or call `wss://host:port/` (or `ws://`) from the command
+  line. `wss://` uses the same certificate questions as Telnet over TLS.
+
 - **Telnet over TLS:** a new protocol for boards that offer an encrypted
   Telnet line, usually on port 992 (also `nightcarrier telnets://host`).
   Boards that make their own certificate are asked about once, as SSH

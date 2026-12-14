@@ -63,6 +63,8 @@ struct Session {
     ssh: bool,
     /// Telnet inside TLS (CONN-12).
     tls: bool,
+    /// Telnet inside a WebSocket (CONN-13): `Some(true)` for `wss://`.
+    websocket: Option<bool>,
     echo: bool,
     connected: bool,
     /// When the call got through, for the online timer and the board's
@@ -101,7 +103,12 @@ impl Session {
             None => "raw".into(),
             Some(t) => format!(
                 "telnet{}{}",
-                if self.tls { "+tls" } else { "" },
+                match (self.websocket, self.tls) {
+                    (Some(true), _) => "+wss",
+                    (Some(false), _) => "+ws",
+                    (None, true) => "+tls",
+                    (None, false) => "",
+                },
                 if t.server_binary() && t.client_binary() {
                     " 8-bit"
                 } else {
@@ -548,25 +555,33 @@ impl App {
                 rows: g.rows as u32,
             };
             Connection::open_ssh(entry.address.clone(), entry.port, params, timeout, wake)
+        } else if let Some(ws) = entry.websocket() {
+            let wrap = crate::net::Wrap {
+                tls: ws.secure.then(crate::tls::system_roots),
+                websocket: Some(ws.url(entry.port)),
+            };
+            Connection::open_wrapped(entry.host(), entry.dial_port(), wrap, timeout, wake)
         } else if entry.tls {
-            let roots = crate::tls::system_roots();
-            Connection::open_tls(entry.address.clone(), entry.port, roots, timeout, wake)
+            let wrap = crate::net::Wrap {
+                tls: Some(crate::tls::system_roots()),
+                websocket: None,
+            };
+            Connection::open_wrapped(entry.address.clone(), entry.port, wrap, timeout, wake)
         } else {
             Connection::open(entry.address.clone(), entry.port, timeout, wake)
         };
-        self.status = format!(
-            "Connecting to {}:{}… (Alt+H to cancel)",
-            entry.address, entry.port
-        );
+        self.status = format!("Connecting to {}… (Alt+H to cancel)", entry.target());
         self.watcher = Watcher::default();
         self.login = login::AutoLogin::for_entry(&entry, ctx);
-        let telnet = ((entry.telnet || entry.tls) && !entry.ssh).then(|| {
-            nightcarrier_telnet::Telnet::new(
-                self.machine.telnet_terminal_type(),
-                g.cols as u16,
-                g.rows as u16,
-            )
-        });
+        let telnet = ((entry.telnet || entry.tls || entry.websocket().is_some()) && !entry.ssh)
+            .then(|| {
+                nightcarrier_telnet::Telnet::new(
+                    self.machine.telnet_terminal_type(),
+                    g.cols as u16,
+                    g.rows as u16,
+                )
+            });
+        let websocket = entry.websocket().filter(|_| !entry.ssh).map(|ws| ws.secure);
         self.session = Some(Session {
             conn,
             name: entry.name,
@@ -574,6 +589,7 @@ impl App {
             port: entry.port,
             ssh: entry.ssh,
             tls: entry.tls && !entry.ssh,
+            websocket,
             echo: entry.echo,
             connected: false,
             since: None,
@@ -1274,9 +1290,24 @@ struct Target {
     port: u16,
 }
 
-/// `host:port`, `telnet://host[:port]`, `telnets://host[:port]` or
-/// `ssh://[user@]host[:port]`.
+/// `host:port`, `telnet://host[:port]`, `telnets://host[:port]`,
+/// `ssh://[user@]host[:port]`, or a WebSocket URL (`ws://`, `wss://`),
+/// whose host is the whole URL without its port.
 fn parse_target(arg: &str) -> Option<Target> {
+    if let Some(ws) = nightcarrier_book::WebSocketAddress::parse(arg) {
+        let usual = if ws.secure { 443 } else { 80 };
+        let port = ws.port.unwrap_or(usual);
+        let address = nightcarrier_book::WebSocketAddress { port: None, ..ws };
+        let url = address.url(port);
+        // The URL with its port taken back out: `wss://host/path`.
+        let host = url.replacen(&format!(":{port}/"), "/", 1);
+        return Some(Target {
+            protocol: Some(Protocol::WebSocket),
+            user: String::new(),
+            host,
+            port,
+        });
+    }
     let (protocol, rest) = if let Some(r) = arg.strip_prefix("telnet://") {
         (Some(Protocol::Telnet), r)
     } else if let Some(r) = arg.strip_prefix("telnets://") {
@@ -1420,6 +1451,19 @@ mod tests {
         assert_eq!(
             parse_target("telnets://bbs.example.org"),
             t(Some(Protocol::TelnetTls), "", "bbs.example.org", 992)
+        );
+        assert_eq!(
+            parse_target("wss://bbs.example.org:11235/telnet"),
+            t(
+                Some(Protocol::WebSocket),
+                "",
+                "wss://bbs.example.org/telnet",
+                11235
+            )
+        );
+        assert_eq!(
+            parse_target("ws://bbs.example.org"),
+            t(Some(Protocol::WebSocket), "", "ws://bbs.example.org/", 80)
         );
         assert_eq!(parse_target("ssh://h:notaport"), None);
         assert_eq!(parse_target("my file.seq"), None);

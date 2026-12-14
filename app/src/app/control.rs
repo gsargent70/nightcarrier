@@ -461,7 +461,7 @@ impl App {
                 .map(|e| {
                     let status = self
                         .probe
-                        .status(&e.address, e.port)
+                        .status(&e.host(), e.dial_port())
                         .map_or("unchecked".into(), |s| format!("{s:?}"));
                     let called = self
                         .config

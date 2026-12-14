@@ -120,11 +120,11 @@ impl Probe {
     }
 
     /// `(answering, checked)` among these boards, counting finished checks only.
-    pub fn tally<'a>(&self, boards: impl IntoIterator<Item = (&'a str, u16)>) -> (usize, usize) {
+    pub fn tally(&self, boards: impl IntoIterator<Item = (String, u16)>) -> (usize, usize) {
         let mut answering = 0;
         let mut checked = 0;
         for (address, port) in boards {
-            match self.status(address, port) {
+            match self.status(&address, port) {
                 Some(BoardStatus::Answers(_)) => {
                     answering += 1;
                     checked += 1;
@@ -223,7 +223,11 @@ mod tests {
         ));
         assert_eq!(probe.status("127.0.0.1", 9), None);
         assert_eq!(
-            probe.tally([("127.0.0.1", open), ("localhost.invalid", 1), ("x", 2)]),
+            probe.tally([
+                ("127.0.0.1".into(), open),
+                ("localhost.invalid".into(), 1),
+                ("x".into(), 2)
+            ]),
             (1, 2)
         );
     }

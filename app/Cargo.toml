@@ -35,6 +35,9 @@ serde_json = "1.0.154"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 webpki-roots = "0.26"
 ring = "0.17"
+# WebSocket addresses (CONN-13): only the handshake and framing, over our
+# own TCP or TLS line.
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 # Download and install (SET-16): unpacking the release packages, and their
 # minisign signatures checked against packaging/minisign.pub.
 flate2 = "1.1"

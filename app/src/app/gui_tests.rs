@@ -14,3 +14,4 @@ mod ssh;
 mod tls;
 mod transfers;
 mod updating;
+mod websocket;

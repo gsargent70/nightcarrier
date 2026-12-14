@@ -35,6 +35,7 @@ mod theme;
 mod tls;
 mod update;
 mod watch;
+mod websocket;
 
 fn main() -> eframe::Result {
     let replay = std::env::args_os().nth(1).map(std::path::PathBuf::from);

@@ -174,14 +174,18 @@ pub enum Protocol {
     Telnet,
     /// Telnet inside TLS (CONN-12), usually on port 992.
     TelnetTls,
+    /// Telnet inside a WebSocket (CONN-13): the address is a `ws://` or
+    /// `wss://` URL.
+    WebSocket,
     Ssh,
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 4] = [
+    pub const ALL: [Protocol; 5] = [
         Protocol::Raw,
         Protocol::Telnet,
         Protocol::TelnetTls,
+        Protocol::WebSocket,
         Protocol::Ssh,
     ];
 
@@ -190,6 +194,7 @@ impl Protocol {
             Protocol::Raw => "Raw",
             Protocol::Telnet => "Telnet",
             Protocol::TelnetTls => "Telnet over TLS",
+            Protocol::WebSocket => "WebSocket",
             Protocol::Ssh => "SSH",
         }
     }
@@ -199,8 +204,78 @@ impl Protocol {
         match self {
             Protocol::Raw | Protocol::Telnet => 23,
             Protocol::TelnetTls => 992,
+            Protocol::WebSocket => 443,
             Protocol::Ssh => 22,
         }
+    }
+}
+
+/// A `ws://` or `wss://` address, split up (CONN-13).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WebSocketAddress {
+    /// `wss://`: the WebSocket runs inside TLS.
+    pub secure: bool,
+    pub host: String,
+    /// A port written in the address (`wss://host:11235/`).
+    pub port: Option<u16>,
+    /// The path, starting with `/`.
+    pub path: String,
+}
+
+impl WebSocketAddress {
+    /// Read `ws://host[:port][/path]` or `wss://…`; `None` for anything
+    /// else (including a bad port).
+    pub fn parse(address: &str) -> Option<WebSocketAddress> {
+        let address = address.trim();
+        let lower = address.to_ascii_lowercase();
+        let (secure, rest) = if lower.starts_with("wss://") {
+            (true, &address[6..])
+        } else if lower.starts_with("ws://") {
+            (false, &address[5..])
+        } else {
+            return None;
+        };
+        let (authority, path) = match rest.find('/') {
+            Some(i) => (&rest[..i], &rest[i..]),
+            None => (rest, "/"),
+        };
+        let (host, port) = match authority.strip_prefix('[') {
+            // An IPv6 address: [::1]:port
+            Some(v6) => {
+                let (h, after) = v6.split_once(']')?;
+                let port = match after.strip_prefix(':') {
+                    Some(p) => Some(p.parse().ok()?),
+                    None if after.is_empty() => None,
+                    None => return None,
+                };
+                (h, port)
+            }
+            None => match authority.rsplit_once(':') {
+                Some((h, p)) => (h, Some(p.parse().ok()?)),
+                None => (authority, None),
+            },
+        };
+        (!host.is_empty() && !host.contains(char::is_whitespace)).then(|| WebSocketAddress {
+            secure,
+            host: host.to_string(),
+            port,
+            path: path.to_string(),
+        })
+    }
+
+    /// The URL to ask for, with `port` unless the address names its own.
+    pub fn url(&self, port: u16) -> String {
+        let scheme = if self.secure { "wss" } else { "ws" };
+        let host = if self.host.contains(':') {
+            format!("[{}]", self.host)
+        } else {
+            self.host.clone()
+        };
+        format!(
+            "{scheme}://{host}:{}{}",
+            self.port.unwrap_or(port),
+            self.path
+        )
     }
 }
 
@@ -243,6 +318,8 @@ impl Entry {
     pub fn protocol(&self) -> Protocol {
         if self.ssh {
             Protocol::Ssh
+        } else if self.websocket().is_some() {
+            Protocol::WebSocket
         } else if self.tls {
             Protocol::TelnetTls
         } else if self.telnet {
@@ -255,7 +332,46 @@ impl Entry {
     pub fn set_protocol(&mut self, p: Protocol) {
         self.ssh = p == Protocol::Ssh;
         self.tls = p == Protocol::TelnetTls;
-        self.telnet = matches!(p, Protocol::Telnet | Protocol::TelnetTls);
+        self.telnet = matches!(
+            p,
+            Protocol::Telnet | Protocol::TelnetTls | Protocol::WebSocket
+        );
+        // The address says whether it's a WebSocket.
+        match (p == Protocol::WebSocket, self.websocket()) {
+            (true, None) => {
+                let host = self.address.trim().trim_end_matches('/');
+                self.address = format!("wss://{host}/");
+            }
+            (false, Some(ws)) => self.address = ws.host,
+            _ => {}
+        }
+    }
+
+    /// The entry's WebSocket address, if it has one (CONN-13).
+    pub fn websocket(&self) -> Option<WebSocketAddress> {
+        WebSocketAddress::parse(&self.address)
+    }
+
+    /// The host to connect to: the address, or a WebSocket address's host.
+    pub fn host(&self) -> String {
+        match self.websocket() {
+            Some(ws) => ws.host,
+            None => self.address.trim().to_string(),
+        }
+    }
+
+    /// Where the entry calls, for people: `host:port`, or a WebSocket
+    /// address's URL.
+    pub fn target(&self) -> String {
+        match self.websocket() {
+            Some(ws) => ws.url(self.port),
+            None => format!("{}:{}", self.address.trim(), self.port),
+        }
+    }
+
+    /// The port to connect to: a port written in a WebSocket address wins.
+    pub fn dial_port(&self) -> u16 {
+        self.websocket().and_then(|ws| ws.port).unwrap_or(self.port)
     }
 
     pub fn screenshot_bytes(&self) -> Result<Vec<u8>, base64::DecodeError> {
@@ -1091,6 +1207,54 @@ mod tests {
         e.set_protocol(Protocol::Telnet);
         assert!(!e.tls && !e.to_ccgbbs().contains("tls"));
         assert_eq!(Protocol::TelnetTls.usual_port(), 992);
+    }
+
+    #[test]
+    fn websocket_addresses() {
+        let p = WebSocketAddress::parse;
+        let ws = p("wss://bbs.example.org:11235/telnet").unwrap();
+        assert!(ws.secure);
+        assert_eq!(
+            (ws.host.as_str(), ws.port),
+            ("bbs.example.org", Some(11235))
+        );
+        assert_eq!(ws.path, "/telnet");
+        assert_eq!(ws.url(443), "wss://bbs.example.org:11235/telnet");
+        let ws = p("WS://bbs.example.org").unwrap();
+        assert!(!ws.secure);
+        assert_eq!(ws.url(1123), "ws://bbs.example.org:1123/");
+        let ws = p("wss://[::1]:8080/").unwrap();
+        assert_eq!((ws.host.as_str(), ws.port), ("::1", Some(8080)));
+        assert_eq!(ws.url(1), "wss://[::1]:8080/");
+        for bad in [
+            "bbs.example.org",
+            "telnet://h",
+            "wss://",
+            "wss://h:x/",
+            "wss://a b/",
+        ] {
+            assert_eq!(p(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn websocket_entries() {
+        let mut e = Entry::new("B", "bbs.example.org", 23);
+        e.set_protocol(Protocol::WebSocket);
+        assert_eq!(e.address, "wss://bbs.example.org/");
+        assert!(e.telnet && !e.tls && !e.ssh);
+        assert_eq!(e.protocol(), Protocol::WebSocket);
+        e.set_protocol(Protocol::WebSocket);
+        assert_eq!(e.address, "wss://bbs.example.org/", "unchanged when kept");
+        assert_eq!((e.host().as_str(), e.dial_port()), ("bbs.example.org", 23));
+        e.address = "ws://bbs.example.org:1123/".into();
+        assert_eq!(e.dial_port(), 1123, "the address's own port wins");
+        assert_eq!(e.target(), "ws://bbs.example.org:1123/");
+        let back = Entry::from_ccgbbs(&e.to_ccgbbs()).unwrap();
+        assert_eq!(back.protocol(), Protocol::WebSocket);
+        e.set_protocol(Protocol::Telnet);
+        assert_eq!(e.address, "bbs.example.org");
+        assert_eq!(e.protocol(), Protocol::Telnet);
     }
 
     #[test]

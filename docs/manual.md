@@ -29,6 +29,7 @@ For what each machine's screen does in detail, see the machine notes:
 - From the command line: `nightcarrier host:port` connects straight away
   (raw), `nightcarrier telnet://host:port` uses Telnet,
   `nightcarrier telnets://host:port` Telnet over TLS,
+  `nightcarrier wss://host:port/path` a WebSocket,
   `nightcarrier ssh://user@host:port` uses SSH, and
   `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
   entry has the same host and port, its machine and colours are used.
@@ -320,11 +321,12 @@ library NightCarrier uses doesn't receive dropped files there yet.
 To test locally, `transfer_peer` (see above) acts as a minimal BBS that sends
 or receives one file over XMODEM or Punter on `127.0.0.1:6465`.
 
-## Raw, Telnet, Telnet over TLS or SSH
+## Raw, Telnet, Telnet over TLS, WebSocket or SSH
 
 Each address-book entry, and Quick connect, has a **Protocol**: Raw, Telnet,
-Telnet over TLS or SSH. Changing it moves the port to the new protocol's
-usual one (23, 992 or 22) if the port was still the old one's.
+Telnet over TLS, WebSocket or SSH. Changing it moves the port to the new
+protocol's usual one (23, 992, 443 or 22) if the port was still the old
+one's.
 
 Connections are **raw** by default: bytes pass through untouched. That's
 what C64 BBSes behind tcpser and most PETSCII boards expect, and PETSCII uses
@@ -338,7 +340,8 @@ what C64 BBSes behind tcpser and most PETSCII boards expect, and PETSCII uses
 - lets the server echo, and refuses options it doesn't support.
 
 The status bar shows the line mode: `raw`, `telnet`, `telnet 8-bit` once
-binary mode is agreed, `telnet+tls 8-bit` over TLS, or `ssh`.
+binary mode is agreed, `telnet+tls 8-bit` over TLS, `telnet+wss 8-bit`
+(or `+ws`) over a WebSocket, or `ssh`.
 
 ### Telnet over TLS
 
@@ -358,6 +361,24 @@ above still applies; only the line is encrypted.
 - Nothing is sent to the board until the certificate is trusted.
 - A board that doesn't speak TLS on that port fails with `Connection failed
   (TLS: …)`: check the port, or use plain Telnet.
+
+### WebSocket
+
+Some boards can now only be reached through a web port, the one their
+"telnet in your browser" page (fTelnet) uses. Synchronet's and ENiGMA's
+WebSocket services work this way. Choose **WebSocket**: the address
+becomes a URL such as `wss://bbs.example.org/`, which you can edit, and the
+**Port** is the web port (443 unless the board lists another; Synchronet
+often uses 11235 for `wss://` and 1123 for `ws://`). A port written in
+the URL itself (`wss://bbs.example.org:11235/`) wins over the Port box.
+
+- `wss://` runs inside TLS, with the same certificate questions as Telnet
+  over TLS; `ws://` isn't encrypted.
+- Telnet runs inside the WebSocket, as these services expect, so it all
+  works as plain Telnet does, file transfers included.
+- If the board's web server has no WebSocket at that address, the call
+  fails with what the server answered (for example `HTTP 404`): check
+  the path and port on the board's web page.
 
 ### SSH
 

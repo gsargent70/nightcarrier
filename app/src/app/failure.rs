@@ -44,9 +44,9 @@ impl App {
         let Some(f) = &self.windows.failure else {
             return;
         };
-        let (name, host, port) = (f.entry.name.clone(), f.entry.address.clone(), f.entry.port);
+        let (name, host, port) = (f.entry.name.clone(), f.entry.host(), f.entry.dial_port());
         let text = explain(&f.why, &host, port);
-        let detail = format!("{host}:{port} · {}", f.why);
+        let detail = format!("{} · {}", f.entry.target(), f.why);
         let mut action = None;
         let mut keep_trying = false;
         let mut open = true;

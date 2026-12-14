@@ -177,11 +177,66 @@ fn recorder(provider: Arc<CryptoProvider>, roots: RootCertStore) -> Result<Recor
 }
 
 /// rustls's message for a failed handshake, without the `io` wrapping.
-fn short_error(e: &io::Error) -> String {
+pub fn short_error(e: &io::Error) -> String {
     match e.get_ref() {
         Some(inner) => inner.to_string(),
         None => e.to_string(),
     }
+}
+
+/// A connected line: plain TCP or TLS. A WebSocket runs over either.
+pub enum Line {
+    Plain(TcpStream),
+    Tls(Box<Stream>),
+}
+
+impl Line {
+    pub fn socket(&self) -> &TcpStream {
+        match self {
+            Line::Plain(s) => s,
+            Line::Tls(t) => &t.sock,
+        }
+    }
+
+    /// Say goodbye properly (TLS's close_notify) before hanging up.
+    pub fn close(&mut self) {
+        if let Line::Tls(t) = self {
+            t.conn.send_close_notify();
+            let _ = t.flush();
+        }
+    }
+}
+
+impl Read for Line {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Line::Plain(s) => s.read(buf),
+            Line::Tls(t) => t.read(buf),
+        }
+    }
+}
+
+impl Write for Line {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            Line::Plain(s) => s.write(buf),
+            Line::Tls(t) => t.write(buf),
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Line::Plain(s) => s.flush(),
+            Line::Tls(t) => t.flush(),
+        }
+    }
+}
+
+/// Whether an I/O error only means "nothing yet" (the poll timeout).
+pub fn would_block(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+    )
 }
 
 /// Read and write a stream from one thread: typed bytes arrive on
@@ -214,13 +269,7 @@ pub fn pump<S: Read + Write>(
                     return Ok(());
                 }
             }
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::WouldBlock
-                        | io::ErrorKind::TimedOut
-                        | io::ErrorKind::Interrupted
-                ) => {}
+            Err(e) if would_block(&e) => {}
             // A board that closes without TLS's goodbye has still hung up.
             Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
                 return Err("connection dropped".into());
