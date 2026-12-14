@@ -303,19 +303,27 @@ pub(super) fn login_editor(ui: &mut egui::Ui, entry: &mut Entry, password: &mut 
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
                     ui.label("User");
-                    ui.add(egui::TextEdit::singleline(&mut entry.login_user).desired_width(200.0));
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut entry.login_user).desired_width(200.0),
+                        ),
+                        "Auto-login user",
+                    );
                     ui.end_row();
                     ui.label("Password");
                     ui.vertical(|ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(password)
-                                .password(true)
-                                .hint_text(if entry.login_keyring {
-                                    "saved; type to change"
-                                } else {
-                                    ""
-                                })
-                                .desired_width(200.0),
+                        crate::theme::named(
+                            ui.add(
+                                egui::TextEdit::singleline(password)
+                                    .password(true)
+                                    .hint_text(if entry.login_keyring {
+                                        "saved; type to change"
+                                    } else {
+                                        ""
+                                    })
+                                    .desired_width(200.0),
+                            ),
+                            "Auto-login password",
                         );
                         ui.checkbox(&mut entry.login_keyring, "Keep it in the desktop keyring")
                             .on_hover_text(
@@ -336,15 +344,21 @@ pub(super) fn login_editor(ui: &mut egui::Ui, entry: &mut Entry, password: &mut 
                         ui.end_row();
                     }
                     for (i, step) in entry.login_steps.iter_mut().enumerate() {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut step.wait)
-                                .hint_text("(nothing: at once)")
-                                .desired_width(130.0),
+                        crate::theme::named(
+                            ui.add(
+                                egui::TextEdit::singleline(&mut step.wait)
+                                    .hint_text("(nothing: at once)")
+                                    .desired_width(130.0),
+                            ),
+                            &format!("Step {}: wait for", i + 1),
                         );
-                        ui.add(
-                            egui::TextEdit::multiline(&mut step.send)
-                                .desired_rows(1)
-                                .desired_width(150.0),
+                        crate::theme::named(
+                            ui.add(
+                                egui::TextEdit::multiline(&mut step.send)
+                                    .desired_rows(1)
+                                    .desired_width(150.0),
+                            ),
+                            &format!("Step {}: then send", i + 1),
                         );
                         if ui.button("Remove").clicked() {
                             remove = Some(i);
@@ -377,14 +391,13 @@ pub(super) fn macro_settings(ui: &mut egui::Ui, macros: &mut Vec<String>) -> boo
     let mut changed = false;
     for (n, text) in macros.iter_mut().enumerate() {
         ui.label(macro_key(n));
-        changed |= ui
-            .add(
-                egui::TextEdit::multiline(text)
-                    .desired_rows(1)
-                    .desired_width(280.0)
-                    .hint_text("text to type; a line break is RETURN"),
-            )
-            .changed();
+        let field = ui.add(
+            egui::TextEdit::multiline(text)
+                .desired_rows(1)
+                .desired_width(280.0)
+                .hint_text("text to type; a line break is RETURN"),
+        );
+        changed |= crate::theme::named(field, &format!("Macro {}", macro_key(n))).changed();
         ui.end_row();
     }
     // Don't keep ten empty strings in the settings file.

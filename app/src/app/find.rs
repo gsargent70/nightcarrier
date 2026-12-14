@@ -177,10 +177,13 @@ impl App {
         egui::TopBottomPanel::top("find-bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label("Find");
-                let field = ui.add(
-                    egui::TextEdit::singleline(&mut find.query)
-                        .hint_text("Text in the scrollback")
-                        .desired_width(240.0),
+                let field = crate::theme::named(
+                    ui.add(
+                        egui::TextEdit::singleline(&mut find.query)
+                            .hint_text("Text in the scrollback")
+                            .desired_width(240.0),
+                    ),
+                    "Find",
                 );
                 if std::mem::take(&mut find.focus) {
                     field.request_focus();

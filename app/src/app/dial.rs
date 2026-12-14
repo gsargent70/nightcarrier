@@ -307,10 +307,13 @@ impl App {
                      within 10 (all nodes busy), counts as no answer.",
                 );
                 ui.add_space(4.0);
-                ui.add(
-                    egui::TextEdit::singleline(&mut setup.filter)
-                        .hint_text("Filter…")
-                        .desired_width(f32::INFINITY),
+                crate::theme::named(
+                    ui.add(
+                        egui::TextEdit::singleline(&mut setup.filter)
+                            .hint_text("Filter…")
+                            .desired_width(f32::INFINITY),
+                    ),
+                    "Filter the boards",
                 );
                 let filter = setup.filter.trim().to_lowercase();
                 let shown: Vec<usize> = (0..book.len())
@@ -353,13 +356,21 @@ impl App {
                     .spacing([12.0, 6.0])
                     .show(ui, |ui| {
                         ui.label("Tries per board");
-                        ui.add(egui::DragValue::new(&mut self.config.dial_rounds).range(ROUNDS));
+                        crate::theme::named(
+                            ui.add(
+                                egui::DragValue::new(&mut self.config.dial_rounds).range(ROUNDS),
+                            ),
+                            "Tries per board",
+                        );
                         ui.end_row();
                         ui.label("Wait between rounds");
-                        ui.add(
-                            egui::DragValue::new(&mut self.config.dial_pause)
-                                .range(PAUSE)
-                                .suffix(" s"),
+                        crate::theme::named(
+                            ui.add(
+                                egui::DragValue::new(&mut self.config.dial_pause)
+                                    .range(PAUSE)
+                                    .suffix(" s"),
+                            ),
+                            "Wait between rounds",
                         );
                         ui.end_row();
                     });

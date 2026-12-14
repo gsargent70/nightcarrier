@@ -463,6 +463,18 @@ match. **Enter** (or **Older**) goes to the match before; **Shift+Enter**
 **Esc** or **Close** closes the bar. Text is matched as **Copy as text**
 would show it, and a match can't run on from one row to the next.
 
+## Screen readers
+
+NightCarrier works with a screen reader (Orca on Linux, NVDA or Narrator
+on Windows, VoiceOver on the Mac). When a board stops sending for a
+moment, the screen reader reads what's new: the lines that arrived, not
+the whole screen again. If a board sends a lot at once, you hear the
+newest part (about the last 4,000 characters). **View → Read Screen
+Aloud** (Alt+L) reads the whole screen. The terminal also gives the
+screen reader its text, so you can move through it row by row with the
+screen reader's own review keys, and every button and field has a name.
+Nothing of this runs unless a screen reader is on.
+
 ## Pasting to the BBS
 
 **Edit → Paste to BBS** (Alt+V) types the clipboard into the connection:

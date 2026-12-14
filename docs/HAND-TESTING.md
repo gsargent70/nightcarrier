@@ -69,6 +69,15 @@ You need: NightCarrier and a board or two (no account needed).
       steady look is comfortable, need you. On the Mac, try
       Accessibility → Display → Reduce motion (that check has never run
       on a real Mac). (TERM-25, #48, unreleased)
+- [ ] **34.** With Orca on (Super+Alt+S in GNOME, or `orca` from a
+      terminal), call a board: Orca reads its greeting, then only the
+      new lines as you go through its menus; Alt+L reads the whole
+      screen; tabbing through the address book and Settings names each
+      field. Try NVDA on Windows and VoiceOver on the Mac when you're
+      there. The tests listen to what NightCarrier hands a screen reader
+      (over real AT-SPI here); how it sounds, and whether it's pleasant
+      to use, needs you and a real screen reader. (TERM-26, #PR,
+      unreleased)
 
 ### At this PC: calling real boards for each machine
 

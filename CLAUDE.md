@@ -39,6 +39,10 @@ first machine profile. Private notes that must stay out of the repo are in
   never the user's keyring), `tools/desktop-test/run.sh` (Open with
   NightCarrier, in CI), `tools/png-test/run.sh` (the PNG matches the
   screen; needs a test-control build and the offscreen desktop),
+  `tools/a11y-test/run.sh` (what a screen reader hears, over real AT-SPI
+  on the offscreen desktop's own accessibility bus via `offscreen.sh
+  --a11y`; needs a test-control build, at-spi2-core, python-gobject and
+  dbus-python),
   `tools/flatpak-test/run.sh BUNDLE` (a release bundle in a throwaway
   Flatpak folder under `~/.cache/nightcarrier-test`), and the on-demand
   `public_bbs_list_imports_and_calls` (`NIGHTCARRIER_TEST_BBS_LIST`).
@@ -174,6 +178,13 @@ first machine profile. Private notes that must stay out of the repo are in
   nothing (the app forbids `unsafe`); in a thread started only by
   `App::new` (tests set it by hand). Its test serves a fake portal on a
   private `dbus-daemon`. `App::motion_reduced` is the per-frame answer.
+  `app/speech.rs` is the screen reader (TERM-26): each frame after the
+  terminal is drawn it gives AccessKit the Terminal node (label, the
+  screen as its value and as text runs) and a polite live Status node
+  whose label is what to say; it does nothing while AccessKit is off.
+  Name every new input or combo with `theme::named` (the test
+  `every_control_has_a_name` walks the windows and fails on a nameless
+  one).
   `watch.rs` matches board output (auto-login prompts, notification
   words); `app/login.rs` runs auto-login and macros; `secrets.rs` keeps
   passwords in the desktop keyring (never write to the user's real keyring

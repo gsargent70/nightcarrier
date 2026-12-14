@@ -13,6 +13,7 @@ mod keys;
 mod look;
 mod motion;
 mod screens;
+mod speech;
 mod ssh;
 mod tls;
 mod transfers;

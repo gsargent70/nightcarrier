@@ -277,14 +277,19 @@ impl App {
                         let mut submit = false;
                         egui::Grid::new("ssh-login").num_columns(2).show(ui, |ui| {
                             ui.label("User");
-                            let user_field =
-                                ui.add(egui::TextEdit::singleline(user).desired_width(220.0));
+                            let user_field = crate::theme::named(
+                                ui.add(egui::TextEdit::singleline(user).desired_width(220.0)),
+                                "User",
+                            );
                             ui.end_row();
                             ui.label("Password");
-                            let pw = ui.add(
-                                egui::TextEdit::singleline(password)
-                                    .password(true)
-                                    .desired_width(220.0),
+                            let pw = crate::theme::named(
+                                ui.add(
+                                    egui::TextEdit::singleline(password)
+                                        .password(true)
+                                        .desired_width(220.0),
+                                ),
+                                "Password",
                             );
                             submit =
                                 pw.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));

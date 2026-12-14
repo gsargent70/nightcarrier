@@ -33,11 +33,14 @@ impl App {
             .default_width(360.0)
             .show(ctx, |ui| match index {
                 Some(i) => {
-                    let resp = ui.add(
-                        egui::TextEdit::multiline(&mut self.config.address_book[i].notes)
-                            .hint_text("Your handle, login hints, doors worth trying…")
-                            .desired_rows(8)
-                            .desired_width(f32::INFINITY),
+                    let resp = crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::multiline(&mut self.config.address_book[i].notes)
+                                .hint_text("Your handle, login hints, doors worth trying…")
+                                .desired_rows(8)
+                                .desired_width(f32::INFINITY),
+                        ),
+                        "My notes",
                     );
                     if resp.changed() {
                         self.notes_dirty = true;

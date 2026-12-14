@@ -284,10 +284,13 @@ impl App {
         dial: &mut bool,
     ) {
         ui.vertical(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.book_filter)
-                    .hint_text("Filter…")
-                    .desired_width(f32::INFINITY),
+            crate::theme::named(
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.book_filter)
+                        .hint_text("Filter…")
+                        .desired_width(f32::INFINITY),
+                ),
+                "Filter the address book",
             );
             let filter = self.book_filter.trim().to_lowercase();
             let shown: Vec<usize> = (0..self.config.address_book.len())
@@ -609,14 +612,20 @@ impl App {
             .min_col_width(90.0)
             .show(ui, |ui| {
                 ui.weak("Host");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.manual_host)
-                        .hint_text("bbs.example.org")
-                        .desired_width(220.0),
+                crate::theme::named(
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.manual_host)
+                            .hint_text("bbs.example.org")
+                            .desired_width(220.0),
+                    ),
+                    "Quick connect host",
                 );
                 ui.end_row();
                 ui.weak("Port");
-                ui.add(egui::TextEdit::singleline(&mut self.manual_port).desired_width(70.0));
+                crate::theme::named(
+                    ui.add(egui::TextEdit::singleline(&mut self.manual_port).desired_width(70.0)),
+                    "Quick connect port",
+                );
                 ui.end_row();
                 ui.weak("Machine");
                 machine_combo(ui, "quick-machine", &mut self.manual_machine);
@@ -639,10 +648,13 @@ impl App {
                 ui.end_row();
                 if self.manual_protocol == Protocol::Ssh {
                     ui.weak("SSH user");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.manual_user)
-                            .hint_text("ask when connecting")
-                            .desired_width(220.0),
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.manual_user)
+                                .hint_text("ask when connecting")
+                                .desired_width(220.0),
+                        ),
+                        "Quick connect SSH user",
                     );
                     ui.end_row();
                 }
@@ -693,32 +705,49 @@ impl App {
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
                     ui.label("Name");
-                    ui.add(egui::TextEdit::singleline(&mut edit.entry.name).desired_width(260.0));
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut edit.entry.name).desired_width(260.0),
+                        ),
+                        "Name",
+                    );
                     ui.end_row();
                     ui.label("Address");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut edit.entry.address)
-                            .hint_text("host.example.org")
-                            .desired_width(260.0),
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut edit.entry.address)
+                                .hint_text("host.example.org")
+                                .desired_width(260.0),
+                        ),
+                        "Address",
                     );
                     ui.end_row();
                     ui.label("Port");
-                    ui.add(egui::TextEdit::singleline(&mut edit.port).desired_width(70.0));
+                    crate::theme::named(
+                        ui.add(egui::TextEdit::singleline(&mut edit.port).desired_width(70.0)),
+                        "Port",
+                    );
                     ui.end_row();
                     ui.label("Description");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut edit.entry.description)
-                            .desired_rows(3)
-                            .desired_width(260.0),
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::multiline(&mut edit.entry.description)
+                                .desired_rows(3)
+                                .desired_width(260.0),
+                        ),
+                        "Description",
                     )
                     .on_hover_text("What the board is; lists you import fill this in");
                     ui.end_row();
                     ui.label("My notes");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut edit.entry.notes)
-                            .hint_text("Your handle, login hints, doors worth trying…")
-                            .desired_rows(3)
-                            .desired_width(260.0),
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::multiline(&mut edit.entry.notes)
+                                .hint_text("Your handle, login hints, doors worth trying…")
+                                .desired_rows(3)
+                                .desired_width(260.0),
+                        ),
+                        "My notes",
                     )
                     .on_hover_text(
                         "Just for you. Also open while connected: Terminal > Board notes…",
@@ -790,10 +819,13 @@ impl App {
                     ui.end_row();
                     if protocol == Protocol::Ssh {
                         ui.label("SSH user");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut edit.entry.ssh_user)
-                                .hint_text("ask when connecting")
-                                .desired_width(260.0),
+                        crate::theme::named(
+                            ui.add(
+                                egui::TextEdit::singleline(&mut edit.entry.ssh_user)
+                                    .hint_text("ask when connecting")
+                                    .desired_width(260.0),
+                            ),
+                            "SSH user",
                         )
                         .on_hover_text(
                             "Many boards take any name (or \"new\") and run their own \
@@ -1050,7 +1082,7 @@ fn screen_size_combo(
         .or(sizes.first())
         .map(label)
         .unwrap_or_default();
-    egui::ComboBox::from_id_salt("entry-screen-size")
+    let combo = egui::ComboBox::from_id_salt("entry-screen-size")
         .selected_text(current)
         .show_ui(ui, |ui| {
             for (i, g) in sizes.iter().enumerate() {
@@ -1062,7 +1094,8 @@ fn screen_size_combo(
                 }
             }
         })
-        .response
+        .response;
+    crate::theme::named(combo, "Screen size")
 }
 
 /// When the protocol changes and the port is still the old protocol's
@@ -1075,25 +1108,28 @@ fn follow_usual_port(port: &mut String, before: Protocol, now: Protocol) {
 
 /// Raw / Telnet / Telnet over TLS / SSH.
 fn protocol_combo(ui: &mut egui::Ui, id: &str, protocol: &mut Protocol) -> egui::Response {
-    egui::ComboBox::from_id_salt(id)
+    let combo = egui::ComboBox::from_id_salt(id)
         .selected_text(protocol.label())
         .show_ui(ui, |ui| {
             for p in Protocol::ALL {
                 ui.selectable_value(protocol, p, p.label());
             }
         })
-        .response
+        .response;
+    crate::theme::named(combo, "Protocol")
 }
 
 /// A combo box over the available machines.
 pub(super) fn machine_combo(ui: &mut egui::Ui, id: &str, machine: &mut String) {
-    egui::ComboBox::from_id_salt(id)
+    let combo = egui::ComboBox::from_id_salt(id)
         .selected_text(machines::display_name(machine))
         .show_ui(ui, |ui| {
             for (mid, name) in machines::AVAILABLE {
                 ui.selectable_value(machine, mid.to_string(), *name);
             }
-        });
+        })
+        .response;
+    crate::theme::named(combo, "Machine");
 }
 
 /// Character-set picker for machines that offer one. Returns whether it
@@ -1103,7 +1139,7 @@ fn charset_combo(ui: &mut egui::Ui, id: &str, machine: &str, charset: &mut Strin
     if sets.len() < 2 {
         return false;
     }
-    egui::ComboBox::from_id_salt(id)
+    let combo = egui::ComboBox::from_id_salt(id)
         .selected_text(machines::charset_label(machine, charset))
         .show_ui(ui, |ui| {
             for (i, (sid, label)) in sets.iter().enumerate() {
@@ -1115,11 +1151,11 @@ fn charset_combo(ui: &mut egui::Ui, id: &str, machine: &str, charset: &mut Strin
                 ui.selectable_value(charset, value, *label);
             }
         })
-        .response
-        .on_hover_text(
-            "Some Amiga boards draw their screens with IBM PC characters \
+        .response;
+    crate::theme::named(combo, "Characters").on_hover_text(
+        "Some Amiga boards draw their screens with IBM PC characters \
              (CP437 box lines). Pick IBM PC for those.",
-        );
+    );
     true
 }
 

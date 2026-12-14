@@ -37,6 +37,7 @@ mod notes;
 mod preview_offer;
 mod select;
 mod settings;
+mod speech;
 mod ssh_prompt;
 mod terminal;
 mod transfer;
@@ -267,6 +268,12 @@ pub struct App {
     applied_motion: Option<bool>,
     /// With reduced motion, the bell shows in the status bar until then.
     bell_symbol_until: Option<Instant>,
+    /// What the screen reader has been told (TERM-26).
+    speech: speech::Speech,
+    /// Where the terminal's top row was drawn, and its cell size, for the
+    /// screen reader's text (TERM-26).
+    terminal_origin: egui::Pos2,
+    terminal_cell: egui::Vec2,
     /// The text size last applied (with the brand colours).
     applied_text_size: Option<u16>,
     /// The entry of the latest connection, for Try again.
@@ -433,6 +440,9 @@ impl App {
             motion_reduced: false,
             applied_motion: None,
             bell_symbol_until: None,
+            speech: speech::Speech::default(),
+            terminal_origin: egui::Pos2::ZERO,
+            terminal_cell: egui::Vec2::splat(16.0),
             applied_text_size: None,
             last_entry: None,
             dial: None,
@@ -1336,6 +1346,7 @@ impl eframe::App for App {
             self.settings(ctx);
         }
         self.terminal(ctx, texture.as_ref());
+        self.accessibility(ctx);
     }
 }
 

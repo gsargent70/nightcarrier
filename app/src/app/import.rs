@@ -208,10 +208,13 @@ impl App {
                 };
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(&mut list.filter)
-                            .hint_text("Filter…")
-                            .desired_width(220.0),
+                    crate::theme::named(
+                        ui.add(
+                            egui::TextEdit::singleline(&mut list.filter)
+                                .hint_text("Filter…")
+                                .desired_width(220.0),
+                        ),
+                        "Filter the list",
                     );
                     if ui.button("Tick all shown").clicked() {
                         list.choose_shown(true);

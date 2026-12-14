@@ -136,7 +136,7 @@ impl App {
         });
         ui.end_row();
         ui.label("Modem speed");
-        egui::ComboBox::from_id_salt("baud")
+        let speed = egui::ComboBox::from_id_salt("baud")
             .selected_text(baud_label(self.config.baud))
             .show_ui(ui, |ui| {
                 for b in [0u32, 300, 1200, 2400, 9600, 19200] {
@@ -145,7 +145,8 @@ impl App {
                         .changed();
                 }
             })
-            .response
+            .response;
+        crate::theme::named(speed, "Modem speed")
             .on_hover_text("Show incoming text at a modem's speed, for the original feel");
         ui.end_row();
         ui.label("Cursor");
@@ -224,12 +225,12 @@ impl App {
             .changed();
         ui.end_row();
         ui.label("Words");
-        changed |= ui
-            .add(
-                egui::TextEdit::singleline(&mut self.config.notify_words)
-                    .hint_text("your name, page, chat")
-                    .desired_width(280.0),
-            )
+        let words = ui.add(
+            egui::TextEdit::singleline(&mut self.config.notify_words)
+                .hint_text("your name, page, chat")
+                .desired_width(280.0),
+        );
+        changed |= crate::theme::named(words, "Notify on words")
             .on_hover_text(
                 "Notify when a board sends any of these (separate them with commas; \
                  case doesn't matter). Only while NightCarrier is in the background.",
@@ -291,7 +292,7 @@ impl App {
     fn machine_settings(&mut self, ui: &mut egui::Ui, changed: &mut bool) -> Option<&'static str> {
         let id = self.shown_machine();
         ui.label("Settings for");
-        egui::ComboBox::from_id_salt("settings-machine")
+        let pick = egui::ComboBox::from_id_salt("settings-machine")
             .selected_text(machines::display_name(id))
             .width(260.0)
             .show_ui(ui, |ui| {
@@ -306,6 +307,7 @@ impl App {
                     }
                 }
             });
+        crate::theme::named(pick.response, "Settings for");
         ui.end_row();
         let id = self.shown_machine();
 
@@ -470,12 +472,12 @@ impl App {
     /// How long a call may take to get through (CONN-11).
     fn call_settings(&mut self, ui: &mut egui::Ui) -> bool {
         ui.label("Give up after");
-        let changed = ui
-            .add(
-                egui::DragValue::new(&mut self.config.connect_timeout)
-                    .range(nightcarrier_book::CONNECT_TIMEOUT_RANGE)
-                    .suffix(" seconds"),
-            )
+        let field = ui.add(
+            egui::DragValue::new(&mut self.config.connect_timeout)
+                .range(nightcarrier_book::CONNECT_TIMEOUT_RANGE)
+                .suffix(" seconds"),
+        );
+        let changed = crate::theme::named(field, "Give up after")
             .on_hover_text(
                 "How long to wait for a board to answer before saying it didn't. \
                  Raise it for boards on slow or distant links.",
@@ -556,10 +558,20 @@ impl App {
     fn paste_settings(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = false;
         ui.label("Per character");
-        changed |= delay(ui, &mut self.config.paste_char_delay_ms, MAX_CHAR_DELAY);
+        changed |= delay(
+            ui,
+            &mut self.config.paste_char_delay_ms,
+            MAX_CHAR_DELAY,
+            "Paste delay per character",
+        );
         ui.end_row();
         ui.label("After each RETURN");
-        changed |= delay(ui, &mut self.config.paste_line_delay_ms, MAX_LINE_DELAY);
+        changed |= delay(
+            ui,
+            &mut self.config.paste_line_delay_ms,
+            MAX_LINE_DELAY,
+            "Paste delay after each RETURN",
+        );
         ui.end_row();
         changed
     }
@@ -663,14 +675,14 @@ fn baud_label(baud: u32) -> String {
 }
 
 /// A millisecond delay field. Returns whether the value changed.
-fn delay(ui: &mut egui::Ui, value: &mut u32, max: u32) -> bool {
-    ui.add(
+fn delay(ui: &mut egui::Ui, value: &mut u32, max: u32, name: &str) -> bool {
+    let field = ui.add(
         egui::DragValue::new(value)
             .range(0..=max)
             .suffix(" ms")
             .speed(1.0),
-    )
-    .changed()
+    );
+    crate::theme::named(field, name).changed()
 }
 
 fn search_list(id: &str) -> String {

@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Screen readers:** NightCarrier now works with Orca, NVDA, Narrator
+  and VoiceOver. What a board sends is read aloud as it arrives, **View →
+  Read Screen Aloud** (Alt+L) reads the whole screen, and every button
+  and field has a name.
+
 - **Reduced motion:** when your desktop asks for less motion, or you
   choose Settings → Display → Motion → Reduce, flashing text and the
   cursor stay steady, windows don't animate, and the bell shows a bell

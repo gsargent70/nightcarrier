@@ -147,6 +147,14 @@ impl App {
                         self.status = "Screen copied as text.".into();
                         ui.close();
                     }
+                    if ui
+                        .add(egui::Button::new("Read Screen Aloud").shortcut_text("Alt+L"))
+                        .on_hover_text("With a screen reader running: read the whole screen")
+                        .clicked()
+                    {
+                        self.read_screen_aloud();
+                        ui.close();
+                    }
                 });
                 ui.menu_button("Transfer", |ui| {
                     let idle =

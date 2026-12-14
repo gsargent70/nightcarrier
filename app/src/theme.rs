@@ -19,6 +19,15 @@ const LILAC: Color32 = Color32::from_rgb(0xEB, 0xC8, 0xF7);
 /// Text sizes offered in Settings, in percent.
 pub const TEXT_SIZES: [(u16, &str); 3] = [(100, "Normal"), (115, "Large"), (130, "Larger")];
 
+/// Give a control the name a screen reader says (TERM-26): for one whose
+/// label sits beside it in a grid rather than being part of it.
+pub fn named(response: egui::Response, name: &str) -> egui::Response {
+    response
+        .ctx
+        .accesskit_node_builder(response.id, |node| node.set_label(name.to_string()));
+    response
+}
+
 /// Tint both of egui's themes and set the text size (`percent` of
 /// egui's own sizes).
 pub fn apply(ctx: &egui::Context, text_percent: u16) {

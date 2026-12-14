@@ -138,6 +138,7 @@ impl App {
                 self.windows.show_book = true;
             }
             egui::Key::H => self.hang_up(),
+            egui::Key::L => self.read_screen_aloud(),
             k => {
                 if let Some(n) = login::macro_for_key(k) {
                     self.run_macro(n);
@@ -231,6 +232,8 @@ impl App {
         let native = self.machine.native_format();
         let mut action = None;
         let mut cursor_drawn = false;
+        let mut origin = None;
+        let top_row = self.screen.viewport().start;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(bg))
             .show(ctx, |ui| {
@@ -257,6 +260,9 @@ impl App {
                             ui.allocate_exact_size(size, Sense::click_and_drag())
                         })
                         .inner;
+                    // Where the screen's top row is, for the screen reader.
+                    origin =
+                        Some(rect.min + vec2(0.0, (top_row as f32 - range.start as f32) * cell.y));
                     let painter = ui.painter_at(rect);
                     let to_point = |p: egui::Pos2| {
                         Point::from_pixels(
@@ -354,6 +360,10 @@ impl App {
                     );
                 }
             });
+        if let Some(o) = origin {
+            self.terminal_origin = o;
+        }
+        self.terminal_cell = cell;
         #[cfg(test)]
         {
             self.cursor_drawn = cursor_drawn;
