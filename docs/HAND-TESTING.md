@@ -93,7 +93,7 @@ You need: NightCarrier and a board or two (no account needed).
       tests check the text, copying and saving, and the window on a test
       desktop; where your desktop puts the second window, and selecting
       with the mouse, need you. Try it on Windows and the Mac too when
-      you're there. (TERM-09, #PR, unreleased)
+      you're there. (TERM-09, #51, unreleased)
 
 ### At this PC: calling real boards for each machine
 
