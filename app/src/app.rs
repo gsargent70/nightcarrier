@@ -535,6 +535,7 @@ impl App {
         self.windows.failure = None;
         self.last_entry = Some(entry.clone());
         self.switch_machine(&entry.machine);
+        self.use_screen_size(entry.screen_size());
         self.apply_charset(&entry.charset);
         self.machine.set_default_background(entry.background);
         self.machine.set_default_foreground(entry.foreground);
@@ -597,6 +598,20 @@ impl App {
             ahead: Duration::ZERO,
             telnet,
         });
+    }
+
+    /// Choose the machine's screen size (TERM-22): `size` if it offers it,
+    /// else its own. The next `reset_screen` builds the screen at it.
+    pub(super) fn use_screen_size(&mut self, size: Option<(usize, usize)>) {
+        let sizes = self.machine.screen_sizes();
+        let Some(&own) = sizes.first() else {
+            return;
+        };
+        let chosen = size
+            .map(|(cols, rows)| nightcarrier_core::Geometry { cols, rows })
+            .filter(|g| sizes.contains(g))
+            .unwrap_or(own);
+        self.machine.set_screen_size(chosen);
     }
 
     /// Load profile `id` (unknown ids become the C64) with its font and the

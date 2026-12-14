@@ -78,6 +78,16 @@ pub trait Machine: Send {
     fn palette(&self) -> &[Rgb];
 
     /// Create an empty screen of this machine's geometry.
+    /// Screen sizes an address-book entry may choose (TERM-22), the
+    /// machine's own first; empty when there's no choice.
+    fn screen_sizes(&self) -> &'static [Geometry] {
+        &[]
+    }
+
+    /// Use one of [`Machine::screen_sizes`]; any other size means the
+    /// first. Takes effect on the next [`Machine::new_screen`].
+    fn set_screen_size(&mut self, _size: Geometry) {}
+
     fn new_screen(&self, fixed: bool) -> Screen {
         let g = self.geometry();
         Screen::new(g.cols, g.rows, fixed)

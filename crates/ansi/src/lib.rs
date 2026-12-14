@@ -28,6 +28,28 @@ use interp::Interpreter;
 pub const COLS: usize = 80;
 pub const ROWS: usize = 25;
 
+/// The PC screen sizes an entry can choose (TERM-22): the VGA text modes
+/// SyncTERM offers that Synchronet and Mystic boards make use of.
+pub const SIZES: [Geometry; 8] = [
+    Geometry { cols: 80, rows: 25 },
+    Geometry { cols: 80, rows: 30 },
+    Geometry { cols: 80, rows: 43 },
+    Geometry { cols: 80, rows: 50 },
+    Geometry { cols: 80, rows: 60 },
+    Geometry {
+        cols: 132,
+        rows: 25,
+    },
+    Geometry {
+        cols: 132,
+        rows: 37,
+    },
+    Geometry {
+        cols: 132,
+        rows: 52,
+    },
+];
+
 pub struct Ansi {
     /// The Amiga flavour instead of the PC one.
     amiga: bool,
@@ -38,6 +60,8 @@ pub struct Ansi {
     default_fg: u8,
     default_bg: u8,
     font: Option<BitmapFont>,
+    /// The screen size (TERM-22); the Amiga stays 80×25.
+    size: Geometry,
 }
 
 impl Default for Ansi {
@@ -56,6 +80,7 @@ impl Ansi {
             default_fg: colors::DEFAULT_FG,
             default_bg: 0,
             font: None,
+            size: SIZES[0],
         }
     }
 
@@ -91,10 +116,17 @@ impl Machine for Ansi {
         }
     }
     fn geometry(&self) -> Geometry {
-        Geometry {
-            cols: COLS,
-            rows: ROWS,
-        }
+        self.size
+    }
+    fn screen_sizes(&self) -> &'static [Geometry] {
+        if self.amiga { &[] } else { &SIZES }
+    }
+    fn set_screen_size(&mut self, size: Geometry) {
+        self.size = if self.screen_sizes().contains(&size) {
+            size
+        } else {
+            SIZES[0]
+        };
     }
     fn palette(&self) -> &[Rgb] {
         if self.amiga {
@@ -265,6 +297,34 @@ impl Machine for Ansi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screen_sizes() {
+        let mut a = Ansi::new();
+        assert_eq!(a.geometry(), Geometry { cols: 80, rows: 25 });
+        a.set_screen_size(Geometry {
+            cols: 132,
+            rows: 37,
+        });
+        assert_eq!(
+            a.geometry(),
+            Geometry {
+                cols: 132,
+                rows: 37
+            }
+        );
+        let s = a.new_screen(true);
+        assert_eq!((s.cols(), s.height()), (132, 37));
+        a.set_screen_size(Geometry {
+            cols: 100,
+            rows: 100,
+        });
+        assert_eq!(a.geometry(), SIZES[0], "an unknown size is the usual one");
+        let mut amiga = Ansi::amiga();
+        assert!(amiga.screen_sizes().is_empty());
+        amiga.set_screen_size(Geometry { cols: 80, rows: 50 });
+        assert_eq!(amiga.geometry(), SIZES[0]);
+    }
 
     #[test]
     fn amiga_charset_choice() {

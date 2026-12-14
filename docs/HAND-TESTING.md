@@ -44,6 +44,13 @@ You need: NightCarrier and a board or two (no account needed).
       that folder (also on Windows and the Mac when you're there). Tests
       can't open a real file manager. (SET-18, #37, unreleased)
 
+- [ ] **30.** An ANSI board (Synchronet, Mystic) with **Screen size**
+      132 × 37, then 80 × 50, logged in: the board's menus use the whole
+      screen, and it's comfortable to read at the scale you'd pick.
+      Vertrauen's login screen already reports `TERM: 132x37` (checked
+      2026-12-13); the menus behind the login need your account.
+      (TERM-22, #PR, unreleased)
+
 ### At this PC: calling real boards for each machine
 
 You need: NightCarrier and the boards named (no account needed to look

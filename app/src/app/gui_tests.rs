@@ -10,6 +10,7 @@ mod features;
 mod keyring;
 mod keys;
 mod look;
+mod screens;
 mod ssh;
 mod tls;
 mod transfers;

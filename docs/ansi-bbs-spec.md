@@ -19,7 +19,11 @@ where terminals differ, **[V]** VT100 behaviour checked against tmux.
 
 ## Screen and colours
 
-- 80 × 25 characters, glyphs 8 × 16. [D]
+- 80 × 25 characters, glyphs 8 × 16. [D] An entry may choose a bigger
+  screen instead (TERM-22): 80 × 30, 43, 50 or 60, or 132 × 25, 37 or 52,
+  the VGA text modes SyncTERM offers. Everything that depends on the size
+  (wrapping, scrolling, cursor reports, the Telnet window size, the SSH
+  terminal) follows it; the glyphs stay 8 × 16.
 - **Colours.** 16 colours in ANSI order: 0 black, 1 red, 2 green, 3 brown,
   4 blue, 5 magenta, 6 cyan, 7 light grey, 8–15 the bright versions, with
   the standard VGA RGB values. [D]
@@ -106,7 +110,7 @@ behaviour), using the `ansi_screen` example to dump NightCarrier's screen.
 | Ctrl+A … Ctrl+Z | `$01`–`$1A` |
 
 Typed text is converted to CP437; characters without a CP437 form send
-nothing. Telnet terminal type `ANSI`, window 80 × 25.
+nothing. Telnet terminal type `ANSI`, window 80 × 25 (or the chosen size).
 
 ## Font
 

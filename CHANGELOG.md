@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Bigger ANSI screens:** an ANSI / PC entry can choose a screen size in
+  its editor: 80×30, 80×43, 80×50, 80×60, 132×25, 132×37 or 132×52 as
+  well as the usual 80×25. Boards are told the size when they ask, so
+  Synchronet and Mystic menus fill the screen.
+
 - **WebSocket** addresses, for boards that can only be reached through
   the web port their browser terminal uses: choose the WebSocket
   protocol, or call `wss://host:port/` (or `ws://`) from the command

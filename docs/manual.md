@@ -180,8 +180,8 @@ MSX BBS, and boards in Brazil and Europe):
 ## ANSI / PC
 
 Pick **ANSI / PC** as an entry's machine for PC-style BBSes (Synchronet,
-Mystic, Renegade, …). NightCarrier then shows an 80×25 screen in the PC's
-CP437 character set with the 16 VGA colours. It handles the ANSI escape
+Mystic, Renegade, …). NightCarrier then shows an 80×25 screen (or a bigger
+one, below) in the PC's CP437 character set with the 16 VGA colours. It handles the ANSI escape
 sequences BBSes use (colours, cursor movement, erasing, insert/delete,
 blink or iCE colours, scroll regions) and answers the cursor-position
 queries many BBSes use to detect ANSI. ZMODEM downloads start by themselves
@@ -195,6 +195,13 @@ BBSes. Details are in
   8-pixel-wide PSF font.
 - **Scale.** The display scale is per machine (View or Settings); ANSI
   starts at 1× so 80 columns fit.
+- **Screen size.** An entry can ask for a bigger screen: **Screen size** in
+  its editor offers 80×25 (the usual), 80×30, 80×43, 80×50, 80×60, 132×25,
+  132×37 and 132×52. NightCarrier builds the screen at that size and tells
+  the board when it asks (over Telnet, SSH, and the cursor-position check
+  Synchronet and Mystic use), so boards that fit their menus to the screen
+  use the room. A wide screen may need a smaller scale, or the window
+  scrolls sideways. Art files and boards without a choice stay 80×25.
 - **Keys.** Arrows, Home/End, Page Up/Down and Insert send the usual ANSI
   key codes. Ctrl+letters send control codes (Ctrl+C included). See
   **Help → Keyboard**.

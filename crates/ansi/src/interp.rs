@@ -300,7 +300,7 @@ impl Interpreter {
                 self.state = State::Ground;
                 match self.intermediate {
                     None => self.dispatch(b, s),
-                    Some(i) if self.amiga => self.amiga_intermediate(i, b),
+                    Some(i) if self.amiga => self.amiga_intermediate(i, b, s),
                     Some(_) => {}
                 }
             }
@@ -316,12 +316,16 @@ impl Interpreter {
     /// Amiga sequences with an intermediate space: cursor on/off
     /// (`CSI SPACE p` / `CSI 0 SPACE p`) and the window status request
     /// (`CSI 0 SPACE q`), answered with the window bounds report.
-    fn amiga_intermediate(&mut self, i: u8, f: u8) {
+    fn amiga_intermediate(&mut self, i: u8, f: u8, s: &Screen) {
         match (i, f) {
             (b' ', b'p') => {
                 self.cursor_visible = self.params.first().is_none_or(|&p| p != 0);
             }
-            (b' ', b'q') => self.reply.extend_from_slice(b"\x1b[1;1;25;80 r"),
+            (b' ', b'q') => {
+                let (rows, cols) = (s.height(), s.cols());
+                self.reply
+                    .extend_from_slice(format!("\x1b[1;1;{rows};{cols} r").as_bytes());
+            }
             _ => {}
         }
     }

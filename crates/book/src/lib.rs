@@ -113,6 +113,11 @@ pub struct Entry {
     /// NightCarrier's own field; written only when true.
     #[serde(default, skip_serializing_if = "is_false")]
     pub tls: bool,
+    /// The screen size for machines that offer a choice (TERM-22), as
+    /// `COLSxROWS` (`"132x37"`); empty is the machine's own. NightCarrier's
+    /// own field; written only when set.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub screen_size: String,
     /// The SSH user name; empty means "ask when connecting". The password
     /// is never stored. NightCarrier's own field; written only when set.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -297,6 +302,7 @@ impl Entry {
             charset: String::new(),
             ssh: false,
             tls: false,
+            screen_size: String::new(),
             ssh_user: String::new(),
             login_user: String::new(),
             login_steps: Vec::new(),
@@ -345,6 +351,13 @@ impl Entry {
             (false, Some(ws)) => self.address = ws.host,
             _ => {}
         }
+    }
+
+    /// The chosen screen size as `(columns, rows)`, if one is set and
+    /// reads as `COLSxROWS` (TERM-22).
+    pub fn screen_size(&self) -> Option<(usize, usize)> {
+        let (c, r) = self.screen_size.trim().split_once(['x', 'X', '×'])?;
+        Some((c.trim().parse().ok()?, r.trim().parse().ok()?))
     }
 
     /// The entry's WebSocket address, if it has one (CONN-13).
@@ -1207,6 +1220,25 @@ mod tests {
         e.set_protocol(Protocol::Telnet);
         assert!(!e.tls && !e.to_ccgbbs().contains("tls"));
         assert_eq!(Protocol::TelnetTls.usual_port(), 992);
+    }
+
+    #[test]
+    fn screen_size_only_written_when_set() {
+        let mut e = Entry::from_ccgbbs(SAMPLE).unwrap();
+        assert_eq!(e.screen_size(), None);
+        assert!(!e.to_ccgbbs().contains("screenSize"));
+        e.screen_size = "132x37".into();
+        assert_eq!(e.screen_size(), Some((132, 37)));
+        let json = e.to_ccgbbs();
+        assert!(json.contains(r#""screenSize":"132x37""#), "{json}");
+        assert_eq!(
+            Entry::from_ccgbbs(&json).unwrap().screen_size(),
+            Some((132, 37))
+        );
+        for bad in ["132", "x37", "big", "80x"] {
+            e.screen_size = bad.into();
+            assert_eq!(e.screen_size(), None, "{bad}");
+        }
     }
 
     #[test]

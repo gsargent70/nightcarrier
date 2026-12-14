@@ -523,6 +523,11 @@ impl App {
                         ui.label(charset);
                         ui.end_row();
                     }
+                    if let Some((cols, rows)) = e.screen_size() {
+                        ui.weak("Screen");
+                        ui.label(format!("{cols} × {rows}"));
+                        ui.end_row();
+                    }
                     ui.weak("Protocol");
                     ui.label(match e.protocol() {
                         Protocol::Ssh if !e.ssh_user.is_empty() => {
@@ -728,6 +733,7 @@ impl App {
                         edit.entry.foreground = fg;
                         edit.entry.background = bg;
                         edit.entry.charset.clear();
+                        edit.entry.screen_size.clear();
                     }
                     ui.end_row();
                     let shown = machines::charsets(&edit.entry.machine).len() > 1;
@@ -756,6 +762,16 @@ impl App {
                     let shown = machine.text_display_colour(bg, edit.entry.foreground);
                     colour_preview(ui, &palette, bg, shown);
                     ui.end_row();
+                    if !machine.screen_sizes().is_empty() {
+                        ui.label("Screen size");
+                        screen_size_combo(ui, machine.screen_sizes(), &mut edit.entry.screen_size)
+                            .on_hover_text(
+                                "Boards such as Synchronet and Mystic fit their menus to the \
+                                 size NightCarrier reports when you call. Bigger screens \
+                                 may need a smaller scale (View menu) to fit the window.",
+                            );
+                        ui.end_row();
+                    }
                     ui.label("Local echo");
                     ui.checkbox(&mut edit.entry.echo, "Show what I type");
                     ui.end_row();
@@ -1017,6 +1033,36 @@ fn colour_preview(ui: &mut egui::Ui, palette: &[Rgb], background: u8, text: u8) 
         egui::FontId::monospace(14.0),
         rgb(text),
     );
+}
+
+/// The machine's screen sizes (TERM-22); the first, its own, is stored as
+/// no choice.
+fn screen_size_combo(
+    ui: &mut egui::Ui,
+    sizes: &[nightcarrier_core::Geometry],
+    chosen: &mut String,
+) -> egui::Response {
+    let label = |g: &nightcarrier_core::Geometry| format!("{} × {}", g.cols, g.rows);
+    let key = |g: &nightcarrier_core::Geometry| format!("{}x{}", g.cols, g.rows);
+    let current = sizes
+        .iter()
+        .find(|g| key(g) == *chosen)
+        .or(sizes.first())
+        .map(label)
+        .unwrap_or_default();
+    egui::ComboBox::from_id_salt("entry-screen-size")
+        .selected_text(current)
+        .show_ui(ui, |ui| {
+            for (i, g) in sizes.iter().enumerate() {
+                let value = if i == 0 { String::new() } else { key(g) };
+                let selected =
+                    *chosen == value || (i == 0 && !sizes.iter().any(|g| key(g) == *chosen));
+                if ui.selectable_label(selected, label(g)).clicked() {
+                    *chosen = value;
+                }
+            }
+        })
+        .response
 }
 
 /// When the protocol changes and the port is still the old protocol's

@@ -653,6 +653,7 @@ impl App {
             ("machine", id) => {
                 // Switch profile without connecting (for testing).
                 self.switch_machine(id);
+                self.use_screen_size(None);
                 let (fg, bg) = machines::default_colours(&self.machine_id);
                 self.machine.set_default_background(bg);
                 self.machine.set_default_foreground(fg);

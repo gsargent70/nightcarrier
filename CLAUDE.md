@@ -124,6 +124,9 @@ first machine profile. Private notes that must stay out of the repo are in
   the default because PETSCII uses `$FF`.
 - `crates/ansi`: ANSI / PC and, as a flavour of the same interpreter,
   Amiga ANSI (`src/amiga.rs`: Latin-1, Topaz from a Kickstart ROM).
+  ANSI / PC offers bigger screens per entry (`SIZES`, TERM-22) through
+  `Machine::screen_sizes` / `set_screen_size`; `App::use_screen_size`
+  picks the entry's on each call and the machine's own for art.
 - `crates/apple2`: Apple II, 40 and 80 columns (`docs/apple2-spec.md`): the
   IIe / IIc firmware's `COUT` codes, inverse and MouseText.
 - `crates/vt52`: VT52, CP/M (ADM-3A / Kaypro), Atari ST and MSX profiles:

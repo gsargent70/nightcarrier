@@ -75,13 +75,20 @@ TMUX_DIFFERS = {
 }
 
 
+# Each case gets its own server: starting one on the socket of a server
+# that is still shutting down fails now and then.
+CASE = [0]
+
+
 def tmux(*args, capture=False):
-    r = subprocess.run(["tmux", "-L", SOCKET, "-f", "/dev/null", *args],
+    r = subprocess.run(["tmux", "-L", f"{SOCKET}-{CASE[0]}", "-f", "/dev/null",
+                        *args],
                        capture_output=True, text=True, check=True)
     return r.stdout if capture else None
 
 
 def tmux_screen(path):
+    CASE[0] += 1
     tmux("new-session", "-d", "-x", "80", "-y", "25", "-s", "o",
          f"stty raw -echo; cat '{path}'; sleep 30", ";",
          "set", "-g", "status", "off")
