@@ -54,7 +54,7 @@ You need: NightCarrier and a board or two (no account needed).
       PETSCII, Atari or Topaz screens for ANSI callers): the switched
       text looks right in its font and lines up with the PC text around
       it. The tests check each byte draws the right glyph; how a whole
-      screen of it reads needs your eye. (TERM-23, #PR, unreleased)
+      screen of it reads needs your eye. (TERM-23, #46, unreleased)
 
 ### At this PC: calling real boards for each machine
 

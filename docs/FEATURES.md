@@ -146,7 +146,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done v1.0.3 (#18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
 | TERM-21 | Full screen (F11, View → Full screen), hiding the menu and status bars | S | Done (unreleased, #30) | Was IDEA-50. The status bar comes back during a transfer or dial queue; a reminder of F11 for 4 s; the saved window size ignores full screen. Checked on Hyprland |
 | TERM-22 | Bigger ANSI screens per entry: **Screen size** in the editor (80×25, 80×30, 80×43, 80×50, 80×60, 132×25, 132×37, 132×52), told to the board through Telnet NAWS, the SSH terminal request and cursor-position reports | M | Done (unreleased, #45) | Was IDEA-41. The Amiga flavour stays 80×25 |
-| TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Doing | Was IDEA-42. The code-page fonts, MicroKnight and P0T NOoDLE aren't included; ANSI music is MACH-21 |
+| TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Done (unreleased, #46) | Was IDEA-42. The code-page fonts, MicroKnight and P0T NOoDLE aren't included; ANSI music is MACH-21 |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
