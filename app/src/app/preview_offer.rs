@@ -22,7 +22,7 @@ impl App {
     /// Called as you hang up: offer the screen if this call earns it.
     pub(super) fn offer_preview(&mut self) {
         let Some(s) = &self.session else { return };
-        if s.since.is_none_or(|t| t.elapsed() < MIN_CALL) {
+        if s.online().is_none_or(|t| t < MIN_CALL) {
             return;
         }
         let Some(i) = self.call_entry_index() else {

@@ -615,8 +615,7 @@ fn hanging_up_offers_the_screen_as_the_preview() {
         h.state_mut().connect(&ctx, book[i].clone());
         wait_for(h, 5.0, "the greeting", |h| h.state().rx > 0);
         h.run_steps(2);
-        h.state_mut().session.as_mut().unwrap().since =
-            Some(Instant::now() - Duration::from_secs(secs));
+        h.state_mut().session.as_mut().unwrap().ahead = Duration::from_secs(secs);
         press(h, Modifiers::ALT, Key::H);
         h.run_steps(2);
     };
