@@ -51,7 +51,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. Check its format and terms of use first |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
-| IDEA-59 | Better machine guesses for BBS-list imports: read the guide's own board details (software such as Centipede 128 or Image BBS, "PETSCII", "ATASCII") as well as SyncTERM's screen mode | From TEST-10 (2026-12-13): the December 2026 `syncterm.lst` gives no screen modes, so all 1,169 boards came in as ANSI, Particles! BBS (a C64 board) included. The zip's `full_*.txt` has the software for each board |
 
 ---
 
@@ -121,6 +120,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-13 | Import public BBS lists (the Telnet BBS Guide, SyncTERM's list) into the address book, choosing the machine per board | M | Done v1.0.3 (#10) | Was IDEA-23. Reads `syncterm.lst` (the Telnet BBS Guide's zip has one); machine guessed from SyncTERM's screen mode, else ANSI |
 | BOOK-14 | My notes per entry (handle, login hints, doors), separate from the description that lists fill in: in the details, the list's hover text and the filter, and in a window beside the terminal during a call | S | Done (unreleased, #30) | Was IDEA-44. `notes` in the entry, written only when set; exported with the entry |
 | BOOK-15 | The address book fits a small window (800 × 600) instead of running off its bottom edge | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
+| BOOK-16 | BBS-list import guesses the machine from the Telnet BBS Guide's full listing beside `syncterm.lst`: the software each board runs (Image BBS, AmiExpress, GBBS Pro…), and for shared or custom software the board's name and description | M | Doing | Was IDEA-59 (TEST-10: the December 2026 `syncterm.lst` has no screen modes, so all 1,169 boards came in as ANSI). `crates/book/src/guide.rs`; `examples/guide_machines.rs` shows the guesses for a real download (149 boards) |
 
 ## 4. Terminal display (TERM)
 
@@ -244,9 +244,9 @@ items inside a wave can come in any order.
 
 0. **v1.0.4, what's merged:** CONN-11, SET-15 to SET-18 and the rest
    since v1.0.3. The first signed release.
-1. **v1.1, finding boards and keeping track of them:** IDEA-59 (import
-   guesses the machine from the list's own board details: all 1,169
-   boards came in as ANSI), IDEA-35 (starter boards for every machine in
+1. **v1.1, finding boards and keeping track of them:** BOOK-16 (was
+   IDEA-59: import guesses the machine from the list's own board
+   details: all 1,169 boards came in as ANSI), IDEA-35 (starter boards for every machine in
    a new address book), IDEA-55 (import the Commodore BBS Outpost list;
    check its format and terms first), IDEA-45 (online timer and call
    statistics per board), IDEA-46 (offer the last screen as the entry's

@@ -5,6 +5,12 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Import BBS list** guesses far more boards' machines. With the Telnet
+  BBS Guide's full listing beside its `syncterm.lst` (both come in the
+  same zip), it goes by the software each board runs: of the December
+  2026 list's 1,169 boards, 84 now come in as Commodore 64, 39 as Amiga,
+  14 as Atari 8-bit, 9 as Apple II and a few as Atari ST and VIC-20,
+  where before every one came in as ANSI.
 - A call that gets no answer gives up after 30 seconds instead of two
   minutes. **Settings → Calls → Give up after** changes it (5 seconds to 5
   minutes). Over SSH it also covers a board that takes the call but never

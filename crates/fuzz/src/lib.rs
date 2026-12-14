@@ -547,6 +547,7 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
             br#"{"addressBook":[{"name":"A","address":"b","port":6400}]}"#.to_vec(),
             br#"{"nightcarrierAddressBook":1,"entries":[{"name":"A","address":"b","port":23,"machine":"apple2","ssh":true},{"name":"B","address":"B ","port":23}]}"#.to_vec(),
             b"\tPort =23\r\n\tConnectionType =Telnet\r\n[Board]\r\n\tAddress =h\r\n\tScreenMode =C64\r\n[B2]\nAddress=x\nPort=99999\nConnectionType=SSH\n".to_vec(),
+            b"----------------------------------------\n   B2 &amp; C\n   Telnet: x:6400\n      SSH: x\n Software: C-Net, Custom   Total Nodes: 1\n\nA C64 &amp; PETSCII board.\n----------------------------------------\n".to_vec(),
         ],
         _ => Vec::new(),
     }
@@ -601,7 +602,7 @@ fn fonts(data: &[u8]) {
 }
 
 /// Address-book entries and `.ncbook` files, as imported, NightCarrier's config, and public
-/// BBS lists (`syncterm.lst`).
+/// BBS lists (`syncterm.lst`), with the Telnet BBS Guide's full listing.
 fn book(data: &[u8]) {
     let text = String::from_utf8_lossy(data);
     if let Ok(e) = nightcarrier_book::Entry::from_ccgbbs(&text) {
@@ -616,7 +617,13 @@ fn book(data: &[u8]) {
         let _ = nightcarrier_book::file::read_entries(&again);
     }
     let _ = serde_json::from_str::<nightcarrier_book::Config>(&text);
-    for board in nightcarrier_book::lists::parse_syncterm(&text) {
+    let guide = nightcarrier_book::guide::parse_full(&text);
+    for g in &guide {
+        let _ = g.machine();
+    }
+    let mut boards = nightcarrier_book::lists::parse_syncterm(&text);
+    nightcarrier_book::lists::apply_guide(&mut boards, &guide);
+    for board in boards {
         let _ = board.importable();
         let _ = board.entry(board.machine.unwrap_or("ansi")).to_ccgbbs();
     }

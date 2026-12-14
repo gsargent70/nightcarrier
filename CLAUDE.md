@@ -133,7 +133,11 @@ first machine profile. Private notes that must stay out of the repo are in
 - `crates/viewdata`: Viewdata / Videotex (teletext pages, mosaics, double
   height); the SAA5050 font is built in from Bedstead (CC0) via
   `tools/viewdata-font/extract_bedstead.py` (`docs/viewdata-spec.md`).
-- `crates/book`: `.ccgbbs`-compatible address book and config (serde).
+- `crates/book`: `.ccgbbs`-compatible address book and config (serde);
+  `lists.rs` reads `syncterm.lst`, `guide.rs` the Telnet BBS Guide's
+  `full_*.txt` (machine guesses from each board's software, BOOK-16;
+  `cargo run -p nightcarrier-book --example guide_machines -- DIR` shows
+  them for a real download).
 - `crates/fuzz`: stable-Rust fuzzer for everything that reads BBS data or
   user files (`docs/fuzzing.md`); a short run is part of `cargo test`.
 - `app`: egui GUI. `machines.rs` is the profile registry; `control.rs` is

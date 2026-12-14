@@ -30,6 +30,9 @@ pub struct ListedBoard {
     /// The machine profile id the list suggests (from its screen mode or
     /// terminal type), if it says.
     pub machine: Option<&'static str>,
+    /// The software the board runs, from the guide's full listing
+    /// ([`apply_guide`]); empty if unknown.
+    pub software: String,
 }
 
 impl ListedBoard {
@@ -117,12 +120,44 @@ pub fn parse_syncterm(text: &str) -> Vec<ListedBoard> {
             connection,
             comment: get("comment").unwrap_or("").to_string(),
             machine,
+            software: String::new(),
         };
         if seen.insert((board.key(), board.connection.clone())) {
             boards.push(board);
         }
     }
     boards
+}
+
+/// Fill in what the Telnet BBS Guide's full listing knows about `boards`:
+/// the software each runs and, where the list's own screen mode didn't
+/// say, the machine it guesses from that (BOOK-16). Boards are matched by
+/// address and port, then by name. Returns how many got a machine.
+pub fn apply_guide(boards: &mut [ListedBoard], guide: &[crate::guide::GuideBoard]) -> usize {
+    use std::collections::HashMap;
+    let mut by_key: HashMap<&str, &crate::guide::GuideBoard> = HashMap::new();
+    let mut by_name: HashMap<String, &crate::guide::GuideBoard> = HashMap::new();
+    for g in guide {
+        for k in &g.keys {
+            by_key.entry(k.as_str()).or_insert(g);
+        }
+        by_name.entry(g.name.to_uppercase()).or_insert(g);
+    }
+    let mut guessed = 0;
+    for b in boards.iter_mut() {
+        let Some(g) = by_key
+            .get(b.key().as_str())
+            .or_else(|| by_name.get(&b.name.to_uppercase()))
+        else {
+            continue;
+        };
+        b.software = g.software.clone();
+        if b.machine.is_none() {
+            b.machine = g.machine();
+            guessed += usize::from(b.machine.is_some());
+        }
+    }
+    guessed
 }
 
 /// The profile for one of SyncTERM's screen modes, where it implies one.
@@ -245,6 +280,43 @@ mod tests {
             Connection::Unsupported("RLogin".into())
         );
         assert_eq!(boards[1].importable(), Err("RLogin isn't supported".into()));
+    }
+
+    #[test]
+    fn guide_fills_in_machines() {
+        let mut boards = parse_syncterm(
+            "[Particles! BBS]\nAddress=particlesbbs.dyndns.org\nPort=6400\nConnectionType=Telnet\n\
+             [Renamed]\nAddress=other.example.org\nConnectionType=Telnet\n\
+             [Moved Board]\nAddress=new.example.org\nConnectionType=Telnet\n\
+             [Listed C64]\nAddress=c.example.org\nConnectionType=Telnet\nScreenMode=C64\n\
+             [Unknown]\nAddress=u.example.org\nConnectionType=Telnet\n",
+        );
+        let guide = crate::guide::parse_full(
+            "----------------------------------------\n PARTICLES! BBS\n Telnet: PARTICLESBBS.dyndns.org:6400\n\
+              Software: Centipede 128 BBS   Total Nodes: 1\n\
+             ----------------------------------------\n SOMETHING ELSE\n Telnet: other.example.org\n\
+              Software: AmiExpress   Total Nodes: 1\n\
+             ----------------------------------------\n MOVED BOARD\n Telnet: old.example.org\n\
+              Software: GBBS Pro   Total Nodes: 1\n\
+             ----------------------------------------\n LISTED C64\n Telnet: c.example.org\n\
+              Software: AmiExpress   Total Nodes: 1\n",
+        );
+        assert_eq!(apply_guide(&mut boards, &guide), 3);
+        let m: Vec<_> = boards.iter().map(|b| b.machine).collect();
+        assert_eq!(
+            m,
+            [
+                Some("c64"),
+                Some("amiga"),
+                Some("apple2"),
+                Some("c64"),
+                None
+            ],
+            "by address, by address, by name, the list's own mode wins, no match"
+        );
+        assert_eq!(boards[0].software, "Centipede 128 BBS");
+        assert_eq!(boards[3].software, "AmiExpress");
+        assert_eq!(boards[4].software, "");
     }
 
     #[test]

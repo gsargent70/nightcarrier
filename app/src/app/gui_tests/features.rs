@@ -660,6 +660,49 @@ fn atari_st_font_from_a_tos_rom() {
     );
 }
 
+/// BOOK-16: with the guide's `full_*.txt` beside `syncterm.lst`, the
+/// import window says so and a board whose software is C64-only comes in
+/// as a C64 board, though the list gives no screen mode.
+#[test]
+fn bbs_list_import_reads_the_guide_beside_it() {
+    let s = Scratch::new("guide");
+    s.save(&s.config());
+    let list = s.dir.join("syncterm.lst");
+    std::fs::write(
+        &list,
+        "[Particles! BBS]\nAddress=particles.example.org\nPort=6400\nConnectionType=Telnet\n\
+         [Plain]\nAddress=plain.example.org\nConnectionType=Telnet\n",
+    )
+    .unwrap();
+    std::fs::write(
+        s.dir.join("full_Dec_26.txt"),
+        "--------------------------------------------------------------------------\n\
+         \x20  PARTICLES! BBS\n\x20  Telnet: particles.example.org:6400\n\
+         \x20Software: Centipede 128 BBS   Total Nodes: 1     Login: New\n\
+         --------------------------------------------------------------------------\n\
+         \x20  PLAIN\n\x20  Telnet: plain.example.org\n\
+         \x20Software: Synchronet          Total Nodes: 4\n",
+    )
+    .unwrap();
+    let mut h = app(&s.config_path());
+    press(&mut h, Modifiers::ALT, Key::D);
+    script::answer(vec![list]);
+    click(&mut h, "Import BBS list…");
+    h.run_steps(3);
+    h.get_by_label_contains("guessed from full_Dec_26.txt");
+    click(&mut h, "Tick all shown");
+    click(&mut h, "Add 2 boards");
+    let book = &h.state().config.address_book;
+    let machine = |name: &str| {
+        book.iter()
+            .find(|e| e.name == name)
+            .map(|e| e.machine.clone())
+            .unwrap()
+    };
+    assert_eq!(machine("Particles! BBS"), "c64");
+    assert_eq!(machine("Plain"), "ansi");
+}
+
 /// The Telnet BBS Guide's current `syncterm.lst`
 /// (`NIGHTCARRIER_TEST_BBS_LIST=path`), imported through the app: prints
 /// the machine guessed for each kind of board, adds them all and calls a

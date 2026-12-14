@@ -2,7 +2,7 @@
 //! machine for each (BOOK-13).
 
 use super::*;
-use nightcarrier_book::lists::{ListedBoard, parse_syncterm};
+use nightcarrier_book::lists::{ListedBoard, apply_guide, parse_syncterm};
 
 /// A list being imported: its boards and what the user chose for each.
 pub(super) struct ImportList {
@@ -12,6 +12,9 @@ pub(super) struct ImportList {
     pub filter: String,
     /// The machine "Set machine" gives the chosen boards.
     pub bulk_machine: String,
+    /// The guide's full listing read beside the list (BOOK-16): its file
+    /// name and how many boards it gave a machine.
+    pub guide: Option<(String, usize)>,
 }
 
 pub(super) struct Row {
@@ -24,12 +27,29 @@ pub(super) struct Row {
 
 impl ImportList {
     /// The boards from `text`, checked against the current `book`.
+    #[cfg(test)]
     pub fn new(source: String, text: &str, book: &[Entry]) -> ImportList {
+        Self::with_guide(source, text, None, book)
+    }
+
+    /// As [`ImportList::new`], with the Telnet BBS Guide's full listing
+    /// (`(file name, text)`) filling in machines the list doesn't give.
+    pub fn with_guide(
+        source: String,
+        text: &str,
+        guide: Option<(String, &str)>,
+        book: &[Entry],
+    ) -> ImportList {
+        let mut boards = parse_syncterm(text);
+        let guide = guide.map(|(name, full)| {
+            let guessed = apply_guide(&mut boards, &nightcarrier_book::guide::parse_full(full));
+            (name, guessed)
+        });
         let have: std::collections::HashSet<String> = book
             .iter()
             .map(|e| nightcarrier_book::board_key(&e.address, e.port))
             .collect();
-        let rows = parse_syncterm(text)
+        let rows = boards
             .into_iter()
             .map(|board| {
                 let blocked = if have.contains(&board.key()) {
@@ -50,6 +70,7 @@ impl ImportList {
             rows,
             filter: String::new(),
             bulk_machine: "c64".into(),
+            guide,
         }
     }
 
@@ -113,7 +134,13 @@ impl App {
         let source = path
             .file_name()
             .map_or("list".into(), |n| n.to_string_lossy().into_owned());
-        let list = ImportList::new(source, &text, &self.config.address_book);
+        let guide = guide_beside(path);
+        let list = ImportList::with_guide(
+            source,
+            &text,
+            guide.as_ref().map(|(n, t)| (n.clone(), t.as_str())),
+            &self.config.address_book,
+        );
         if list.rows.is_empty() {
             self.status = format!(
                 "{}: no boards found (is it a syncterm.lst?)",
@@ -169,6 +196,16 @@ impl App {
                      and choose each one's machine: the list only says for some.",
                     total - blocked
                 ));
+                match &list.guide {
+                    Some((name, n)) => ui.weak(format!(
+                        "Machines for {n} more board{} guessed from {name}: the software each runs.",
+                        if *n == 1 { "" } else { "s" }
+                    )),
+                    None => ui.weak(
+                        "Tip: keep the Telnet BBS Guide's full_….txt beside the list (both are \
+                         in its zip) and NightCarrier guesses each board's machine from it.",
+                    ),
+                };
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.add(
@@ -210,8 +247,17 @@ impl App {
                                 let ok = row.blocked.is_none();
                                 ui.add_enabled(ok, egui::Checkbox::without_text(&mut row.chosen));
                                 let name = cell(ui, 220.0, egui::Label::new(&row.board.name));
-                                if !row.board.comment.is_empty() {
-                                    name.on_hover_text(&row.board.comment);
+                                let hover = match (
+                                    row.board.comment.as_str(),
+                                    row.board.software.as_str(),
+                                ) {
+                                    ("", "") => String::new(),
+                                    (c, "") => c.to_string(),
+                                    ("", s) => format!("Runs {s}"),
+                                    (c, s) => format!("{c}\nRuns {s}"),
+                                };
+                                if !hover.is_empty() {
+                                    name.on_hover_text(hover);
                                 }
                                 let address = format!("{}:{}", row.board.address, row.board.port);
                                 cell(
@@ -246,6 +292,25 @@ impl App {
             self.windows.import = None;
         }
     }
+}
+
+/// The Telnet BBS Guide's full listing (`full_*.txt`) in the same folder
+/// as `list`, if there is one: its file name and text. The newest wins.
+fn guide_beside(list: &std::path::Path) -> Option<(String, String)> {
+    let dir = list.parent()?;
+    let newest = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_lowercase();
+            n.starts_with("full_") && n.ends_with(".txt")
+        })
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?;
+    let bytes = std::fs::read(newest.path()).ok()?;
+    Some((
+        newest.file_name().to_string_lossy().into_owned(),
+        String::from_utf8_lossy(&bytes).into_owned(),
+    ))
 }
 
 /// A left-aligned column `width` wide; a longer label is cut short with "…".
@@ -305,5 +370,28 @@ mod tests {
         assert_eq!(entries[1].machine, "c128");
         assert!(!entries[1].telnet);
         assert_eq!(entries[1].port, 6400);
+    }
+
+    #[test]
+    fn guide_beside_the_list() {
+        let dir = std::env::temp_dir().join(format!("nc-guide-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("syncterm.lst");
+        std::fs::write(&list, LIST).unwrap();
+        assert!(guide_beside(&list).is_none(), "no full listing yet");
+        std::fs::write(
+            dir.join("full_Dec_26.txt"),
+            "----------------------------------------\n ONE\n Telnet: one.example.org\n\
+              Software: Image BBS   Total Nodes: 1\n",
+        )
+        .unwrap();
+        let (name, text) = guide_beside(&list).unwrap();
+        assert_eq!(name, "full_Dec_26.txt");
+        let list = ImportList::with_guide("syncterm.lst".into(), LIST, Some((name, &text)), &[]);
+        assert_eq!(list.rows[0].machine, "c64", "Image BBS");
+        assert_eq!(list.rows[1].machine, "c64", "the list's own screen mode");
+        assert_eq!(list.rows[2].machine, "ansi", "not in the guide");
+        assert_eq!(list.guide, Some(("full_Dec_26.txt".into(), 1)));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

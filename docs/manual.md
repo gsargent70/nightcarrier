@@ -475,15 +475,23 @@ status bar says which one it was waiting for.
 **Import BBS list…** under the list adds boards from a BBS list in SyncTERM's
 dialing-directory format (`syncterm.lst`). To use the
 [Telnet BBS Guide](https://www.telnetbbsguide.com/)'s list, download its
-monthly zip, unzip it, and choose the `syncterm.lst` inside. SyncTERM's own
+monthly zip, unzip it (keep its files together), and choose the
+`syncterm.lst` inside. SyncTERM's own
 directory file works too.
 
 A window lists every board in the file:
 - **Tick** the boards you want, one by one or with **Tick all shown**;
   **Filter…** narrows the list by name, address or comment.
-- **Choose the machine** for each ticked board. Lists rarely say: a board is
-  set to Commodore 64, Atari 8-bit or Viewdata only when its entry gives a
-  C64, C128, Atari or Prestel screen mode, and to ANSI / PC otherwise.
+- **Choose the machine** for each ticked board. NightCarrier guesses it:
+  first from the list's own screen mode (C64, C128, Atari or Prestel),
+  then, when the Telnet BBS Guide's full listing (`full_Dec_26.txt` or
+  the like, in the same zip) sits in the same folder as `syncterm.lst`,
+  from the software each board runs. Image BBS, Color 64 and C-Base
+  boards come in as Commodore 64, AmiExpress and CNet as Amiga, BBS
+  Express and Forem XE as Atari 8-bit, GBBS Pro as Apple II, and so on;
+  for software that runs on more than one machine, or custom software,
+  the board's name and description decide. Everything else is ANSI / PC.
+  Hold the pointer over a board's name to see its comment and software.
   **Machine for the ticked boards** sets them all at once (tick the C64
   boards, choose Commodore 64, **Set**).
 - Boards reached over RLogin, and boards already in your address book (same
