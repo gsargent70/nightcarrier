@@ -49,7 +49,7 @@ You need: NightCarrier and a board or two (no account needed).
       screen, and it's comfortable to read at the scale you'd pick.
       Vertrauen's login screen already reports `TERM: 132x37` (checked
       2026-12-13); the menus behind the login need your account.
-      (TERM-22, #PR, unreleased)
+      (TERM-22, #45, unreleased)
 
 ### At this PC: calling real boards for each machine
 
