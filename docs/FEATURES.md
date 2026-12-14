@@ -44,6 +44,8 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-56 | Optional modem sounds: the dial tone and handshake while connecting | For character; needs audio, like IDEA-30 |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
+| IDEA-60 | SyncTERM's code-page fonts (CTerm fonts 0–31: Cyrillic, Greek, Eastern European and others), built from the public-domain Unscii font by matching each byte of a code page to its character | From TERM-23 (#46). Today a board that picks one gets the PC font. Mainly for non-English boards; check Unscii covers every character of each code page |
+| IDEA-61 | Your own font files for SyncTERM's Amiga scene fonts (CTerm 37 P0T NOoDLE, 38 mO'sOul, 39 MicroKnight Plus, 41 MicroKnight), chosen in Settings like the Amiga font | From TERM-23 (#46). Nothing bundled: their licences are unchecked, and copies in other terminals' source can't be used (clean room). Without a file, the PC font as now |
 
 ---
 
@@ -146,7 +148,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-20 | Desktop notifications: a download finished, or chosen words appeared (e.g. your name, a sysop page) | S | Done v1.0.3 (#18) | Was IDEA-26. Only while in the background; `notify-rust` over zbus; a word at most every 30 s |
 | TERM-21 | Full screen (F11, View → Full screen), hiding the menu and status bars | S | Done (unreleased, #30) | Was IDEA-50. The status bar comes back during a transfer or dial queue; a reminder of F11 for 4 s; the saved window size ignores full screen. Checked on Hyprland |
 | TERM-22 | Bigger ANSI screens per entry: **Screen size** in the editor (80×25, 80×30, 80×43, 80×50, 80×60, 132×25, 132×37, 132×52), told to the board through Telnet NAWS, the SSH terminal request and cursor-position reports | M | Done (unreleased, #45) | Was IDEA-41. The Amiga flavour stays 80×25 |
-| TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Done (unreleased, #46) | Was IDEA-42. The code-page fonts, MicroKnight and P0T NOoDLE aren't included; ANSI music is MACH-21 |
+| TERM-23 | SyncTERM's CTerm extensions: fonts switched by escape sequence (Commodore 64/128, Atari, Topaz, Prestel, Atari ST) and sent by the board, the device-attribute and font-state answers, CTerm's bold/blink font modes and 24-bit colour; control strings never print | L | Done (unreleased, #46) | Was IDEA-42. The code-page fonts (IDEA-60), MicroKnight, mO'sOul and P0T NOoDLE (IDEA-61) aren't included; ANSI music is MACH-21 |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
