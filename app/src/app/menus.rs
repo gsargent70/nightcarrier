@@ -323,26 +323,50 @@ impl App {
     pub(super) fn status_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(&self.status);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Right to left, most useful first. An item that would
+                    // leave the status message less than this is left out,
+                    // so nothing overlaps in a small window or at a large
+                    // text size.
+                    const MESSAGE: f32 = 160.0;
+                    let fits = |ui: &egui::Ui, text: &str| {
+                        let w = egui::WidgetText::from(text)
+                            .into_galley(
+                                ui,
+                                Some(egui::TextWrapMode::Extend),
+                                f32::INFINITY,
+                                egui::TextStyle::Body,
+                            )
+                            .size()
+                            .x;
+                        ui.available_width() >= w + MESSAGE + 3.0 * ui.spacing().item_spacing.x
+                    };
                     let g = self.machine.geometry();
                     ui.label(format!("{} {}:{}", self.machine.name(), g.cols, g.rows));
-                    ui.separator();
-                    ui.label(format!("Buffer: {}", self.buffer.len()))
-                        .on_hover_text("Bytes in the buffer (see the Buffer menu)");
-                    ui.separator();
-                    ui.label(format!("Active: {}", self.active.len()))
-                        .on_hover_text(
-                            "Bytes shown since the last connect: what Buffer > Stash copies",
-                        );
-                    ui.separator();
-                    ui.label(format!("Rx: {} | Tx: {}", self.rx, self.tx))
-                        .on_hover_text("Bytes received from and sent to the board");
-                    if let Some(s) = &self.session {
-                        ui.separator();
-                        ui.label(s.line_mode());
+                    if let Some(t) = self.online_for() {
+                        let text = format!("Online {}", nightcarrier_book::clock(t.as_secs()));
+                        if fits(ui, &text) {
+                            ui.separator();
+                            ui.label(text).on_hover_text("Time on this call");
+                        }
                     }
-                    if self.session.is_some() && self.call_entry_index().is_some() {
+                    let rx = format!("Rx: {} | Tx: {}", self.rx, self.tx);
+                    if fits(ui, &rx) {
+                        ui.separator();
+                        ui.label(rx)
+                            .on_hover_text("Bytes received from and sent to the board");
+                    }
+                    if let Some(s) = &self.session {
+                        let mode = s.line_mode();
+                        if fits(ui, &mode) {
+                            ui.separator();
+                            ui.label(mode);
+                        }
+                    }
+                    if self.session.is_some()
+                        && self.call_entry_index().is_some()
+                        && fits(ui, "Notes")
+                    {
                         ui.separator();
                         if ui
                             .selectable_label(self.windows.show_notes, "Notes")
@@ -352,9 +376,30 @@ impl App {
                             self.windows.show_notes = !self.windows.show_notes;
                         }
                     }
+                    let buffer = format!("Buffer: {}", self.buffer.len());
+                    if fits(ui, &buffer) {
+                        ui.separator();
+                        ui.label(buffer)
+                            .on_hover_text("Bytes in the buffer (see the Buffer menu)");
+                    }
+                    let active = format!("Active: {}", self.active.len());
+                    if fits(ui, &active) {
+                        ui.separator();
+                        ui.label(active).on_hover_text(
+                            "Bytes shown since the last connect: what Buffer > Stash copies",
+                        );
+                    }
+                    let font = self.font_info.short_note();
+                    if fits(ui, &font) {
+                        ui.separator();
+                        ui.weak(font).on_hover_text(self.font_info.long_note());
+                    }
                     ui.separator();
-                    ui.weak(self.font_info.short_note())
-                        .on_hover_text(self.font_info.long_note());
+                    // The status message takes what's left, cut short with
+                    // "…" (the whole message on hover).
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add(egui::Label::new(&self.status).truncate());
+                    });
                 });
             });
         });

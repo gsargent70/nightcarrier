@@ -514,6 +514,11 @@ pub struct Config {
     /// unchanged.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub last_called: std::collections::BTreeMap<String, u64>,
+    /// Calls that got through to each board and the time spent on them
+    /// (BOOK-18), keyed by [`board_key`]. Counted from the version that
+    /// added it.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub call_stats: std::collections::BTreeMap<String, CallStats>,
     /// The SSH host key trusted for each board, keyed by [`board_key`]:
     /// its type and SHA-256 fingerprint, e.g. `ssh-ed25519 SHA256:…`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -526,6 +531,52 @@ pub const MAX_SCALE: u8 = 8;
 /// The key that identifies a board: `host:port`, the host in lower case.
 pub fn board_key(address: &str, port: u16) -> String {
     format!("{}:{port}", address.trim().to_lowercase())
+}
+
+/// Calls to one board (BOOK-18).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CallStats {
+    /// Calls that got through.
+    #[serde(default)]
+    pub calls: u32,
+    /// Seconds on the line, all calls together.
+    #[serde(default)]
+    pub seconds: u64,
+}
+
+impl CallStats {
+    /// "1 call, 12 minutes in all", "7 calls, 3 hours 5 minutes in all".
+    pub fn describe(&self) -> String {
+        let calls = format!(
+            "{} call{}",
+            self.calls,
+            if self.calls == 1 { "" } else { "s" }
+        );
+        format!("{calls}, {} in all", describe_length(self.seconds))
+    }
+}
+
+/// A length of time for people: "under a minute", "1 minute",
+/// "45 minutes", "2 hours 5 minutes", "3 hours".
+pub fn describe_length(seconds: u64) -> String {
+    let unit = |n: u64, u: &str| format!("{n} {u}{}", if n == 1 { "" } else { "s" });
+    let (h, m) = (seconds / 3600, seconds % 3600 / 60);
+    match (h, m) {
+        (0, 0) => "under a minute".into(),
+        (0, m) => unit(m, "minute"),
+        (h, 0) => unit(h, "hour"),
+        (h, m) => format!("{} {}", unit(h, "hour"), unit(m, "minute")),
+    }
+}
+
+/// An online timer: `4:07`, or `1:02:09` from an hour on.
+pub fn clock(seconds: u64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
 }
 
 /// How long ago `then` was, at `now` (both seconds since 1970, UTC):
@@ -641,6 +692,7 @@ impl Default for Config {
             log_dir: None,
             address_book: default_book(),
             last_called: Default::default(),
+            call_stats: Default::default(),
             ssh_host_keys: Default::default(),
         }
     }
@@ -771,7 +823,20 @@ impl Config {
     /// Note that the board at `address:port` was called at `now` (seconds
     /// since 1970).
     pub fn record_call(&mut self, address: &str, port: u16, now: u64) {
-        self.last_called.insert(board_key(address, port), now);
+        let key = board_key(address, port);
+        self.call_stats.entry(key.clone()).or_default().calls += 1;
+        self.last_called.insert(key, now);
+    }
+
+    /// Add `seconds` on the line to the board at `address:port`.
+    pub fn record_call_time(&mut self, address: &str, port: u16, seconds: u64) {
+        let s = self.call_stats.entry(board_key(address, port)).or_default();
+        s.seconds = s.seconds.saturating_add(seconds);
+    }
+
+    /// The calls to the board at `address:port`, if any were counted.
+    pub fn call_stats(&self, address: &str, port: u16) -> Option<CallStats> {
+        self.call_stats.get(&board_key(address, port)).copied()
     }
 
     /// When the board at `address:port` was last called, if ever.
@@ -1031,6 +1096,53 @@ mod tests {
         assert_eq!(c.remove_entry(1).unwrap().name, "Antidote");
         assert_eq!(c.address_book.len(), last);
         assert!(c.remove_entry(99).is_none());
+    }
+
+    #[test]
+    fn call_stats_per_board() {
+        let mut c = Config::default();
+        assert!(!serde_json::to_string(&c).unwrap().contains("callStats"));
+        assert_eq!(c.call_stats("bbs.example.org", 6400), None);
+        c.record_call("BBS.example.org", 6400, 1000);
+        c.record_call_time("bbs.example.org", 6400, 125);
+        c.record_call("bbs.example.org", 6400, 2000);
+        c.record_call_time("bbs.example.org", 6400, 3600);
+        c.record_call_time("other.example.org", 23, 30);
+        let s = c.call_stats("bbs.example.org", 6400).unwrap();
+        assert_eq!((s.calls, s.seconds), (2, 3725));
+        assert_eq!(s.describe(), "2 calls, 1 hour 2 minutes in all");
+        let again: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(again.call_stats, c.call_stats);
+        // An old config has none; a hand-edited one may lack a field.
+        let old: Config = serde_json::from_str(r#"{"callStats":{"h:23":{"calls":3}}}"#).unwrap();
+        assert_eq!(
+            old.call_stats("h", 23),
+            Some(CallStats {
+                calls: 3,
+                seconds: 0
+            })
+        );
+    }
+
+    #[test]
+    fn lengths_and_clocks() {
+        assert_eq!(describe_length(59), "under a minute");
+        assert_eq!(describe_length(60), "1 minute");
+        assert_eq!(describe_length(45 * 60 + 59), "45 minutes");
+        assert_eq!(describe_length(3600), "1 hour");
+        assert_eq!(describe_length(2 * 3600 + 5 * 60), "2 hours 5 minutes");
+        assert_eq!(
+            CallStats {
+                calls: 1,
+                seconds: 720
+            }
+            .describe(),
+            "1 call, 12 minutes in all"
+        );
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(247), "4:07");
+        assert_eq!(clock(3729), "1:02:09");
+        assert_eq!(clock(36000), "10:00:00");
     }
 
     #[test]

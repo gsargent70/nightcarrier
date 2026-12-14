@@ -20,6 +20,10 @@ For what each machine's screen does in detail, see the machine notes:
   calls on that port) and offers **Try again**, or **Keep trying** to redial until it answers.
 - Busy board? **Terminal → Dial queue…** calls several boards in turn
   until one answers (see [Dial queue](#dial-queue)).
+- The status bar along the bottom shows messages on the left and, on
+  the right, the machine, **Online** time during a call, bytes received
+  and sent, the line mode and more. In a narrow window the least useful
+  items are left out.
 - **F11** (or **View → Full screen**) fills the screen with the terminal,
   hiding the menu and status bars; F11 again brings them back.
 - From the command line: `nightcarrier host:port` connects straight away
@@ -527,6 +531,13 @@ The details also show when you **last called** each board ("3 hours ago",
 "yesterday", or the date for older calls). It's noted when a connection is
 made, by address and port, so it survives editing the entry, and it's kept
 in the settings file, not in the entry, so exported entries don't change.
+
+**Calls** in the details counts the calls that got through to the board
+and the time spent on them ("7 calls, 3 hours 5 minutes in all"), kept
+the same way. During a call, **Online** in the status bar shows how long
+you've been on (`4:07`, then `1:02:09` after an hour). A call's time is
+counted when it ends, whoever hangs up, and when you quit during a call.
+Calls made before this version came in aren't counted.
 
 ### Notes
 

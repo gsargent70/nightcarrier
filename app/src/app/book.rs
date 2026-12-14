@@ -545,6 +545,11 @@ impl App {
                             }),
                     );
                     ui.end_row();
+                    if let Some(stats) = self.config.call_stats(&e.address, e.port) {
+                        ui.weak("Calls");
+                        ui.label(stats.describe());
+                        ui.end_row();
+                    }
                     if !e.description.is_empty() {
                         ui.weak("Description");
                         ui.add(egui::Label::new(&e.description).wrap());

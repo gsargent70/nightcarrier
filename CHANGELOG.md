@@ -5,6 +5,13 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Online** in the status bar times the current call, and each board's
+  details in the address book count your calls to it and the time spent
+  (**Calls**: "7 calls, 3 hours 5 minutes in all").
+- The status bar no longer runs its items into each other in a small
+  window or at a large text size: the message on the left is cut short
+  (hover for all of it) and the least useful items on the right are left
+  out when there's no room.
 - A new address book now has a board to try for each of the main
   machines, besides the four C64 boards: Vertrauen (ANSI / PC), Atari
   BBS Gateway (Atari 8-bit), Digital Highway (Amiga), Captain's

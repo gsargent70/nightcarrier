@@ -506,6 +506,89 @@ fn check_boards_and_last_called() {
     assert!(saved.last_called(&book[0].address, book[0].port).is_some());
 }
 
+/// BOOK-18: the status bar's online timer runs during a call, and each
+/// board counts its calls and their time: hung up by you, by the board, or
+/// cut short by quitting. The address book's details show them.
+#[test]
+fn online_timer_and_call_statistics() {
+    let s = Scratch::new("callstats");
+    let board = FakeBoard::start(Behaviour::Answer(b"HELLO".to_vec()));
+    let busy = FakeBoard::start(Behaviour::BusyAfter(
+        Duration::from_millis(100),
+        b"BUSY".to_vec(),
+    ));
+    let mut config = s.config();
+    config.address_book = vec![
+        board.entry("Timed board", "ansi"),
+        busy.entry("Busy board", "ansi"),
+    ];
+    s.save(&config);
+    let entry = config.address_book[0].clone();
+    let saved = || {
+        nightcarrier_book::Config::load(&s.config_path())
+            .unwrap()
+            .call_stats(&entry.address, entry.port)
+    };
+    let mut h = app(&s.config_path());
+    let backdate = |h: &mut Harness<'static, App>, secs: u64| {
+        h.state_mut().session.as_mut().unwrap().since =
+            Some(Instant::now() - Duration::from_secs(secs));
+        h.run_steps(2);
+    };
+    assert!(!shows_containing(&h, "Online"), "no timer off line");
+
+    // Hung up by you, two minutes in.
+    let ctx = h.ctx.clone();
+    h.state_mut().connect(&ctx, entry.clone());
+    wait_for(&mut h, 5.0, "the call", |h| h.state().is_connected());
+    h.run_steps(2);
+    assert!(shows_containing(&h, "Online 0:0"));
+    backdate(&mut h, 125);
+    assert!(shows_containing(&h, "Online 2:05"));
+    press(&mut h, Modifiers::ALT, Key::H);
+    h.run_steps(2);
+    assert!(!shows_containing(&h, "Online"));
+    let stats = saved().expect("saved statistics");
+    assert_eq!(stats.calls, 1);
+    assert!((125..130).contains(&stats.seconds), "{stats:?}");
+
+    // Hung up by the board: counted for that board, not this one.
+    let busy_entry = config.address_book[1].clone();
+    let ctx = h.ctx.clone();
+    h.state_mut().connect(&ctx, busy_entry.clone());
+    wait_for(&mut h, 5.0, "the board to hang up", |h| {
+        h.state().session.is_none()
+    });
+    let all = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+    let b = all
+        .call_stats(&busy_entry.address, busy_entry.port)
+        .unwrap();
+    assert_eq!((b.calls, b.seconds), (1, 0));
+    assert_eq!(saved(), Some(stats), "the other board is unchanged");
+
+    // Quitting ten minutes into a call keeps its time.
+    let ctx = h.ctx.clone();
+    h.state_mut().connect(&ctx, entry.clone());
+    wait_for(&mut h, 5.0, "the call", |h| h.state().is_connected());
+    backdate(&mut h, 600);
+    h.input_mut()
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    h.run_steps(1);
+    let after = saved().unwrap();
+    assert_eq!(after.calls, 2);
+    assert!(after.seconds >= stats.seconds + 600, "{after:?}");
+
+    // The address book shows them.
+    press(&mut h, Modifiers::ALT, Key::D);
+    click_button(&mut h, "Timed board");
+    h.run_steps(2);
+    assert!(shows_containing(&h, "2 calls, 12 minutes in all"));
+}
+
 /// Modem speed 2400: text draws in at about 240 characters a second, and
 /// a download still runs at full speed.
 #[test]

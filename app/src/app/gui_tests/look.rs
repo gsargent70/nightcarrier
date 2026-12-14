@@ -8,7 +8,9 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
-use super::support::{Scratch, app, app_sized, click, click_button, press};
+use super::support::{
+    Behaviour, FakeBoard, Scratch, app, app_sized, click, click_button, press, wait_for,
+};
 use crate::app::App;
 
 /// Roles of the widgets a person reads or clicks.
@@ -201,6 +203,47 @@ fn a_small_window_still_fits() {
     h.run_steps(3);
     let rect = h.get_by_label("Reset appearance").rect();
     assert!(screen.contains_rect(rect), "{rect:?} not on screen");
+}
+
+/// BOOK-18: during a call, at 800 pixels wide and every text size, the
+/// status bar's items (the online timer among them) neither overlap nor
+/// run off the window.
+#[test]
+fn status_bar_fits_during_a_call() {
+    let board = FakeBoard::start(Behaviour::Answer(b"HI".to_vec()));
+    let mut found = Vec::new();
+    for (size, _) in crate::theme::TEXT_SIZES {
+        let s = Scratch::new("statusbar");
+        let mut config = s.config();
+        config.text_size = size;
+        let mut entry = board.entry("A board with a long name", "c64");
+        entry.telnet = true;
+        config.address_book = vec![entry.clone()];
+        s.save(&config);
+        let mut h = app_sized(&s.config_path(), egui::vec2(800.0, 600.0));
+        let ctx = h.ctx.clone();
+        h.state_mut().connect(&ctx, entry);
+        wait_for(&mut h, 5.0, "the call", |h| h.state().is_connected());
+        h.state_mut().session.as_mut().unwrap().since =
+            Some(std::time::Instant::now() - std::time::Duration::from_secs(3 * 3600));
+        h.run_steps(3);
+        let timer = h.get_by_label_contains("Online 3:00:0").rect();
+        let screen = screen_rect(&h);
+        let bar = egui::Rect::from_x_y_ranges(screen.x_range(), timer.y_range());
+        let mut ws = Vec::new();
+        widgets(&h.root(), &mut ws);
+        let items: Vec<Widget> = ws
+            .into_iter()
+            .filter(|w| w.rect.center().y > bar.min.y && w.rect.center().y < bar.max.y)
+            .collect();
+        assert!(items.len() > 4, "{items:?}");
+        found.extend(
+            problems(&items, screen, "status bar")
+                .into_iter()
+                .map(|p| format!("text size {size}: {p}")),
+        );
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 /// Reset appearance puts the look back and leaves the download folder,
