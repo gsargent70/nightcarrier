@@ -5,6 +5,9 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- When you hang up on an address-book board that has no preview yet,
+  NightCarrier offers the screen you're looking at as its preview, once
+  per board.
 - **Online** in the status bar times the current call, and each board's
   details in the address book count your calls to it and the time spent
   (**Calls**: "7 calls, 3 hours 5 minutes in all").

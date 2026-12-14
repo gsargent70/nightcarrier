@@ -589,6 +589,83 @@ fn online_timer_and_call_statistics() {
     assert!(shows_containing(&h, "2 calls, 12 minutes in all"));
 }
 
+/// BOOK-19: hanging up after a real call on a board with no preview
+/// offers the screen as its preview, once per board; a short call, a
+/// board that hangs up and a board with a preview aren't asked.
+#[test]
+fn hanging_up_offers_the_screen_as_the_preview() {
+    let s = Scratch::new("previewoffer");
+    let one = FakeBoard::start(Behaviour::Answer(b"MAIN MENU".to_vec()));
+    let two = FakeBoard::start(Behaviour::Answer(b"WELCOME".to_vec()));
+    let busy = FakeBoard::start(Behaviour::BusyAfter(
+        Duration::from_millis(100),
+        b"BUSY".to_vec(),
+    ));
+    let mut config = s.config();
+    config.address_book = vec![
+        one.entry("Board one", "ansi"),
+        two.entry("Board two", "ansi"),
+        busy.entry("Busy board", "ansi"),
+    ];
+    s.save(&config);
+    let book = config.address_book.clone();
+    let mut h = app(&s.config_path());
+    // Call, show the screen, and hang up `secs` into the call.
+    let call_and_hang_up = |h: &mut Harness<'static, App>, i: usize, secs: u64| {
+        let ctx = h.ctx.clone();
+        h.state_mut().connect(&ctx, book[i].clone());
+        wait_for(h, 5.0, "the greeting", |h| h.state().rx > 0);
+        h.run_steps(2);
+        h.state_mut().session.as_mut().unwrap().since =
+            Some(Instant::now() - Duration::from_secs(secs));
+        press(h, Modifiers::ALT, Key::H);
+        h.run_steps(2);
+    };
+    let saved = || nightcarrier_book::Config::load(&s.config_path()).unwrap();
+
+    call_and_hang_up(&mut h, 0, 3);
+    assert!(
+        !shows_containing(&h, "preview in the address book"),
+        "a 3-second call isn't offered"
+    );
+
+    call_and_hang_up(&mut h, 0, 30);
+    assert!(shows_containing(&h, "as Board one's preview"));
+    click(&mut h, "Use it");
+    let c = saved();
+    let shot = c.address_book[0].screenshot_bytes().unwrap();
+    assert!(
+        shot.windows(9).any(|w| w == b"MAIN MENU"),
+        "the screen became the preview"
+    );
+    assert!(!shows_containing(&h, "preview in the address book"));
+
+    // Asked once: No thanks is remembered too.
+    call_and_hang_up(&mut h, 1, 30);
+    click(&mut h, "No thanks");
+    assert!(saved().address_book[1].screenshot.is_empty());
+    call_and_hang_up(&mut h, 1, 30);
+    assert!(
+        !shows_containing(&h, "preview in the address book"),
+        "Board two was asked already"
+    );
+    call_and_hang_up(&mut h, 0, 30);
+    assert!(
+        !shows_containing(&h, "preview in the address book"),
+        "Board one has a preview now"
+    );
+
+    // The board hanging up isn't you ending the call.
+    let ctx = h.ctx.clone();
+    h.state_mut().connect(&ctx, book[2].clone());
+    wait_for(&mut h, 5.0, "the board to hang up", |h| {
+        h.state().session.is_none()
+    });
+    h.run_steps(2);
+    assert!(!shows_containing(&h, "preview in the address book"));
+    assert_eq!(saved().preview_asked.len(), 2);
+}
+
 /// Modem speed 2400: text draws in at about 240 characters a second, and
 /// a download still runs at full speed.
 #[test]

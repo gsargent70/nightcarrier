@@ -34,6 +34,7 @@ mod import;
 mod login;
 mod menus;
 mod notes;
+mod preview_offer;
 mod select;
 mod settings;
 mod ssh_prompt;
@@ -125,6 +126,9 @@ struct Windows {
     find: Option<find::Find>,
     /// A file dropped on the window, waiting for a protocol (XFER-12).
     dropped_file: Option<PathBuf>,
+    /// The screen you hung up on, offered as the board's preview
+    /// (BOOK-19). Off line, so it never holds keys back.
+    preview_offer: Option<preview_offer::PreviewOffer>,
 }
 
 impl Windows {
@@ -142,6 +146,7 @@ impl Windows {
             show_notes: _,
             find: _,
             dropped_file,
+            preview_offer: _,
         } = self;
         *show_book
             || *show_about
@@ -496,6 +501,8 @@ impl App {
         // Calling a board by hand ends a dial queue (the queue's own calls
         // put it back).
         self.dial = None;
+        // A new call: the last one's preview offer goes unanswered.
+        self.windows.preview_offer = None;
         #[cfg(test)]
         {
             self.calls_made += 1;
@@ -864,6 +871,7 @@ impl App {
 
     /// Alt+H: hang up, and stop a dial queue.
     fn hang_up(&mut self) {
+        self.offer_preview();
         let queue = self.stop_dial();
         if self.session.is_some() {
             self.disconnect(if queue {
@@ -1200,6 +1208,7 @@ impl eframe::App for App {
         self.prompt_window(ctx);
         self.drop_window(ctx);
         self.failure_window(ctx);
+        self.preview_offer_window(ctx);
         self.dial_window(ctx);
         self.notes_window(ctx);
         self.fullscreen_hint(ctx);

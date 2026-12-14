@@ -519,6 +519,10 @@ pub struct Config {
     /// added it.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub call_stats: std::collections::BTreeMap<String, CallStats>,
+    /// Boards already asked whether to use the screen you hung up on as
+    /// their preview (BOOK-19), by [`board_key`]: each is asked once.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub preview_asked: std::collections::BTreeSet<String>,
     /// The SSH host key trusted for each board, keyed by [`board_key`]:
     /// its type and SHA-256 fingerprint, e.g. `ssh-ed25519 SHA256:…`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -693,6 +697,7 @@ impl Default for Config {
             address_book: default_book(),
             last_called: Default::default(),
             call_stats: Default::default(),
+            preview_asked: Default::default(),
             ssh_host_keys: Default::default(),
         }
     }

@@ -39,7 +39,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-41 | Bigger ANSI screens per entry (80×50, 132×25, 132×37), reported to the board through NAWS | Synchronet and Mystic adapt their menus to the size the terminal reports |
 | IDEA-42 | SyncTERM (CTerm) extensions: switching fonts by escape sequence, and its other ANSI additions | Many Synchronet boards pick fonts (Topaz, PETSCII, Atari) this way. ANSI music is MACH-21 |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
-| IDEA-46 | Keep entries' previews up to date: offer to use the screen before hanging up as the entry's screenshot | BOOK-05 is by hand today; ask once per board |
 | IDEA-47 | Character palette: the machine's glyphs (PETSCII, ATASCII, CP437, MouseText) to click and send, with the key for each | For newcomers who don't know which key makes which graphics character |
 | IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
@@ -121,6 +120,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-16 | BBS-list import guesses the machine from the Telnet BBS Guide's full listing beside `syncterm.lst`: the software each board runs (Image BBS, AmiExpress, GBBS Pro…), and for shared or custom software the board's name and description | M | Done (unreleased, #39) | Was IDEA-59 (TEST-10: the December 2026 `syncterm.lst` has no screen modes, so all 1,169 boards came in as ANSI). `crates/book/src/guide.rs`; `examples/guide_machines.rs` shows the guesses for a real download (149 boards) |
 | BOOK-17 | Starter boards for more machines in a new address book: one each for ANSI, Atari 8-bit, Amiga, Apple II, Atari ST and Viewdata, besides the four C64 boards | S | Done (unreleased, #40) | Was IDEA-35 (2026-12 review, #29). Chosen from the December 2026 guide, all answering; existing books don't change. `starter_boards_answer` (on demand) calls each one, greeting only |
 | BOOK-18 | An online timer in the status bar, and call statistics per board (calls that got through, total time) in the address book's details | S | Done (unreleased, #41) | Was IDEA-45; builds on BOOK-12's last-called times. `callStats` in the settings file, by address and port. Also fixes the status bar running its items into each other at 800 px or a large text size (found by the new look test) |
+| BOOK-19 | Offer the screen you hang up on as the entry's preview: after a call of 10 seconds or more that you end, for an entry with no preview, once per board | S | Doing | Was IDEA-46 (BOOK-05 is by hand). Not when the board hangs up (its goodbye screen). `previewAsked` in the settings file |
 
 ## 4. Terminal display (TERM)
 
@@ -249,8 +249,8 @@ items inside a wave can come in any order.
    details: all 1,169 boards came in as ANSI), BOOK-17 (was IDEA-35: starter boards for every machine in
    a new address book), IDEA-55 (import the Commodore BBS Outpost list;
    check its format and terms first), BOOK-18 (was IDEA-45: online timer
-   and call statistics per board), IDEA-46 (offer the last screen as the entry's
-   preview).
+   and call statistics per board), BOOK-19 (was IDEA-46: offer the last screen as
+   the entry's preview).
 2. **v1.2, today's Synchronet and Mystic boards:** IDEA-39 (Telnet over
    TLS), IDEA-40 (WebSocket addresses), IDEA-41 (80×50 and 132-column
    ANSI screens, told to the board through NAWS), IDEA-42 (SyncTERM's

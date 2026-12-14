@@ -457,6 +457,14 @@ groups with matches open automatically. Quick connect has its own machine choice
 - a **screenshot**: *Use current screen* stores the terminal's visible 40×25
   screen in the entry, shown as its preview.
 
+You don't have to do that by hand. When you hang up (Alt+H or **Terminal →
+Disconnect**) after at least 10 seconds on a board in the address book
+that has no preview yet, a small **Board preview** window in the corner
+asks whether to use the screen you're looking at. **Use it** stores it;
+**No thanks** (or closing the window) doesn't. Either way that board isn't
+asked again. Nothing is asked when the board hangs up on you, since its
+goodbye screen is rarely the one you'd want.
+
 Changes apply on **Save** (or **Save & Connect**). Closing the window with
 unsaved edits asks Save / Discard / Cancel. Entries are checked before
 saving: a name, an address without spaces, and a port of 1–65535.

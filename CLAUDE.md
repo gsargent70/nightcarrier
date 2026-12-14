@@ -148,7 +148,7 @@ first machine profile. Private notes that must stay out of the repo are in
   `app/menus.rs` the menu and status bars, `app/book.rs` and
   `app/settings.rs` their windows, `app/failure.rs` the failed-call notice,
   `app/dial.rs` the dial queue (a pure state machine plus its window) and
-  `app/notes.rs` the board-notes window. `net.rs` runs raw TCP
+  `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP
   and, via `ssh.rs` (russh with the `ring` backend, on a tokio runtime in
   the connection thread), SSH; `app/ssh_prompt.rs` asks about host keys and
   logins. SSH tests run against an in-process russh server.

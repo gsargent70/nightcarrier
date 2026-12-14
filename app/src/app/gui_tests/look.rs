@@ -207,7 +207,8 @@ fn a_small_window_still_fits() {
 
 /// BOOK-18: during a call, at 800 pixels wide and every text size, the
 /// status bar's items (the online timer among them) neither overlap nor
-/// run off the window.
+/// run off the window; nor does the preview offer after hanging up
+/// (BOOK-19).
 #[test]
 fn status_bar_fits_during_a_call() {
     let board = FakeBoard::start(Behaviour::Answer(b"HI".to_vec()));
@@ -239,6 +240,14 @@ fn status_bar_fits_during_a_call() {
         assert!(items.len() > 4, "{items:?}");
         found.extend(
             problems(&items, screen, "status bar")
+                .into_iter()
+                .map(|p| format!("text size {size}: {p}")),
+        );
+        // BOOK-19: hanging up offers the screen as the board's preview.
+        press(&mut h, Modifiers::ALT, Key::H);
+        h.run_steps(3);
+        found.extend(
+            window_problems(&h, "Board preview")
                 .into_iter()
                 .map(|p| format!("text size {size}: {p}")),
         );
