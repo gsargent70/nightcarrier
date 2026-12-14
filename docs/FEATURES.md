@@ -96,7 +96,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-09 | Dial queue: call ticked boards in turn until one answers, for a number of rounds with a pause between; **Keep trying** on the failed-call notice redials one board | S | Done (unreleased, #30) | Was IDEA-38. 30 s per call; a hang-up within 10 s of answering counts as busy; Alt+H or calling a board by hand stops it; a notification when one answers. Checked live against local refusing, busy and answering boards |
 | CONN-10 | Cancelling an SSH login, or not trusting a host key, hangs up quietly instead of showing the failed-call notice | S | Done (unreleased, #32) | Found by the whole-app tests (TEST-10) |
 | CONN-11 | Connect timeout: give up on a board that doesn't answer after 30 s (was 120), set in Settings → Calls (5 s to 5 min); over SSH it lasts until the host key, and the dial queue follows it | S | Done (unreleased, #33) | Was IDEA-34 (decided 2026-12-13: 30 s plus a setting) |
-| CONN-12 | Telnet over TLS ("telnets", usually port 992): a protocol of its own in the editor and Quick connect, `telnets://` on the command line; a certificate no authority vouches for is asked about once and remembered per board, as SSH host keys are | M | Doing | Was IDEA-39 |
+| CONN-12 | Telnet over TLS ("telnets", usually port 992): a protocol of its own in the editor and Quick connect, `telnets://` on the command line; a certificate no authority vouches for is asked about once and remembered per board, as SSH host keys are | M | Done (unreleased, #43) | Was IDEA-39 |
 
 ## 3. Address book (BOOK)
 

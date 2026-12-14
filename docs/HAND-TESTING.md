@@ -70,7 +70,7 @@ around).
       2026-12-13 did): the certificate question comes up the first time
       and not the second, and the board's screens and a download work as
       over plain Telnet. Tests use an in-process TLS board. (CONN-12,
-      #PR, unreleased)
+      #43, unreleased)
 
 ### At this PC: boards where you have an account
 
