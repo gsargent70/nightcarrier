@@ -14,7 +14,7 @@ what's built, what's planned, and ideas for later.
 - A feature's row is updated in the same change that builds it.
 
 **Status:** `Idea` (captured) · `Planned` (wanted) · `Doing` (on a branch,
-PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #49)` until the
+PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #PR)` until the
 release) · `Dropped` (reason in Notes)
 
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
