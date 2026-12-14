@@ -181,6 +181,11 @@ first machine profile. Private notes that must stay out of the repo are in
   nothing (the app forbids `unsafe`); in a thread started only by
   `App::new` (tests set it by hand). Its test serves a fake portal on a
   private `dbus-daemon`. `App::motion_reduced` is the per-frame answer.
+  `app/session_text.rs` is View → Session Text (TERM-09): the scrollback
+  as text, each history row exported once, in an immediate egui viewport
+  (a real second window; kittest embeds it as an `egui::Window`), drawn
+  with `ScrollArea::show_rows` because a text box of 100,000 rows took
+  140 ms a frame.
   `app/speech.rs` is the screen reader (TERM-26): each frame after the
   terminal is drawn it gives AccessKit the Terminal node (label, the
   screen as its value and as text runs) and a polite live Status node

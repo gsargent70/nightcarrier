@@ -37,6 +37,7 @@ mod notes;
 mod palette;
 mod preview_offer;
 mod select;
+mod session_text;
 mod settings;
 mod speech;
 mod ssh_prompt;
@@ -142,6 +143,8 @@ struct Windows {
     show_keys: bool,
     /// View → Character Palette (KEY-04).
     show_palette: bool,
+    /// View → Session Text (TERM-09), with the text it shows.
+    session_text: Option<session_text::SessionText>,
     /// The last connection that failed before it was made, to explain
     /// and offer another try.
     failure: Option<Failure>,
@@ -169,6 +172,7 @@ impl Windows {
             show_settings,
             show_keys: _,
             show_palette: _,
+            session_text: _,
             failure,
             dial_setup,
             show_notes: _,
@@ -1344,6 +1348,7 @@ impl eframe::App for App {
         self.dial_window(ctx);
         self.notes_window(ctx);
         self.palette_window(ctx, texture.as_ref());
+        self.session_text_window(ctx);
         self.fullscreen_hint(ctx);
         self.update_question(ctx);
         self.update_window(ctx);

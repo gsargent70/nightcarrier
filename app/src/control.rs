@@ -28,7 +28,8 @@
 //! - `log-sessions on|off [DIR]` / `bell [flash|off]`; `status` also
 //!   reports bells rung, the session log, the find summary and a dropped
 //!   file waiting for a protocol
-//! - `show keys` (Help → Keyboard), `show palette` (View → Character Palette)
+//! - `show keys` (Help → Keyboard), `show palette` (View → Character
+//!   Palette), `show session-text` (View → Session Text)
 //! - `show settings` / `close settings`; `settings-machine ID` (pick the
 //!   machine Settings shows); `font ID auto|builtin|PATH` (as if
 //!   chosen in Settings; replies with the font state)

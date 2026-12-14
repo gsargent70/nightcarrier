@@ -201,5 +201,9 @@ fn every_control_has_a_name() {
     h.state_mut().windows.show_palette = true;
     check(&mut h, "character palette");
     assert!(h.query_by_label_contains("key Shift+A").is_some());
+    h.state_mut().windows.show_palette = false;
+    h.state_mut().toggle_session_text();
+    check(&mut h, "session text");
+    assert!(h.query_by_label("Copy all").is_some());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

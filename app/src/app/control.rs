@@ -117,6 +117,12 @@ impl App {
                 self.windows.show_notes = true;
                 "ok".into()
             }
+            ("show", "session-text") => {
+                if self.windows.session_text.is_none() {
+                    self.toggle_session_text();
+                }
+                "ok".into()
+            }
             ("show", "palette") => {
                 self.windows.show_palette = true;
                 "ok".into()

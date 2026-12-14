@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Session text:** **View → Session Text** (Alt+E) opens the whole
+  session as plain text in its own window beside the terminal, to
+  select, copy or save as a text file.
+
 - **Character palette:** **View → Character Palette** (Alt+G) shows
   every character the machine can show, in its own font. Click one to
   send it, or point at it to see which key types it.

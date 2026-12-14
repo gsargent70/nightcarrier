@@ -131,7 +131,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-06 | Cursor shape per machine (a light purple bar for the C64, a block elsewhere) | S | Done v1.0.0 | |
 | TERM-07 | Menus that follow the current machine | S | Done v1.0.0 | |
 | TERM-08 | Dark / Light theme | S | Done v1.0.0 | |
-| TERM-09 | Scrolled "View buffer" window | M | Idea | README nice-to-have. **Decided 2026-12-14:** a separate window with the whole session as selectable plain text, beside the live screen, that can be saved to a file; also easy for a screen reader |
+| TERM-09 | **View → Session Text** (Alt+E): the whole session, scrollback and screen, as plain text in a window of its own beside the live screen, following the board; select, **Copy all** or **Save as text…** | M | Done (unreleased, #PR) | README nice-to-have. **Decided 2026-12-14:** a separate window with the whole session as selectable plain text, beside the live screen, that can be saved to a file. A real second window (egui viewport) where the system allows one; only the rows in view are built, so a full 100,000-row scrollback stays quick |
 | TERM-10 | 5× and 8× scaling | S | Done v1.0.3 (#23) | View menu and Settings |
 | TERM-11 | Cursor blink | S | Done v1.0.3 (#16) | 400 ms on and off, restarting on output or typing; Settings → Display |
 | TERM-12 | Bell | S | Done v1.0.3 (#16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
@@ -260,8 +260,8 @@ items inside a wave can come in any order.
    against a local Synchronet or a fake board, never a public login.
 3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
-   reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer
-   window), IDEA-53 (portable mode for the Windows zip).
+   reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer window, as
+   Session Text), IDEA-53 (portable mode for the Windows zip).
 4. **v1.4, sound:** one audio library first (it must not stop the app
    starting on a system without sound), then IDEA-30 (a bell you hear),
    MACH-21 (ANSI music) and IDEA-56 (optional modem sounds).

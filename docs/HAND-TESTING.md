@@ -85,6 +85,15 @@ You need: NightCarrier and a board or two (no account needed).
       and byte against the machines' own keyboards; whether the window
       is easy to find your way around needs you. (KEY-04, #50,
       unreleased)
+- [ ] **36.** Call a board, then **View → Session Text** (Alt+E): a
+      second window opens beside NightCarrier's with the whole session
+      as text, and follows the board as you move around. Drag across
+      a few lines and press Ctrl+C, then paste into a text editor; try
+      **Save as text…**. Then try it with Orca reading the window. The
+      tests check the text, copying and saving, and the window on a test
+      desktop; where your desktop puts the second window, and selecting
+      with the mouse, need you. Try it on Windows and the Mac too when
+      you're there. (TERM-09, #PR, unreleased)
 
 ### At this PC: calling real boards for each machine
 

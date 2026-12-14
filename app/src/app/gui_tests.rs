@@ -14,6 +14,7 @@ mod look;
 mod motion;
 mod palette;
 mod screens;
+mod session_text;
 mod speech;
 mod ssh;
 mod tls;

@@ -463,6 +463,17 @@ match. **Enter** (or **Older**) goes to the match before; **Shift+Enter**
 **Esc** or **Close** closes the bar. Text is matched as **Copy as text**
 would show it, and a match can't run on from one row to the next.
 
+## Session text
+
+**View → Session Text** (Alt+E) opens the whole session as plain text in
+a window of its own, beside the terminal: everything in the scrollback
+and on the screen, oldest first, the same text **Copy as text** gives.
+It follows the board as new lines arrive. Drag across lines to select
+and copy them, use **Copy all** for the lot, or **Save as text…** to
+write it to a `.txt` file named after the board. A screen reader can
+read it line by line. Close the window, or press Alt+E again, to put it
+away. Like the scrollback, it holds the last 100,000 lines.
+
 ## Character palette
 
 **View → Character Palette** (Alt+G) shows every character the machine

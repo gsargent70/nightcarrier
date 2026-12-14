@@ -30,6 +30,8 @@ pub enum Purpose {
     Export(ExportScope),
     /// Save the selected cells as a SEQ file.
     SaveSelection,
+    /// Save the session as plain text (TERM-09).
+    SaveSessionText,
     /// Save the screen as a PNG (EDIT-10).
     SavePng,
     /// Open a BBS art file (EDIT-11).
@@ -57,6 +59,7 @@ pub enum ExportScope {
 pub type Filter = (&'static str, &'static [&'static str]);
 
 pub const PNG_FILES: Filter = ("PNG images", &["png"]);
+pub const TEXT_FILES: Filter = ("Text files", &["txt"]);
 pub const CCGBBS_FILES: Filter = ("CCGBBS files", &["ccgbbs"]);
 pub const NCBOOK_FILES: Filter = ("NightCarrier address books", &["ncbook"]);
 pub const BOOK_FILES: Filter = ("Address books and entries", &["ncbook", "ccgbbs"]);

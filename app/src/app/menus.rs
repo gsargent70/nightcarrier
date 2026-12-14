@@ -171,6 +171,22 @@ impl App {
                         self.toggle_palette();
                         ui.close();
                     }
+                    if ui
+                        .add(
+                            egui::Button::selectable(
+                                self.windows.session_text.is_some(),
+                                "Session Text",
+                            )
+                            .shortcut_text("Alt+E"),
+                        )
+                        .on_hover_text(
+                            "The whole session as plain text in its own window, to select, copy or save",
+                        )
+                        .clicked()
+                    {
+                        self.toggle_session_text();
+                        ui.close();
+                    }
                 });
                 ui.menu_button("Transfer", |ui| {
                     let idle =

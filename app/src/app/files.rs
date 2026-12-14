@@ -23,6 +23,7 @@ impl App {
             Purpose::SaveBuffer => self.save_buffer(&path),
             Purpose::SaveSelection => self.save_selection(&path),
             Purpose::SavePng => self.save_png(&path),
+            Purpose::SaveSessionText => self.save_session_text(&path),
             Purpose::OpenArt => self.open_art(&path),
             Purpose::ImportEntry => self.import_entry(&path),
             Purpose::ImportList => self.open_list(&path),
@@ -83,6 +84,16 @@ impl App {
                 "Save screen as PNG",
                 &format!("{}.png", file_stem(self.machine.name())),
                 &[dialogs::PNG_FILES],
+            ),
+            Purpose::SaveSessionText => dialogs::save_file(
+                ctx,
+                purpose,
+                "Save the session as text",
+                &format!(
+                    "{}.txt",
+                    file_stem(self.session.as_ref().map_or("session", |s| s.name.as_str()))
+                ),
+                &[dialogs::TEXT_FILES],
             ),
             Purpose::PickDownloadDir => dialogs::pick_folder(
                 ctx,
