@@ -68,7 +68,7 @@ You need: NightCarrier and a board or two (no account needed).
       a fake desktop portal; your desktop's own switch, and whether the
       steady look is comfortable, need you. On the Mac, try
       Accessibility → Display → Reduce motion (that check has never run
-      on a real Mac). (TERM-25, unreleased)
+      on a real Mac). (TERM-25, #48, unreleased)
 
 ### At this PC: calling real boards for each machine
 
