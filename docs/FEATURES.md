@@ -244,23 +244,25 @@ sections and logins, the VT52 family, showing off the art, more platforms
 and the update checker (the old phases 0 to 7); their rows say which PR.
 
 Every open item is in one wave, and each wave is meant to be one release
-(1.1, 1.2 and on). A wave mostly builds on the ones before it, but the
+(waves 1 to 3 went out together as v1.0.4). A wave mostly builds on the ones before it, but the
 items inside a wave can come in any order.
 
-0. **v1.0.4, what's merged:** CONN-11, SET-15 to SET-18 and the rest
-   since v1.0.3. The first signed release.
-1. **v1.1, finding boards and keeping track of them:** BOOK-16 (was
+0. **v1.0.4, Saturday 2026-12-19 (decided 2026-12-14, complete):**
+   everything merged since v1.0.3 (CONN-11, SET-15 to SET-18; the first
+   signed release) plus waves 1 to 3 below, all merged. Nothing more goes
+   in; the next wave starts the release after.
+1. **Wave 1, in v1.0.4: finding boards and keeping track of them:** BOOK-16 (was
    IDEA-59: import guesses the machine from the list's own board
    details: all 1,169 boards came in as ANSI), BOOK-17 (was IDEA-35: starter boards for every machine in
    a new address book), BOOK-18 (was IDEA-45: online timer
    and call statistics per board), BOOK-19 (was IDEA-46: offer the last screen as
    the entry's preview).
-2. **v1.2, today's Synchronet and Mystic boards:** CONN-12 (was IDEA-39: Telnet
+2. **Wave 2, in v1.0.4: today's Synchronet and Mystic boards:** CONN-12 (was IDEA-39: Telnet
    over TLS), CONN-13 (was IDEA-40: WebSocket addresses), TERM-22 (was IDEA-41: 80×50 and
    132-column ANSI screens, told to the board through NAWS), TERM-23 (was IDEA-42: SyncTERM's
    CTerm extensions: fonts by escape sequence and the rest). Each checked
    against a local Synchronet or a fake board, never a public login.
-3. **v1.3, comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
+3. **Wave 3, in v1.0.4: comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
    reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer window, as
    Session Text), SET-19 (was IDEA-53: portable mode for the Windows zip).
