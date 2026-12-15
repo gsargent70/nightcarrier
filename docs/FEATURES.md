@@ -244,35 +244,35 @@ sections and logins, the VT52 family, showing off the art, more platforms
 and the update checker (the old phases 0 to 7); their rows say which PR.
 
 Every open item is in one wave, and each wave is meant to be one release
-(waves 1 to 3 went out together as v1.0.4). A wave mostly builds on the ones before it, but the
+(waves 1 to 3 go out together as v1.4.0, hence the jump from 1.0.3). A wave mostly builds on the ones before it, but the
 items inside a wave can come in any order.
 
-0. **v1.0.4, Saturday 2026-12-19 (decided 2026-12-14, complete):**
+0. **v1.4.0, Saturday 2026-12-19 (decided 2026-12-14, complete):**
    everything merged since v1.0.3 (CONN-11, SET-15 to SET-18; the first
    signed release) plus waves 1 to 3 below, all merged. Nothing more goes
    in; the next wave starts the release after.
-1. **Wave 1, in v1.0.4: finding boards and keeping track of them:** BOOK-16 (was
+1. **Wave 1, in v1.4.0: finding boards and keeping track of them:** BOOK-16 (was
    IDEA-59: import guesses the machine from the list's own board
    details: all 1,169 boards came in as ANSI), BOOK-17 (was IDEA-35: starter boards for every machine in
    a new address book), BOOK-18 (was IDEA-45: online timer
    and call statistics per board), BOOK-19 (was IDEA-46: offer the last screen as
    the entry's preview).
-2. **Wave 2, in v1.0.4: today's Synchronet and Mystic boards:** CONN-12 (was IDEA-39: Telnet
+2. **Wave 2, in v1.4.0: today's Synchronet and Mystic boards:** CONN-12 (was IDEA-39: Telnet
    over TLS), CONN-13 (was IDEA-40: WebSocket addresses), TERM-22 (was IDEA-41: 80×50 and
    132-column ANSI screens, told to the board through NAWS), TERM-23 (was IDEA-42: SyncTERM's
    CTerm extensions: fonts by escape sequence and the rest). Each checked
    against a local Synchronet or a fake board, never a public login.
-3. **Wave 3, in v1.0.4: comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
+3. **Wave 3, in v1.4.0: comfort and access:** TERM-24 (was IDEA-33: System theme) with TERM-25
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
    reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer window, as
    Session Text), SET-19 (was IDEA-53: portable mode for the Windows zip).
-4. **v1.4, sound:** one audio library first (it must not stop the app
+4. **v1.5, sound:** one audio library first (it must not stop the app
    starting on a system without sound), then IDEA-30 (a bell you hear),
    MACH-21 (ANSI music) and IDEA-56 (optional modem sounds).
-5. **v1.5, more transfers and offline mail:** IDEA-36 (Kermit, checked
+5. **v1.6, more transfers and offline mail:** IDEA-36 (Kermit, checked
    against gkermit), IDEA-37 (QWK mail reader and replies), IDEA-48 (open
    a download in VICE, atari800 or Sector64).
-6. **v1.6, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
+6. **v1.7, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
    MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
    what its boards really send.
 7. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
