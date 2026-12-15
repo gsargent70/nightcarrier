@@ -115,6 +115,59 @@ fn a_flood_reads_its_newest_lines() {
     assert!(got.contains("Line number 300 of"), "{got:?}");
 }
 
+/// With View → Fixed screen, a line that scrolls the screen is read on
+/// its own, not the whole screen again (found by the wave 3 review).
+#[test]
+fn a_fixed_screen_reads_only_the_new_line() {
+    let (s, board, mut config) = board_with("ansi", b"Ready.");
+    config.fixed_screen = true;
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    let mut lines = Vec::new();
+    for n in 0..40 {
+        lines.extend_from_slice(format!("Line number {n} of the list\r\n").as_bytes());
+    }
+    board.send(&lines);
+    let before = next_said(&mut h, "");
+    let before = if before.contains("Line number 39") {
+        before
+    } else {
+        next_said(&mut h, &before)
+    };
+    assert!(before.contains("Line number 39"), "{before:?}");
+    board.send(b"One more line\r\n");
+    let got = next_said(&mut h, &before);
+    assert_eq!(got.trim_end_matches('\u{200B}'), "One more line");
+}
+
+/// A screen reader started part-way through a long session hears the new
+/// line and at most the screen, not the old scrollback.
+#[test]
+fn a_late_screen_reader_skips_the_old_scrollback() {
+    let (s, board, config) = board_with("ansi", b"Ready.");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    let mut lines = Vec::new();
+    for n in 0..200 {
+        lines.extend_from_slice(format!("Line number {n} of the list\r\n").as_bytes());
+    }
+    board.send(&lines);
+    wait_for(&mut h, 3.0, "the list", |h| {
+        h.state().screen_text().contains("Line number 199")
+    });
+    // The screen reader starts now: it has heard nothing yet.
+    h.state_mut().speech = Default::default();
+    board.send(b"Just this\r\n");
+    let got = next_said(&mut h, "");
+    assert!(got.contains("Just this"), "{got:?}");
+    assert!(
+        !got.contains("Line number 100 "),
+        "old scrollback read: {got:?}"
+    );
+}
+
 /// Controls a screen reader can't name, in the window open now.
 fn unnamed(h: &Harness<'static, App>) -> Vec<String> {
     fn walk(node: &egui_kittest::Node<'_>, out: &mut Vec<String>) {

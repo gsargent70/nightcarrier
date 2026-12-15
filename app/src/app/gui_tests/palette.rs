@@ -90,3 +90,45 @@ fn each_machine_has_its_own_palette() {
     character(&h, "byte 0 ($00), key Ctrl+,");
     assert!(h.query_by_label_contains("($C1), key Shift+A").is_none());
 }
+
+/// The glyph the palette shows for `byte` and the one the live screen
+/// shows just left of the cursor.
+fn palette_and_screen_glyph(h: &mut Harness<'static, App>, byte: u8) -> (Option<u16>, Option<u16>) {
+    let cell = h
+        .state_mut()
+        .palette_entries()
+        .iter()
+        .find(|e| e.byte == byte)
+        .expect("the byte is in the palette")
+        .cell;
+    let app = h.state();
+    let (row, col) = app.screen.cursor();
+    let live = app.screen.row(app.screen.top() + row).unwrap().cells[col - 1];
+    (app.machine.glyph(&cell), app.machine.glyph(&live))
+}
+
+/// When the board switches the C64 to lower case, the palette draws what
+/// the screen draws (found by the independent review of wave 3).
+#[test]
+fn the_palette_follows_the_c64s_case() {
+    let (s, board, config) = board_with("c64", b"Ready.\r\x0eA");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    press(&mut h, Modifiers::ALT, Key::G);
+    let (palette, screen) = palette_and_screen_glyph(&mut h, b'A');
+    assert_eq!(
+        palette, screen,
+        "lower case: the palette's A isn't the screen's"
+    );
+    // And back to upper case.
+    board.send(b"\x8eA");
+    wait_for(&mut h, 3.0, "the second A", |h| {
+        h.state().screen.cursor().1 == 2
+    });
+    let (palette, screen) = palette_and_screen_glyph(&mut h, b'A');
+    assert_eq!(
+        palette, screen,
+        "upper case again: the palette didn't follow"
+    );
+}

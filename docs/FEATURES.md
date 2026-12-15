@@ -43,6 +43,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2 and
 | IDEA-61 | Your own font files for SyncTERM's Amiga scene fonts (CTerm 37 P0T NOoDLE, 38 mO'sOul, 39 MicroKnight Plus, 41 MicroKnight), chosen in Settings like the Amiga font | From TERM-23 (#46). Nothing bundled: their licences are unchecked, and copies in other terminals' source can't be used (clean room). Without a file, the PC font as now |
 | IDEA-62 | Follow Windows' own **Show animations** setting for reduced motion | From TERM-25. Reading it needs `SystemParametersInfoW`, an `unsafe` call the app forbids (`#![forbid(unsafe_code)]`); needs a safe crate that wraps it, or the user's OK for one small exception. Until then Windows users choose Reduce in Settings |
 | IDEA-63 | Character palette: a **display only** section for characters a board can show but no key sends (the Apple II's MouseText, inverse and flashing letters), for reference | From KEY-04 (2026-12-14). The palette offers what one byte sends; MouseText needs the board to switch modes, so it isn't there |
+| IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
 
 ---
 

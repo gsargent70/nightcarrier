@@ -136,6 +136,13 @@ pub trait Machine: Send {
         None
     }
 
+    /// Bytes that put a fresh copy of this machine in the display mode
+    /// this one is in now (the C64's upper- or lower-case set), so the
+    /// character palette draws what the screen draws.
+    fn display_setup(&self) -> Vec<u8> {
+        Vec::new()
+    }
+
     /// The machine's native byte stream (see [`ExportFormat::Native`]).
     fn native_format(&self) -> NativeFormat;
 

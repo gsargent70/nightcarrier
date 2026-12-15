@@ -120,6 +120,10 @@ impl Machine for C64 {
         self.interp.feed(bytes, screen);
     }
 
+    fn display_setup(&self) -> Vec<u8> {
+        vec![if self.interp.lower { 0x0E } else { 0x8E }]
+    }
+
     fn take_bell(&mut self) -> bool {
         std::mem::take(&mut self.interp.bell)
     }

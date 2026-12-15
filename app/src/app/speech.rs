@@ -65,7 +65,7 @@ impl App {
 
     /// The screen's text, rows joined by newlines, blank rows at the end
     /// left out.
-    fn screen_text(&self) -> String {
+    pub(super) fn screen_text(&self) -> String {
         let rows: Vec<String> = self.screen.viewport().map(|r| self.row_text(r)).collect();
         let end = rows
             .iter()
@@ -117,7 +117,13 @@ impl App {
             self.speech.seen_rows = first..first;
         }
         let mut lines = Vec::new();
-        let from = self.speech.seen_rows.start.max(dropped);
+        // The first look (a screen reader just started) reads at most the
+        // screen, not the whole scrollback.
+        let from = if self.speech.seen.is_empty() {
+            first
+        } else {
+            self.speech.seen_rows.start.max(dropped)
+        };
         for abs in from..end {
             let text = self.row_text(abs - dropped);
             if !text.is_empty() && self.speech.seen.get(&abs) != Some(&text) {

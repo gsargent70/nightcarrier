@@ -798,7 +798,7 @@ Everything is stored in
 or on Windows in `%APPDATA%\NightCarrier\config.json`.
 
 **Portable copy:** to carry NightCarrier on a USB stick, unpack the
-Windows zip (or the Linux release) onto it and make an empty file named
+Windows zip (or the Linux release; not the Mac app) onto it and make an empty file named
 `portable` (no extension) beside `nightcarrier.exe` (in the Linux release,
 beside `INSTALL.txt`). NightCarrier then keeps its settings, address book,
 session logs and ROMs in a `data` folder beside it instead, and

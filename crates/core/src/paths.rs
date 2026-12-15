@@ -25,6 +25,11 @@ pub const PORTABLE_DATA: &str = "data";
 
 /// Where settings and data go in portable mode, if this copy is portable.
 pub fn portable_dir() -> Option<PathBuf> {
+    // Not on the Mac: the app bundle is replaced whole on update (with
+    // anything put inside it), and changing it breaks its signature.
+    if cfg!(target_os = "macos") {
+        return None;
+    }
     let exe = std::env::current_exe().ok()?;
     portable_dir_in(exe.parent()?)
 }

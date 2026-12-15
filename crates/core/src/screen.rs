@@ -298,8 +298,9 @@ impl Screen {
     pub const MAX_HISTORY: usize = 100_000;
     pub const DROP_STEP: usize = 1_000;
 
-    /// How many rows have been dropped from the start of the history.
-    /// Absolute row numbers (e.g. a selection) shift down by the change.
+    /// How many rows have been dropped from the start of the history (in
+    /// fixed mode, every row that scrolled off). Absolute row numbers
+    /// (e.g. a selection) shift down by the change.
     pub fn dropped(&self) -> u64 {
         self.dropped
     }
@@ -321,9 +322,7 @@ impl Screen {
         self.rows.drain(..drop.min(self.rows.len()));
         self.row -= drop;
         self.top -= drop;
-        if !self.fixed {
-            self.dropped += drop as u64;
-        }
+        self.dropped += drop as u64;
     }
 }
 
@@ -468,6 +467,9 @@ mod tests {
         s.end_batch();
         assert_eq!(s.top(), 0);
         assert_eq!(s.cursor(), (2, 2));
+        // The rows that scrolled off are counted, so absolute row numbers
+        // (selection, find, the screen reader) follow the text.
+        assert_eq!(s.dropped(), 2);
         assert!(
             s.rows()
                 .iter()

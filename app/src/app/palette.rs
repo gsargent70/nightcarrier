@@ -40,7 +40,8 @@ impl App {
             .get(&self.machine_id)
             .copied()
             .unwrap_or(0);
-        let made_for = format!("{}|{}|{keymap}", self.machine_id, self.charset);
+        let setup = self.machine.display_setup();
+        let made_for = format!("{}|{}|{keymap}|{setup:?}", self.machine_id, self.charset);
         if self.palette.as_ref().is_none_or(|p| p.made_for != made_for) {
             let (id, charset) = (self.machine_id.clone(), self.charset.clone());
             let make = || {
@@ -49,6 +50,8 @@ impl App {
                 if !charset.is_empty() {
                     m.set_charset(&charset, None);
                 }
+                let mut scratch = m.new_screen(false);
+                m.feed(&setup, &mut scratch);
                 m
             };
             self.palette = Some(Palette {
