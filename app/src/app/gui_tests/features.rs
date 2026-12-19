@@ -599,40 +599,50 @@ fn notifications_for_words_and_downloads() {
 fn the_cursor_blinks_on_every_machine() {
     let s = Scratch::new("cursor");
     let mut h = app(&s.config_path());
-    let watch = |h: &mut Harness<'static, App>, secs: f32| {
-        let (mut on, mut off) = (0, 0);
+    let watch_for_off = |h: &mut Harness<'static, App>, secs: f32| {
+        let (mut frames, mut off) = (0, 0);
         let end = Instant::now() + Duration::from_secs_f32(secs);
-        while Instant::now() < end {
+        // 25 frames at least: a slow CI machine draws fewer a second.
+        while Instant::now() < end || frames < 25 {
             h.step();
-            if h.state().cursor_drawn {
-                on += 1;
-            } else {
-                off += 1;
-            }
+            frames += 1;
+            off += usize::from(!h.state().cursor_drawn);
             std::thread::sleep(Duration::from_millis(20));
         }
-        (on, off)
+        off
     };
     for (id, _) in crate::machines::AVAILABLE {
         h.state_mut().switch_machine(id);
         h.state_mut().reset_screen();
         h.state_mut().cursor_activity = Instant::now();
-        let (on, off) = watch(&mut h, 1.2);
-        assert!(on > 0 && off > 0, "{id}: on {on}, off {off}");
+        for (on, what) in [(true, "on"), (false, "off"), (true, "on again")] {
+            wait_for(&mut h, 10.0, &format!("{id}: cursor {what}"), |h| {
+                h.state().cursor_drawn == on
+            });
+        }
     }
-    // While the board draws (output every 100 ms), it stays on.
+    // While the board draws, it stays on: each output starts the blink
+    // again. A frame counts only if it was drawn within a blink of the
+    // output, since a busy CI machine can pause for longer than that.
     let (s2, board, config) = board_with("ansi", b"Hello");
     s2.save(&config);
     let mut h = app(&s2.config_path());
     call(&mut h, "Test board", "Hello");
-    let end = Instant::now() + Duration::from_millis(1500);
-    while Instant::now() < end {
+    let (mut drawn, end) = (0, Instant::now() + Duration::from_secs(30));
+    while drawn < 15 {
+        assert!(Instant::now() < end, "only {drawn} frames in time");
+        std::thread::sleep(Duration::from_millis(50));
+        let before = h.state().cursor_activity;
         board.send(b".");
-        for _ in 0..5 {
-            h.step();
-            std::thread::sleep(Duration::from_millis(20));
+        wait_for(&mut h, 10.0, "output to restart the blink", |h| {
+            h.state().cursor_activity > before
+        });
+        h.step();
+        let on = h.state().cursor_drawn;
+        if h.state().cursor_activity.elapsed() < crate::app::CURSOR_BLINK {
+            assert!(on, "the cursor went off while drawing");
+            drawn += 1;
         }
-        assert!(h.state().cursor_drawn, "the cursor went off while drawing");
     }
     // Blinking off: always on.
     h.state_mut().windows.show_settings = true;
@@ -642,7 +652,7 @@ fn the_cursor_blinks_on_every_machine() {
     click(&mut h, "Blinking");
     assert!(!h.state().config.cursor_blink);
     h.state_mut().windows.show_settings = false;
-    let (_, off) = watch(&mut h, 1.2);
+    let off = watch_for_off(&mut h, 1.2);
     assert_eq!(off, 0, "the cursor blinked with Blinking off");
 }
 
