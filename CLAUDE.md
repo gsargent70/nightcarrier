@@ -80,7 +80,7 @@ first machine profile. Private notes that must stay out of the repo are in
   `sh packaging/itch-publish.sh` (butler, logged in on this machine). It
   pushes the release's tarball, Windows zip and AppImage to
   `gsargent/night-carrier` channels `linux`, `windows` and `linux-appimage`.
-  The page text lives in `~/Pictures/nightcarrier-itch/description.md`.
+  The page text lives in `packaging/itch/PAGE.md`, with the theme and its pictures.
 - **Flatpak:** `packaging/flatpak/` (manifest and AppStream metadata) and
   `packaging/build-flatpak.sh` package the tarball's binary; release.yml's
   `flatpak` job builds it with Flathub's `org.flatpak.Builder` and checks it
