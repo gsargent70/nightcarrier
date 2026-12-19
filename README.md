@@ -56,6 +56,8 @@ running in emulators; the ANSI screen against tmux.
 
 ![The address book](docs/screenshots/book.png)
 
+![A ZMODEM download, with the CRT look on](docs/screenshots/download.png)
+
 ## Install
 
 ### Download (x86_64 Linux)

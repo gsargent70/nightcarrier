@@ -33,6 +33,20 @@ draws the banner and the background from the official logo in
 `assets/logo/`. The tagline's font, VT323, is on Google Fonts (SIL Open Font
 License) and isn't kept here.
 
+The five screenshots are in `docs/screenshots/`, in this order on the page:
+`c64`, `ansi`, `viewdata`, `book`, `download`. The README uses the same
+files. To take them again:
+
+    cargo build --release -p nightcarrier --features test-control
+    OFFSCREEN=path/to/offscreen.sh python3 packaging/itch/make_screenshots.py target/release/nightcarrier
+
+`OFFSCREEN` is a script that runs a command on an invisible desktop, so no
+window opens on yours. The boards are made up (`make_demo.py`) and answer on
+this computer only, every address ends in `.example`, and the settings are
+scratch ones that use the built-in fonts, so no ROM's characters are shown.
+On itch.io, add the new pictures before deleting the old ones, then count
+them: one of several uploads can go missing without a message.
+
 ## Description
 
 NightCarrier is a terminal for the bulletin board systems still running for classic home computers. Each board in your address book gets its machine, and NightCarrier shows it as that machine would: its screen size, colours, character set, control codes and keys.
