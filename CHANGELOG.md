@@ -3,6 +3,12 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Command line:** `nightcarrier --version` and `nightcarrier --help`
+  print and end without opening a window, and a mistyped option is
+  refused instead of being taken for a file.
+
 ## 1.4.0 — 2026-12-19
 
 - **Portable copy:** an empty file named `portable` beside the program

@@ -55,6 +55,11 @@ case "$PKG" in
     ;;
 esac
 
+# --version and --help answer without a display (SET-20; 1.5 and later).
+VER=$(basename "$PKG" | sed -n 's/^nightcarrier-\([0-9.]*[0-9]\)-x86_64.*/\1/p')
+said=$(env -u DISPLAY -u WAYLAND_DISPLAY timeout 60 "$APP" --version)
+[ "$said" = "NightCarrier $VER" ] || { echo "error: --version said '$said', not '$VER'" >&2; exit 1; }
+
 mkdir -p "$WORK/home"
 Xvfb :99 -screen 0 1280x960x24 >/dev/null 2>&1 &
 XVFB=$!

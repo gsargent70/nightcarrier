@@ -45,7 +45,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-63 | Character palette: a **display only** section for characters a board can show but no key sends (the Apple II's MouseText, inverse and flashing letters), for reference | From KEY-04 (2026-12-14). The palette offers what one byte sends; MouseText needs the board to switch modes, so it isn't there |
 | IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
 | IDEA-65 | **Alt+Enter** toggles full screen on Windows, as F11 does | From the 1.4.0 release (2026-12-19). The usual Windows shortcut; only F11 works today. Check under Wine that it isn't also sent to the board |
-| IDEA-66 | `nightcarrier --version` and `--help` on the command line | From the 1.4.0 release (2026-12-19). Today `--version` is taken for a file to open, so the window starts |
 
 ---
 
@@ -220,6 +219,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-17 | Update checker, step 3: Download and install on macOS: the whole NightCarrier.app replaced in two renames (its signature stays whole), under whatever name it has | S | Done v1.4.0 (#36) | After SET-16 |
 | SET-18 | Code review (2026-12-13): the terminal view and keyboard moved out of `app.rs` (1,708 lines down to 1,370 with the update checker in); Transfer → Open Download Folder and Open buttons for the download and log folders; a batch download's notice says where the files went; the dial queue counts a started transfer as an answer and notifies when it gives up; a test that every character in the interface's text exists in its fonts (five "→" drew as boxes); the windows' state grouped so a new window must say whether it blocks typing; status, warning and error text readable in both themes (Light was 2:1) | M | Done v1.4.0 (#37) | Measured: 77 MB of ANSI fed in 0.27 s, Find over it 0.07 s, frames under 1 ms except the address book with 2,000 entries (5.8 ms; left alone, see the review report). |
 | SET-19 | Portable mode: an empty file named `portable` beside the program (or in the Linux release folder) keeps settings, the address book, logs and ROMs in a `data` folder beside it, for a USB stick; About says so | S | Done v1.4.0 (#52) | Was IDEA-53. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick. Download and Install leaves `portable` and `data` alone |
+| SET-20 | `nightcarrier --version` and `--help`, printed without opening a window; an unknown option or a second file is refused by name (exit code 2), and `--` ends the options | S | Done (unreleased, #57) | Was IDEA-66. `app/src/cli.rs`. A Windows release build has no console, so there the text is a message box. The release check runs `--version` on each Linux with no display |
 
 ## 9. Test tools (TEST)
 
@@ -267,9 +267,13 @@ items inside a wave can come in any order.
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
    reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer window, as
    Session Text), SET-19 (was IDEA-53: portable mode for the Windows zip).
-4. **v1.5, sound:** one audio library first (it must not stop the app
-   starting on a system without sound), then IDEA-30 (a bell you hear),
-   MACH-21 (ANSI music) and IDEA-56 (optional modem sounds).
+4. **v1.5, sound (started 2026-12-19, for Saturday 2026-12-26):** SET-20
+   (was IDEA-66: `--version` and `--help`), TERM-27 (was IDEA-65:
+   Alt+Enter on Windows), then one audio library (it must not stop the app
+   starting on a system without sound) with TERM-28 (was IDEA-30: a bell
+   you hear), MACH-21 (ANSI music) and CONN-14 (was IDEA-56: optional
+   modem sounds). **Decided 2026-12-19:** the beep and ANSI music are on
+   after updating, modem sounds off.
 5. **v1.6, more transfers and offline mail:** IDEA-36 (Kermit, checked
    against gkermit), IDEA-37 (QWK mail reader and replies), IDEA-48 (open
    a download in VICE, atari800 or Sector64).

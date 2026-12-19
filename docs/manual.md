@@ -33,6 +33,8 @@ For what each machine's screen does in detail, see the machine notes:
   `nightcarrier ssh://user@host:port` uses SSH, and
   `nightcarrier file.seq` replays a saved PETSCII stream. If an address-book
   entry has the same host and port, its machine and colours are used.
+  `nightcarrier --help` lists all this, and `nightcarrier --version` prints
+  the version (on Windows, both show a message box).
 - Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
   80 columns), C128 (80 columns), Atari 8-bit, Atari ST, Apple II (40 or
   80 columns), MSX (40 or 80 columns), CP/M, VT52, ANSI / PC, Amiga ANSI or

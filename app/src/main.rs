@@ -8,11 +8,13 @@
 //! * `nightcarrier host:port` — connect immediately, with the settings of
 //!   the address-book entry for that board if there is one.
 //! * `nightcarrier file.seq` — load the file into the buffer and replay it.
+//! * `nightcarrier --version`, `--help` — print and end (see `cli.rs`).
 
 use eframe::egui;
 
 mod app;
 mod art;
+mod cli;
 #[cfg(feature = "test-control")]
 mod control;
 #[cfg(all(feature = "test-control", not(unix)))]
@@ -39,7 +41,11 @@ mod watch;
 mod websocket;
 
 fn main() -> eframe::Result {
-    let replay = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    let replay = match cli::parse(std::env::args_os().skip(1)) {
+        cli::Action::Start(open) => open,
+        cli::Action::Print(text) => std::process::exit(cli::say(&text, false)),
+        cli::Action::Refuse(text) => std::process::exit(cli::say(&text, true)),
+    };
     // The window opens at the size it had last time (TERM-13).
     let saved = nightcarrier_book::Config::default_path()
         .and_then(|p| nightcarrier_book::Config::load(&p).ok());
