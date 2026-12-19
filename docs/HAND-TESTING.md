@@ -193,7 +193,8 @@ You need: the `.flatpak` from the next release.
 
 - [ ] **17.** Install it and choose a ROM in Settings: the file chooser
       (the desktop's portal) gives NightCarrier the file, and it still
-      works after a restart. (Installing, the app-menu entry and icon,
+      works after a restart. Settings > Sound > **Test** beeps (TERM-28,
+      #59). (Installing, the app-menu entry and icon,
       calling a board and a download into Downloads are tested with the
       v1.0.3 bundle.) (SET-10, #26, v1.0.3)
 
