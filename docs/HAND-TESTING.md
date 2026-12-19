@@ -30,7 +30,7 @@ You need: NightCarrier and a board or two (no account needed).
 
 - [ ] **1.** **Light** theme: the address book, Settings and the failure
       notice look right (teal main buttons, lilac selections). (SET-13,
-      #29, unreleased)
+      #29, v1.4.0)
 - [ ] **2.** View → 5× and 8× on your biggest monitor. (TERM-10, #23,
       v1.0.3)
 - [ ] **3.** Settings → Display → CRT look: try Scanlines (at 2× or more),
@@ -42,25 +42,25 @@ You need: NightCarrier and a board or two (no account needed).
 - [ ] **27.** Transfer → Open Download Folder, and **Open** beside the
       download and log folders in Settings: your file manager opens on
       that folder (also on Windows and the Mac when you're there). Tests
-      can't open a real file manager. (SET-18, #37, unreleased)
+      can't open a real file manager. (SET-18, #37, v1.4.0)
 
 - [ ] **30.** An ANSI board (Synchronet, Mystic) with **Screen size**
       132 × 37, then 80 × 50, logged in: the board's menus use the whole
       screen, and it's comfortable to read at the scale you'd pick.
       Vertrauen's login screen already reports `TERM: 132x37` (checked
       2026-12-13); the menus behind the login need your account.
-      (TERM-22, #45, unreleased)
+      (TERM-22, #45, v1.4.0)
 - [ ] **31.** A Synchronet board that switches fonts (one with
       PETSCII, Atari or Topaz screens for ANSI callers): the switched
       text looks right in its font and lines up with the PC text around
       it. The tests check each byte draws the right glyph; how a whole
-      screen of it reads needs your eye. (TERM-23, #46, unreleased)
+      screen of it reads needs your eye. (TERM-23, #46, v1.4.0)
 - [ ] **32.** Settings → Display → Theme **System**, then switch your
       desktop between a light and a dark theme: NightCarrier follows
       within a moment. Tested against a fake desktop portal; your real
       desktop's switch is the part only you can do. Try it on Windows and
       the Mac too when you're there (their own system setting). (TERM-24,
-      #47, unreleased)
+      #47, v1.4.0)
 - [ ] **33.** Turn your desktop's animations off (or its reduced-motion
       setting on) while NightCarrier shows a board with flashing text:
       the text stops flashing and the bell shows **🔔 Bell** in the
@@ -68,7 +68,7 @@ You need: NightCarrier and a board or two (no account needed).
       a fake desktop portal; your desktop's own switch, and whether the
       steady look is comfortable, need you. On the Mac, try
       Accessibility → Display → Reduce motion (that check has never run
-      on a real Mac). (TERM-25, #48, unreleased)
+      on a real Mac). (TERM-25, #48, v1.4.0)
 - [ ] **34.** With Orca on (Super+Alt+S in GNOME, or `orca` from a
       terminal), call a board: Orca reads its greeting, then only the
       new lines as you go through its menus; Alt+L reads the whole
@@ -77,14 +77,14 @@ You need: NightCarrier and a board or two (no account needed).
       there. The tests listen to what NightCarrier hands a screen reader
       (over real AT-SPI here); how it sounds, and whether it's pleasant
       to use, needs you and a real screen reader. (TERM-26, #49,
-      unreleased)
+      v1.4.0)
 - [ ] **35.** On a board you can type into, open **View → Character
       Palette** (Alt+G) and click a few graphics characters, then type
       one with the key the palette names: both show the same on the
       board. Do it on a C64 and an ANSI board. The tests check each key
       and byte against the machines' own keyboards; whether the window
       is easy to find your way around needs you. (KEY-04, #50,
-      unreleased)
+      v1.4.0)
 - [ ] **36.** Call a board, then **View → Session Text** (Alt+E): a
       second window opens beside NightCarrier's with the whole session
       as text, and follows the board as you move around. Drag across
@@ -93,7 +93,7 @@ You need: NightCarrier and a board or two (no account needed).
       tests check the text, copying and saving, and the window on a test
       desktop; where your desktop puts the second window, and selecting
       with the mouse, need you. Try it on Windows and the Mac too when
-      you're there. (TERM-09, #51, unreleased)
+      you're there. (TERM-09, #51, v1.4.0)
 
 ### At this PC: calling real boards for each machine
 
@@ -121,12 +121,12 @@ around).
       2026-12-13 did): the certificate question comes up the first time
       and not the second, and the board's screens and a download work as
       over plain Telnet. Tests use an in-process TLS board. (CONN-12,
-      #43, unreleased)
+      #43, v1.4.0)
 
 - [ ] **29.** A board's WebSocket port (the one its "telnet in your
       browser" page uses; Synchronet boards often have `wss://` on 11235):
       the board's screens and a download work as over Telnet. Tests use
-      in-process WebSocket and TLS fronts. (CONN-13, #44, unreleased)
+      in-process WebSocket and TLS fronts. (CONN-13, #44, v1.4.0)
 
 ### At this PC: boards where you have an account
 
@@ -186,7 +186,7 @@ You need: a Windows PC and the Windows zip from the next release.
       starts. (SET-09, v1.0.2)
 - [ ] **19.** **F11**: the bars hide, typing still goes to the board, F11
       brings them back. Try it on an X11 desktop too if you have one.
-      (TERM-21, #30, unreleased)
+      (TERM-21, #30, v1.4.0)
 - [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
       (CONN-06, #11, v1.0.3)
 - [ ] **21.** Window size: resize the window, quit, start again: it opens
@@ -206,7 +206,7 @@ You need: a Windows PC and the Windows zip from the next release.
       The new version starts (Help > About), and after one more start no
       `.nightcarrier-update-old` folder is left beside it. Needs Windows:
       only Windows holds on to a running program's file. (SET-16, #35,
-      unreleased)
+      v1.4.0)
 - [ ] **37.** Unpack the Windows zip onto a USB stick, make an empty
       file named `portable` beside `nightcarrier.exe`, start it, add a
       board with a saved password and change a setting: the stick's
@@ -214,7 +214,7 @@ You need: a Windows PC and the Windows zip from the next release.
       `%APPDATA%\NightCarrier` gains nothing. On a second PC, the board
       and setting are there and the password is asked for again. Tested
       on Linux with a copied build; Windows, its drive letters and a real
-      stick need you. (SET-19, #52, unreleased)
+      stick need you. (SET-19, #52, v1.4.0)
 
 ### On a Mac
 
@@ -231,7 +231,7 @@ release.
       like), Help > Check for Updates… > Download and Install, then
       Restart Now. The new version starts without asking Open Anyway again
       (Help > About), still under its name. Needs a Mac's Gatekeeper.
-      (SET-17, #36, unreleased)
+      (SET-17, #36, v1.4.0)
 
 ## Done
 

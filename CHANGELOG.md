@@ -3,7 +3,7 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.4.0 — 2026-12-19
 
 - **Portable copy:** an empty file named `portable` beside the program
   keeps settings, the address book and ROMs in a `data` folder beside
