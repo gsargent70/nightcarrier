@@ -5,6 +5,10 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **The bell beeps:** when a board rings the bell, you hear a short beep
+  as well as seeing the flash. Settings has a new **Sound** section with
+  the volume and a switch for the beep. If you had turned the bell off,
+  it stays off.
 - **Windows:** Alt+Enter switches full screen on and off, as F11 does.
 - **Command line:** `nightcarrier --version` and `nightcarrier --help`
   print and end without opening a window, and a mistyped option is

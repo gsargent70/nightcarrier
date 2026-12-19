@@ -657,6 +657,15 @@ pub struct Config {
     /// (TERM-12).
     #[serde(default = "bell_default")]
     pub bell: String,
+    /// The bell beeps too, unless it's "off" (TERM-28).
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub bell_sound: bool,
+    /// How loud NightCarrier's sounds are, 0 to 100 (TERM-28).
+    #[serde(
+        default = "sound_volume_default",
+        skip_serializing_if = "is_sound_volume_default"
+    )]
+    pub sound_volume: u8,
     /// Motion (TERM-25): "system" follows the desktop's reduced-motion
     /// setting, "reduce" keeps flashing text, the cursor and the bell
     /// steady, "full" never does.
@@ -810,6 +819,18 @@ fn bell_default() -> String {
     "flash".into()
 }
 
+fn is_yes(b: &bool) -> bool {
+    *b
+}
+
+fn sound_volume_default() -> u8 {
+    50
+}
+
+fn is_sound_volume_default(v: &u8) -> bool {
+    *v == sound_volume_default()
+}
+
 fn paste_char_delay_default() -> u32 {
     10
 }
@@ -866,6 +887,8 @@ impl Default for Config {
             window_maximized: false,
             cursor_blink: true,
             bell: bell_default(),
+            bell_sound: true,
+            sound_volume: sound_volume_default(),
             motion: motion_default(),
             log_sessions: false,
             log_dir: None,
@@ -1471,14 +1494,19 @@ mod tests {
         let c: Config = serde_json::from_str("{}").unwrap();
         assert!(c.cursor_blink);
         assert_eq!(c.bell, "flash");
+        // An older file gets the beep (TERM-28), and isn't changed by it.
+        assert!(c.bell_sound && c.sound_volume == 50);
         assert!(c.window_size.is_none() && !c.window_maximized && !c.log_sessions);
         let json = serde_json::to_string(&c).unwrap();
         assert!(!json.contains("windowSize") && !json.contains("logSessions"));
+        assert!(!json.contains("bellSound") && !json.contains("soundVolume"));
         let mut c = c;
         c.window_size = Some([800.0, 600.0]);
         c.window_maximized = true;
         c.cursor_blink = false;
         c.bell = "off".into();
+        c.bell_sound = false;
+        c.sound_volume = 0;
         c.log_sessions = true;
         c.log_dir = Some("/logs".into());
         let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();

@@ -21,6 +21,7 @@ nightcarrier-book.workspace = true
 eframe = "0.33.3"
 rfd = "0.17"
 base64 = "0.23"
+nightcarrier-sound.workspace = true
 nightcarrier-telnet = { path = "../crates/telnet" }
 russh = { version = "0.65", default-features = false, features = ["ring", "flate2", "rsa"] }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "sync", "time", "macros"] }
@@ -53,6 +54,13 @@ eframe = { version = "0.33.3", features = ["wgpu"] }
 # screen-reader bridge use.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+# Sound (TERM-28): the PulseAudio protocol, which PipeWire speaks too. Pure
+# Rust, so there's no sound library the program needs to start.
+pulseaudio = "0.3.2"
+
+# Sound on Windows and macOS, whose sound systems are always there.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+cpal = "0.18"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = { version = "0.1.34", default-features = false }

@@ -755,8 +755,8 @@ afterwards.
 
 **Bell**: when a board rings the bell (`$07`, or `$FD` on the Atari;
 Viewdata has none), the screen flashes. If NightCarrier is in the
-background, the taskbar asks for attention too. NightCarrier doesn't play
-a sound. Choose **Off** to ignore the bell.
+background, the taskbar asks for attention too. It beeps as well: see
+Sound below. Choose **Off** to ignore the bell altogether.
 
 **Motion**: **Follow desktop** (the default) keeps things still when your
 desktop asks for reduced motion; **Reduce** always does, and **Full**
@@ -769,6 +769,11 @@ follows the desktop's reduced-motion or animations setting (GNOME, KDE
 and others through the desktop portal) as it changes, and on the Mac
 **Accessibility → Display → Reduce motion**. On Windows, choose
 **Reduce** here: NightCarrier can't read Windows' own setting yet.
+
+**Sound**: the **Volume** of everything NightCarrier plays (**Test** beeps
+at that volume; 0% is silent), and whether the bell beeps. Many bells in a
+row give one beep. If sound can't be played, the reason shows here and
+everything else carries on.
 
 **Session logs**: turn on **Save everything each board sends to a file** to
 keep a log of every session. Each log is named after the board and the time

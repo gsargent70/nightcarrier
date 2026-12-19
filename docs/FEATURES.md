@@ -28,7 +28,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 
 | ID | Idea | Notes |
 |---|---|---|
-| IDEA-30 | An audible bell: a short beep when the board rings the bell, as well as the flash | From TERM-12 (#16). Needs an audio library, which MACH-21 (ANSI music) needs too; check it doesn't stop the release starting on systems without sound |
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
@@ -135,7 +134,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-09 | **View → Session Text** (Alt+E): the whole session, scrollback and screen, as plain text in a window of its own beside the live screen, following the board; select, **Copy all** or **Save as text…** | M | Done v1.4.0 (#51) | README nice-to-have. **Decided 2026-12-14:** a separate window with the whole session as selectable plain text, beside the live screen, that can be saved to a file. A real second window (egui viewport) where the system allows one; only the rows in view are built, so a full 100,000-row scrollback stays quick |
 | TERM-10 | 5× and 8× scaling | S | Done v1.0.3 (#23) | View menu and Settings |
 | TERM-11 | Cursor blink | S | Done v1.0.3 (#16) | 400 ms on and off, restarting on output or typing; Settings → Display |
-| TERM-12 | Bell | S | Done v1.0.3 (#16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. No sound yet (see MACH-21, which needs audio too) |
+| TERM-12 | Bell | S | Done v1.0.3 (#16) | A screen flash, plus a taskbar alert in the background; `$07`, `$FD` on the Atari, none on Viewdata. The beep is TERM-28 |
 | TERM-13 | Remember the window size | S | Done v1.0.3 (#16) | Maximised state only on Windows (Hyprland calls floating windows maximised); tiling window managers choose the size themselves |
 | TERM-14 | Built-in font for the Commodore machines (Unscii, public domain), so no ROMs are needed; a Built-in choice in Settings | M | Done v1.0.0 | Was IDEA-05. Found ROMs stay the default. Line art and shades adjusted for PETSCII |
 | TERM-15 | Built-in fonts for the Atari, ANSI / PC and Amiga | M | Done v1.0.0 | Was IDEA-05. From Unscii; our own ATASCII ESC symbol and four CP437 glyphs (☼ ⌂ ∙ ⌐) |
@@ -151,6 +150,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-25 | Reduced motion: Settings → Display → **Motion** (Follow desktop, Reduce, Full). Reduced, flashing text and the cursor stay steady, egui doesn't animate, and the bell shows **🔔 Bell** in the status bar for 2 s instead of the flash (the status bar comes back in full screen) | S | Done v1.4.0 (#48) | Was IDEA-51. Linux: the portal's `reduced-motion`, GNOME's `enable-animations` or KDE's `AnimationDurationFactor`, live; the Mac: `defaults read com.apple.universalaccess reduceMotion` every 5 s; Windows: Settings only (IDEA-62) |
 | TERM-26 | Screen reader: what the board sends is read aloud once it stops sending (the newest 4,000 characters of a flood), **View → Read Screen Aloud** (Alt+L) reads the whole screen, the terminal hands its text to the screen reader row by row, and every control has a name | M | Done v1.4.0 (#49) | Was IDEA-52. Through egui's AccessKit (AT-SPI on Linux, UI Automation on Windows, the Mac's accessibility); nothing runs unless a screen reader asks. **Decided 2026-12-14:** new lines read as they arrive, the whole screen on request. `tools/a11y-test/run.sh` listens over real AT-SPI |
 | TERM-27 | **Alt+Enter** toggles full screen on Windows, as F11 does | S | Done (unreleased, #58) | Was IDEA-65. Windows only: elsewhere desktops use Alt+Enter themselves. Neither key reaches the board, and a held key toggles once |
+| TERM-28 | An audible bell: a short beep when the board rings the bell, as well as the flash; Settings → Sound has the volume and a switch | M | Done (unreleased, #59) | Was IDEA-30. On after updating (decided 2026-12-19) unless the bell is off; a burst of bells is one beep. No sound library is linked on Linux, so the program starts without one |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 

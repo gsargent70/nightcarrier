@@ -14,6 +14,7 @@ use eframe::egui;
 
 mod app;
 mod art;
+mod audio;
 mod cli;
 #[cfg(feature = "test-control")]
 mod control;

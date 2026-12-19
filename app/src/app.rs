@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Color32, Sense, TextureHandle, Vec2, vec2};
 use nightcarrier_book::{Config, Entry, Protocol};
 use nightcarrier_core::{ExportFormat, Key, KeyEvent, Machine, Mods, Screen};
+use nightcarrier_sound::Channel;
 use nightcarrier_transfer::{Kind, Status, Transfer, multi, punter};
 
 use crate::dialogs::{self, ExportScope, Pending, Purpose};
@@ -323,6 +324,10 @@ pub struct App {
     blink_shown: bool,
     /// The screen flashes for the bell until then (TERM-12).
     bell_flash_until: Option<Instant>,
+    /// When the bell last beeped (TERM-28).
+    beeped: Option<Instant>,
+    /// Plays sounds (TERM-28).
+    audio: crate::audio::Audio,
     /// Bells rung this run (for the control socket).
     bells: u64,
     /// Scroll the terminal to show this absolute row on the next frame.
@@ -357,6 +362,8 @@ pub struct App {
 const CURSOR_BLINK: Duration = Duration::from_millis(400);
 /// How long the screen flashes for the bell.
 const BELL_FLASH: Duration = Duration::from_millis(150);
+/// A run of bells gives one beep in this long.
+const BEEP_EVERY: Duration = Duration::from_millis(400);
 /// How long the bell shows in the status bar instead, with reduced motion.
 const BELL_SYMBOL: Duration = Duration::from_secs(2);
 /// The window size is saved once it has been still this long.
@@ -394,6 +401,7 @@ impl App {
             .as_deref()
             .and_then(|p| Config::load(p).ok())
             .unwrap_or_default();
+        let audio = crate::audio::Audio::new(config.sound_volume);
         let machine_id = "c64".to_string();
         let (mut machine, font_info) =
             machines::create(&machine_id, config.font_choice(&machine_id));
@@ -479,6 +487,8 @@ impl App {
             #[cfg(test)]
             blink_shown: false,
             bell_flash_until: None,
+            beeped: None,
+            audio,
             bells: 0,
             scroll_to_row: None,
             drag_hover: false,
@@ -1105,6 +1115,8 @@ impl App {
         let data = std::mem::take(&mut self.active);
         self.machine.feed(&data, &mut self.screen);
         self.active = data;
+        // Its bells have rung already.
+        self.machine.take_bell();
     }
 
     // ----------------------------------------------------------------- UI
@@ -1153,7 +1165,7 @@ impl App {
         }
     }
 
-    /// The board rang the bell: flash the screen, and ask for attention
+    /// The board rang the bell: beep (TERM-28), flash the screen, and ask for attention
     /// when the window is in the background (TERM-12). A burst of bells
     /// gives one flash. With reduced motion (TERM-25) a bell shows in the
     /// status bar instead of the flash.
@@ -1163,6 +1175,10 @@ impl App {
             return;
         }
         let now = Instant::now();
+        if self.config.bell_sound && self.beeped.is_none_or(|t| now >= t + BEEP_EVERY) {
+            self.beeped = Some(now);
+            self.audio.play(Channel::Bell, nightcarrier_sound::bell());
+        }
         if self.motion_reduced {
             let showing = self.bell_symbol_until.is_some_and(|t| now < t);
             self.bell_symbol_until = Some(now + BELL_SYMBOL);

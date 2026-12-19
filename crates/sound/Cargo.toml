@@ -1,0 +1,11 @@
+[package]
+name = "nightcarrier-sound"
+description = "Sounds worked out from scratch: tones, tunes and the mixer behind them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

@@ -10,6 +10,7 @@ members = [
     "crates/ansi",
     "crates/transfer",
     "crates/book",
+    "crates/sound",
     "crates/telnet",
     "crates/fuzz",
     "app",
@@ -33,3 +34,4 @@ nightcarrier-viewdata = { path = "crates/viewdata" }
 nightcarrier-ansi = { path = "crates/ansi" }
 nightcarrier-transfer = { path = "crates/transfer" }
 nightcarrier-book = { path = "crates/book" }
+nightcarrier-sound = { path = "crates/sound" }

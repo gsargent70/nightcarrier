@@ -167,6 +167,16 @@ Claude to run the check.
       2017 in VICE; until then Multi-Punter is only tested against
       NightCarrier's own test board. (XFER-10, #17, v1.0.3)
 
+### At this PC: sound
+
+You need: your speakers or headphones.
+
+- [ ] **38.** Settings > Sound > **Test**: the beep is pleasant and the
+      volume you'd want; move the slider and try again. Then call a board
+      that rings the bell. Only your ears can judge the sound; that it
+      reaches the sound system, and one beep per burst, are tested.
+      (TERM-28, #59, unreleased)
+
 ### At this PC: the Flatpak
 
 You need: the `.flatpak` from the next release.
@@ -189,6 +199,9 @@ You need: a Windows PC and the Windows zip from the next release.
       Try F11 on an X11 desktop too if you have one. Both pass in Wine,
       whose window handling isn't Windows' own. (TERM-21, #30, v1.4.0;
       TERM-27, #58, unreleased)
+- [ ] **39.** Settings > Sound > **Test** beeps (volume up). It reaches
+      the sound system in Wine; real Windows sound devices need you.
+      (TERM-28, #59, unreleased)
 - [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
       (CONN-06, #11, v1.0.3)
 - [ ] **21.** Window size: resize the window, quit, start again: it opens
@@ -234,6 +247,8 @@ release.
       Restart Now. The new version starts without asking Open Anyway again
       (Help > About), still under its name. Needs a Mac's Gatekeeper.
       (SET-17, #36, v1.4.0)
+- [ ] **40.** Settings > Sound > **Test** beeps (volume up). CI's Macs
+      have no speakers. (TERM-28, #59, unreleased)
 
 ## Done
 

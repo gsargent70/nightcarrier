@@ -145,6 +145,15 @@ first machine profile. Private notes that must stay out of the repo are in
   rebuilt, and the app's texture key carries it), and
   `machines::font_source` hands it the other profiles' fonts in byte
   order.
+- `crates/sound` (TERM-28): sounds as lists of steps and the mixer that
+  turns them into samples; no device and no deps. `app/src/audio.rs` plays
+  them on a thread that opens the device at the first sound: on Linux
+  `audio/pulse.rs` speaks the PulseAudio protocol itself (PipeWire too).
+  **Never link a sound library on Linux** (cpal there needs libasound, and
+  the program wouldn't start without it); cpal is for Windows and macOS.
+  Tests and test-control runs make no sound: `Audio::played` lists what
+  would have played. `cargo test -p nightcarrier the_real_device --
+  --ignored` tries the real device, silently.
 - `crates/apple2`: Apple II, 40 and 80 columns (`docs/apple2-spec.md`): the
   IIe / IIc firmware's `COUT` codes, inverse and MouseText.
 - `crates/vt52`: VT52, CP/M (ADM-3A / Kaypro), Atari ST and MSX profiles:

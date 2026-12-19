@@ -177,6 +177,96 @@ fn the_bell_flashes_and_asks_for_attention_until_turned_off() {
     assert!(!asked, "asked for attention with the bell off");
 }
 
+/// The bell beeps once for a burst of bells, and not at all when its
+/// sound, or the bell, is off (TERM-28).
+#[test]
+fn the_bell_beeps_once_a_burst_until_turned_off() {
+    let (s, board, config) = board_with("ansi", b"Ready.");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    let beeps = |h: &Harness<'static, App>| h.state().audio.played.len();
+    let mut rung = 0;
+    let mut ring = |h: &mut Harness<'static, App>| {
+        rung += 1;
+        board.send(b"\x07\x07\x07");
+        wait_for(h, 3.0, "the bell", |h| h.state().bells >= rung);
+        rung = h.state().bells;
+    };
+    ring(&mut h);
+    ring(&mut h);
+    assert_eq!(beeps(&h), 1, "a burst is one beep");
+    assert_eq!(
+        h.state().audio.played[0],
+        (
+            nightcarrier_sound::Channel::Bell,
+            nightcarrier_sound::bell()
+        )
+    );
+    idle(&mut h, 0.5);
+    ring(&mut h);
+    assert_eq!(beeps(&h), 2, "a later bell beeps again");
+
+    // Showing the session again doesn't ring its old bells.
+    let bells = h.state().bells;
+    h.state_mut().rerender_active();
+    idle(&mut h, 0.5);
+    assert_eq!((h.state().bells, beeps(&h)), (bells, 2));
+
+    // Its sound off: it only flashes.
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    h.get_by_label("Beep when the board rings it")
+        .scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "Beep when the board rings it");
+    let saved = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+    assert!(!saved.bell_sound);
+    click(&mut h, "Test");
+    assert_eq!(beeps(&h), 3, "Test plays whatever the bell does");
+    h.state_mut().windows.show_settings = false;
+    h.state_mut().bell_flash_until = None;
+    idle(&mut h, 0.5);
+    ring(&mut h);
+    assert!(h.state().bell_flash_until.is_some());
+    assert_eq!(beeps(&h), 3);
+
+    // The bell off: nothing, though its sound is on.
+    h.state_mut().config.bell_sound = true;
+    h.state_mut().config.bell = "off".into();
+    idle(&mut h, 0.5);
+    ring(&mut h);
+    assert_eq!(beeps(&h), 3);
+}
+
+/// The volume slider is saved when the drag ends, and applies while it
+/// moves (TERM-28).
+#[test]
+fn the_sound_volume_is_set_and_saved() {
+    let s = Scratch::new("volume");
+    s.save(&s.config());
+    let mut h = app(&s.config_path());
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    let saved = || {
+        let c = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+        c.sound_volume
+    };
+    let slider = |h: &Harness<'static, App>| h.get_by_label("Sound volume").rect();
+    h.get_by_label("Sound volume").scroll_to_me();
+    h.run_steps(2);
+    let r = slider(&h);
+    h.drag_at(r.center());
+    h.run_steps(2);
+    h.hover_at(r.left_center());
+    h.run_steps(2);
+    assert_eq!(h.state().config.sound_volume, 0);
+    assert_eq!(saved(), 50, "saved in the middle of the drag");
+    h.drop_at(r.left_center());
+    h.run_steps(2);
+    assert_eq!(saved(), 0);
+}
+
 /// Find: Alt+F, type a word from earlier in a long session; Enter walks
 /// back through the matches and the view follows; Esc closes the bar and
 /// typing goes to the board again.

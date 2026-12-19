@@ -198,6 +198,7 @@ MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
 | `crates/apple2` (`nightcarrier-apple2`) | Apple II profile (40 and 80 columns): IIe / IIc firmware text output with inverse and MouseText, keymap, text export, video-ROM loading (`docs/apple2-spec.md`) | core |
 | `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
 | `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), YMODEM / YMODEM-G, Punter, Multi-Punter and ZMODEM (batch receive, send) | none |
+| `crates/sound` (`nightcarrier-sound`) | Sounds worked out as samples, and their mixer; no sound device | none |
 | `crates/telnet` (`nightcarrier-telnet`) | Sans-IO Telnet client codec: IAC escaping, option negotiation (BINARY, SGA, ECHO, TTYPE, NAWS) | none |
 | `crates/book` (`nightcarrier-book`) | Address book (`.ccgbbs`-compatible, and `.ncbook` files of many entries), config | serde, base64 |
 | `crates/fuzz` (`nightcarrier-fuzz`) | Fuzzer for everything that reads BBS data or files (`docs/fuzzing.md`) | all of the above |

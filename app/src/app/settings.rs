@@ -35,6 +35,7 @@ impl App {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         section(ui, "Display", |ui| changed |= self.display_settings(ui));
+                        section(ui, "Sound", |ui| changed |= self.sound_settings(ui));
                         section(ui, "Calls", |ui| changed |= self.call_settings(ui));
                         section(ui, "Machine", |ui| {
                             pick_font = self.machine_settings(ui, &mut changed)
@@ -83,6 +84,48 @@ impl App {
         if !open {
             self.settings_machine = None; // next time, start at the current one
         }
+    }
+
+    /// Beeps and how loud they are (TERM-28).
+    fn sound_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut changed = false;
+        ui.label("Volume");
+        ui.horizontal(|ui| {
+            let slider =
+                ui.add(egui::Slider::new(&mut self.config.sound_volume, 0..=100).show_value(false));
+            let slider = crate::theme::named(slider, "Sound volume");
+            if slider.changed() {
+                self.audio.set_volume(self.config.sound_volume);
+            }
+            ui.label(format!("{}%", self.config.sound_volume));
+            // Saved when a drag ends, not at each step of it.
+            changed |= slider.drag_stopped() || (slider.changed() && !slider.dragged());
+            if ui
+                .button("Test")
+                .on_hover_text("Play the beep at this volume")
+                .clicked()
+                && !self.audio.playing(Channel::Bell)
+            {
+                self.audio.play(Channel::Bell, nightcarrier_sound::bell());
+            }
+        });
+        ui.end_row();
+        ui.label("Bell");
+        let off = self.config.bell == "off";
+        changed |= ui
+            .add_enabled(
+                !off,
+                egui::Checkbox::new(&mut self.config.bell_sound, "Beep when the board rings it"),
+            )
+            .on_disabled_hover_text("The bell is off, under Display")
+            .changed();
+        ui.end_row();
+        if let Some(why) = self.audio.problem() {
+            ui.label("");
+            ui.weak(format!("No sound just now: {why}."));
+            ui.end_row();
+        }
+        changed
     }
 
     fn display_settings(&mut self, ui: &mut egui::Ui) -> bool {
@@ -599,6 +642,9 @@ impl App {
         self.config.crt_vignette = d.crt_vignette;
         self.config.bell = d.bell;
         self.config.motion = d.motion;
+        self.config.bell_sound = d.bell_sound;
+        self.config.sound_volume = d.sound_volume;
+        self.audio.set_volume(d.sound_volume);
         self.config.log_sessions = d.log_sessions;
         self.config.log_dir = d.log_dir;
         self.config.notify_downloads = d.notify_downloads;
