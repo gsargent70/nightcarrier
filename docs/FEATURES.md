@@ -44,7 +44,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-62 | Follow Windows' own **Show animations** setting for reduced motion | From TERM-25. Reading it needs `SystemParametersInfoW`, an `unsafe` call the app forbids (`#![forbid(unsafe_code)]`); needs a safe crate that wraps it, or the user's OK for one small exception. Until then Windows users choose Reduce in Settings |
 | IDEA-63 | Character palette: a **display only** section for characters a board can show but no key sends (the Apple II's MouseText, inverse and flashing letters), for reference | From KEY-04 (2026-12-14). The palette offers what one byte sends; MouseText needs the board to switch modes, so it isn't there |
 | IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
-| IDEA-65 | **Alt+Enter** toggles full screen on Windows, as F11 does | From the 1.4.0 release (2026-12-19). The usual Windows shortcut; only F11 works today. Check under Wine that it isn't also sent to the board |
 
 ---
 
@@ -151,6 +150,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-24 | A **System** theme that follows the desktop's light or dark setting, live; the default for new settings | S | Done v1.4.0 (#47) | Was IDEA-33. On Linux the desktop portal's `color-scheme` over D-Bus (winit never asks under Wayland), elsewhere the window toolkit's report; then Dark. **Decided 2026-12-14:** new installs start on System, saved Dark or Light stays |
 | TERM-25 | Reduced motion: Settings → Display → **Motion** (Follow desktop, Reduce, Full). Reduced, flashing text and the cursor stay steady, egui doesn't animate, and the bell shows **🔔 Bell** in the status bar for 2 s instead of the flash (the status bar comes back in full screen) | S | Done v1.4.0 (#48) | Was IDEA-51. Linux: the portal's `reduced-motion`, GNOME's `enable-animations` or KDE's `AnimationDurationFactor`, live; the Mac: `defaults read com.apple.universalaccess reduceMotion` every 5 s; Windows: Settings only (IDEA-62) |
 | TERM-26 | Screen reader: what the board sends is read aloud once it stops sending (the newest 4,000 characters of a flood), **View → Read Screen Aloud** (Alt+L) reads the whole screen, the terminal hands its text to the screen reader row by row, and every control has a name | M | Done v1.4.0 (#49) | Was IDEA-52. Through egui's AccessKit (AT-SPI on Linux, UI Automation on Windows, the Mac's accessibility); nothing runs unless a screen reader asks. **Decided 2026-12-14:** new lines read as they arrive, the whole screen on request. `tools/a11y-test/run.sh` listens over real AT-SPI |
+| TERM-27 | **Alt+Enter** toggles full screen on Windows, as F11 does | S | Done (unreleased, #58) | Was IDEA-65. Windows only: elsewhere desktops use Alt+Enter themselves. Neither key reaches the board, and a held key toggles once |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 

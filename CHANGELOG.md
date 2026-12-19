@@ -5,6 +5,7 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Windows:** Alt+Enter switches full screen on and off, as F11 does.
 - **Command line:** `nightcarrier --version` and `nightcarrier --help`
   print and end without opening a window, and a mistyped option is
   refused instead of being taken for a file.

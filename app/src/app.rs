@@ -296,6 +296,9 @@ pub struct App {
     notes_dirty: bool,
     /// Show "F11 leaves full screen" until then.
     fullscreen_hint: Option<Instant>,
+    /// Alt+Enter is a full screen key too: on Windows, where people expect
+    /// it (TERM-27). Tests set it by hand.
+    alt_enter: bool,
     /// Why the last font file chosen in Settings was refused, per machine.
     font_errors: HashMap<String, String>,
     /// Fonts of machines that aren't loaded, for the Settings window.
@@ -464,6 +467,7 @@ impl App {
             dial: None,
             notes_dirty: false,
             fullscreen_hint: None,
+            alt_enter: cfg!(windows),
             font_errors: HashMap::new(),
             font_cache: HashMap::new(),
             paste: None,
@@ -1312,8 +1316,8 @@ impl eframe::App for App {
             self.step_login();
         }
         let modal = self.windows.blocks_typing();
-        // Full screen works everywhere; no machine uses F11.
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F11)) {
+        // Full screen works everywhere, whatever window is open.
+        if self.fullscreen_key(ctx) {
             self.toggle_fullscreen(ctx);
         }
         // Esc closes the find bar, and goes no further: egui takes the

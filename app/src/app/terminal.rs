@@ -149,7 +149,38 @@ impl App {
         }
     }
 
-    /// F11: full screen on or off. The menu and status bars hide while
+    /// Was a full screen key pressed: F11 (no machine uses it), or
+    /// Alt+Enter on Windows (TERM-27)? Takes the key's events, so neither
+    /// the board nor a focused button sees it; a held key counts once.
+    pub(super) fn fullscreen_key(&self, ctx: &egui::Context) -> bool {
+        let mut toggles = false;
+        ctx.input_mut(|i| {
+            i.events.retain(|e| {
+                let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    repeat,
+                    modifiers,
+                    ..
+                } = e
+                else {
+                    return true;
+                };
+                let ours = match key {
+                    egui::Key::F11 => modifiers.is_none(),
+                    egui::Key::Enter => {
+                        self.alt_enter && modifiers.matches_exact(egui::Modifiers::ALT)
+                    }
+                    _ => false,
+                };
+                toggles |= ours && !repeat;
+                !ours
+            });
+        });
+        toggles
+    }
+
+    /// Full screen on or off. The menu and status bars hide while
     /// it's on.
     pub(super) fn toggle_fullscreen(&mut self, ctx: &egui::Context) {
         let full = is_fullscreen(ctx);

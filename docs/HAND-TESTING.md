@@ -185,8 +185,10 @@ You need: a Windows PC and the Windows zip from the next release.
       paste, Settings, choosing a ROM, a download. CI only checks that it
       starts. (SET-09, v1.0.2)
 - [ ] **19.** **F11**: the bars hide, typing still goes to the board, F11
-      brings them back. Try it on an X11 desktop too if you have one.
-      (TERM-21, #30, v1.4.0)
+      brings them back; then the same with **Alt+Enter** (Windows only).
+      Try F11 on an X11 desktop too if you have one. Both pass in Wine,
+      whose window handling isn't Windows' own. (TERM-21, #30, v1.4.0;
+      TERM-27, #58, unreleased)
 - [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
       (CONN-06, #11, v1.0.3)
 - [ ] **21.** Window size: resize the window, quit, start again: it opens

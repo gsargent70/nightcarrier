@@ -133,7 +133,10 @@ impl App {
                     ui.separator();
                     let full = super::is_fullscreen(ctx);
                     if ui
-                        .add(egui::Button::selectable(full, "Full screen").shortcut_text("F11"))
+                        .add(egui::Button::selectable(full, "Full screen").shortcut_text(
+                            // As Windows' own programs list them (TERM-27).
+                            if self.alt_enter { "F11, Alt+Enter" } else { "F11" },
+                        ))
                         .clicked()
                     {
                         self.toggle_fullscreen(ctx);

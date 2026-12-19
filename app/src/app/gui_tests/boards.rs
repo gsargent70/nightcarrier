@@ -327,6 +327,55 @@ fn f11_hides_the_bars_and_keeps_typing() {
     }
 }
 
+/// Alt+Enter is a full screen key on Windows (TERM-27): it toggles once
+/// however long it's held, and the board gets no Enter. Elsewhere it does
+/// nothing, and a plain Enter always reaches the board.
+#[test]
+fn alt_enter_is_full_screen_on_windows_only() {
+    let asks = |h: &egui_kittest::Harness<'static, crate::app::App>| {
+        super::support::viewport_commands(h)
+            .iter()
+            .filter(|c| matches!(c, egui::ViewportCommand::Fullscreen(_)))
+            .count()
+    };
+    for windows in [true, false] {
+        let s = Scratch::new("alt-enter");
+        let board = FakeBoard::start(Behaviour::Answer(b"HELLO".to_vec()));
+        let mut config = s.config();
+        config.address_book = vec![board.entry("Test board", "ansi")];
+        s.save(&config);
+        let mut h = app(&s.config_path());
+        assert_eq!(h.state().alt_enter, cfg!(windows));
+        h.state_mut().alt_enter = windows;
+        call(&mut h, "Test board", "HELLO");
+
+        let enter = |repeat| egui::Event::Key {
+            key: Key::Enter,
+            physical_key: Some(Key::Enter),
+            pressed: true,
+            repeat,
+            modifiers: egui::Modifiers::ALT,
+        };
+        h.input_mut().modifiers = egui::Modifiers::ALT;
+        h.input_mut().events.push(enter(false));
+        h.step();
+        assert_eq!(asks(&h), usize::from(windows), "first press");
+        for _ in 0..3 {
+            h.input_mut().events.push(enter(true));
+            h.step();
+            assert_eq!(asks(&h), 0, "held");
+        }
+        h.input_mut().modifiers = egui::Modifiers::NONE;
+        super::support::idle(&mut h, 0.2);
+        assert!(board.received().is_empty(), "Alt+Enter stays here");
+
+        h.key_press(Key::Enter);
+        wait_for(&mut h, 2.0, "Enter at the board", |_| {
+            board.received() == b"\r"
+        });
+    }
+}
+
 /// When no board answers, the queue says so in the status bar and, in the
 /// background, in a notification, as it does for an answer.
 #[test]

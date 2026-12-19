@@ -747,7 +747,7 @@ menu or Settings), for small screens on large monitors.
 the terminal and hides the menu and status bars (the status bar comes back
 while a transfer or dial queue is running). The keyboard shortcuts still
 work, so Alt+D opens the address book and Alt+H hangs up. F11 again leaves
-full screen. A larger **Scale** makes the most of it.
+full screen. On Windows, **Alt+Enter** does the same as F11. A larger **Scale** makes the most of it.
 
 **Cursor**: the cursor blinks unless you untick **Blinking**. It stays
 visible while text arrives or you type, and starts blinking again
