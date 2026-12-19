@@ -17,8 +17,8 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 /// What the device's thread reports.
 enum News {
-    /// It took samples; `true` when the mixer has run dry.
-    Took(bool),
+    /// It took samples, and when; `true` when the mixer has run dry.
+    Took(bool, Instant),
     Failed(String),
 }
 
@@ -83,9 +83,9 @@ fn wait(news: &Receiver<News>, tail: Duration) -> Result<(), String> {
     let mut dry: Option<Instant> = None;
     loop {
         match news.recv_timeout(PATIENCE) {
-            Ok(News::Took(false)) => dry = None,
-            Ok(News::Took(true)) => {
-                if dry.get_or_insert_with(Instant::now).elapsed() >= tail {
+            Ok(News::Took(false, _)) => dry = None,
+            Ok(News::Took(true, at)) => {
+                if at.duration_since(*dry.get_or_insert(at)) >= tail {
                     return Ok(());
                 }
             }
@@ -116,7 +116,7 @@ fn fill<T: SizedSample + FromSample<f32>>(
     for (frame, v) in out.chunks_mut(channels).zip(pcm.iter().chain([&0.0])) {
         frame.fill(T::from_sample(*v));
     }
-    let _ = tell.send(News::Took(dry));
+    let _ = tell.send(News::Took(dry, Instant::now()));
 }
 
 #[cfg(test)]
@@ -128,26 +128,17 @@ mod tests {
     #[test]
     fn a_late_sound_keeps_the_device_open() {
         let (tell, news) = channel();
-        let tail = Duration::from_millis(50);
-        let device = std::thread::spawn(move || {
-            let mut sent = 0;
-            let mut took = |dry| {
-                std::thread::sleep(Duration::from_millis(20));
-                sent += 1;
-                tell.send(News::Took(dry)).is_ok().then_some(sent)
-            };
-            // Dry for a moment, a late sound, then dry for good.
-            for dry in [false, true, true, false, false] {
-                took(dry);
-            }
-            let mut last = 5;
-            while let Some(n) = took(true) {
-                last = n;
-            }
-            last
-        });
-        assert_eq!(wait(&news, tail), Ok(()));
-        drop(news);
-        assert!(device.join().unwrap() > 6, "closed before the sound ended");
+        let start = Instant::now();
+        // A buffer every 20 ms: dry for a moment, a late sound, then dry
+        // for good. The times are made up, so a slow machine can't matter.
+        let mut dry = vec![false, true, true, false, false];
+        dry.resize(11, true);
+        for (n, dry) in (0u32..).zip(dry) {
+            let at = start + Duration::from_millis(20) * n;
+            tell.send(News::Took(dry, at)).unwrap();
+        }
+        assert_eq!(wait(&news, Duration::from_millis(50)), Ok(()));
+        // Dry from 100 ms on, so it closes at 160 and leaves 180 and 200.
+        assert_eq!(news.try_iter().count(), 2, "closed at the wrong time");
     }
 }
