@@ -771,12 +771,17 @@ and others through the desktop portal) as it changes, and on the Mac
 **Reduce** here: NightCarrier can't read Windows' own setting yet.
 
 **Sound**: the **Volume** of everything NightCarrier plays (**Test** beeps
-at that volume; 0% is silent), whether the bell beeps, and whether the
-tunes some PC boards and door games send (ANSI music) are played. Many
-bells in a row give one beep. A tune plays while you carry on reading and
-typing; **♪ Stop music** in the status bar ends it, and so does hanging up.
-Turned off, the tunes' codes still don't clutter the screen. If sound can't be played, the reason shows here and
-everything else carries on.
+at that volume; 0% is silent). If sound can't be played, the reason shows
+here and everything else carries on.
+
+- **Beep when the board rings it**: many bells in a row give one beep.
+- **Play the tunes boards send**: ANSI music, from some PC boards and door
+  games. A tune plays while you carry on reading and typing; **♪ Stop
+  music** in the status bar ends it, and so does hanging up. Turned off,
+  the tunes' codes still don't clutter the screen.
+- **Sound like a modem** (off to start with): a dial tone, the number,
+  ringing and a handshake while a board is called, or a busy signal if it
+  can't be reached. The call doesn't wait for them.
 
 **Session logs**: turn on **Save everything each board sends to a file** to
 keep a log of every session. Each log is named after the board and the time

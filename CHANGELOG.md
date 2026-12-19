@@ -8,6 +8,9 @@ All notable changes to NightCarrier. Versions follow
 - **ANSI music:** the tunes some PC boards and door games send now play,
   instead of showing as letters on the screen. **♪ Stop music** in the
   status bar ends a tune, and Settings → Sound can turn them off.
+- **Modem sounds:** Settings → Sound → **Sound like a modem** gives
+  calls a dial tone, ringing and a handshake, or a busy signal. Off until
+  you turn it on, and the call never waits for it.
 - **The bell beeps:** when a board rings the bell, you hear a short beep
   as well as seeing the flash. Settings has a new **Sound** section with
   the volume and a switch for the beep. If you had turned the bell off,

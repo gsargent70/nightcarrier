@@ -34,6 +34,7 @@ mod gui_tests;
 mod import;
 mod login;
 mod menus;
+mod modem;
 mod notes;
 mod palette;
 mod preview_offer;
@@ -328,6 +329,8 @@ pub struct App {
     beeped: Option<Instant>,
     /// Plays sounds (TERM-28).
     audio: crate::audio::Audio,
+    /// How far the modem sounds of a call have got (CONN-14).
+    dialling: modem::Dialling,
     /// Where the board's tune stands (MACH-21).
     tune: Tune,
     /// Received text held back because it may be a tune: how much, and
@@ -498,6 +501,7 @@ impl App {
             bell_flash_until: None,
             beeped: None,
             audio,
+            dialling: Default::default(),
             tune: Tune::default(),
             held: (0, Instant::now()),
             bells: 0,
@@ -648,6 +652,7 @@ impl App {
         } else {
             Connection::open(entry.address.clone(), entry.port, timeout, wake)
         };
+        self.dial_sounds(&entry);
         self.status = format!("Connecting to {}… (Alt+H to cancel)", entry.target());
         self.watcher = Watcher::default();
         self.login = login::AutoLogin::for_entry(&entry, ctx);
@@ -734,6 +739,7 @@ impl App {
         self.windows.prompt = None;
         self.login = None;
         self.stop_music();
+        self.stop_modem();
         if let Some(mut s) = self.session.take() {
             s.conn.close();
             self.count_call_time(&s);
@@ -1019,6 +1025,7 @@ impl App {
         } else {
             // A goodbye tune plays on after the board hangs up.
             self.stop_music();
+            self.stop_modem();
             if queue {
                 self.status = "Dial queue stopped.".into();
             }
@@ -1364,6 +1371,7 @@ impl eframe::App for App {
             self.ring_bell(ctx);
         }
         self.play_music();
+        self.step_modem(ctx);
         self.show_held(ctx);
         self.track_window(ctx);
         // Quitting during a call: count its time so far (BOOK-18).

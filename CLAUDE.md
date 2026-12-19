@@ -154,6 +154,7 @@ first machine profile. Private notes that must stay out of the repo are in
   `music.rs` reads ANSI music's notes (MACH-21); `crates/ansi` finds the
   tunes in the text, and holds back text that may be one after `CSI M`
   (`Machine::held`, `show_held`).
+  `modem.rs` is a call's tones (CONN-14); `app/modem.rs` follows the call.
   Tests and test-control runs make no sound: `Audio::played` lists what
   would have played. `cargo test -p nightcarrier the_real_device --
   --ignored` tries the real device, silently.

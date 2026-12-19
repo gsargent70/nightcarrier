@@ -131,6 +131,17 @@ impl App {
             }
         }
         ui.end_row();
+        ui.label("Calls");
+        let modem = ui
+            .checkbox(&mut self.config.modem_sounds, "Sound like a modem")
+            .on_hover_text("A dial tone, ringing and a handshake while connecting");
+        if modem.changed() {
+            changed = true;
+            if !self.config.modem_sounds {
+                self.stop_modem();
+            }
+        }
+        ui.end_row();
         if let Some(why) = self.audio.problem() {
             ui.label("");
             ui.weak(format!("No sound just now: {why}."));
@@ -655,6 +666,7 @@ impl App {
         self.config.motion = d.motion;
         self.config.bell_sound = d.bell_sound;
         self.config.ansi_music = d.ansi_music;
+        self.config.modem_sounds = d.modem_sounds;
         self.config.sound_volume = d.sound_volume;
         self.audio.set_volume(d.sound_volume);
         self.config.log_sessions = d.log_sessions;

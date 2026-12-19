@@ -182,6 +182,10 @@ You need: your speakers or headphones.
       music** ends it. The notes' pitch and timing are measured in the
       tests; whether it sounds right needs ears. (MACH-21, #60,
       unreleased)
+- [ ] **42.** Settings > Sound > **Sound like a modem**, then call a
+      board, and one that's down: the dialling, handshake and busy signal
+      sound right to someone who remembers them, and aren't too loud.
+      (CONN-14, #61, unreleased)
 
 ### At this PC: the Flatpak
 

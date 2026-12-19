@@ -310,6 +310,77 @@ fn ansi_music_plays_until_stopped() {
     assert!(!playing(&h));
 }
 
+/// Modem sounds (CONN-14): off to start with; turned on, a call dials
+/// and then shakes hands, or is busy, or rings until it's given up.
+#[test]
+fn a_call_sounds_like_a_modem_when_asked() {
+    use nightcarrier_sound::{Channel, modem};
+    let (s, board, mut config) = board_with("ansi", b"Ready.");
+    let mut refused = config.address_book[0].clone();
+    refused.name = "Refused".into();
+    refused.port = FakeBoard::closed_port();
+    // An SSH board that answers but never says hello: it just rings.
+    let silent = FakeBoard::start(Behaviour::Answer(Vec::new()));
+    let mut ssh = silent.entry("Silent", "ansi");
+    ssh.set_protocol(nightcarrier_book::Protocol::Ssh);
+    let number = |e: &nightcarrier_book::Entry| modem::dial(&modem::number(&e.address, e.port));
+    let dials = [
+        number(&config.address_book[0]),
+        number(&refused),
+        number(&ssh),
+    ];
+    config.address_book.extend([refused, ssh]);
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let heard = |h: &mut Harness<'static, App>| {
+        let all = std::mem::take(&mut h.state_mut().audio.played);
+        all.into_iter()
+            .map(|(channel, steps)| {
+                assert_eq!(channel, Channel::Modem);
+                steps
+            })
+            .collect::<Vec<_>>()
+    };
+    call(&mut h, "Test board", "Ready.");
+    assert!(heard(&mut h).is_empty(), "silent unless asked");
+
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    h.get_by_label("Sound like a modem").scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "Sound like a modem");
+    h.state_mut().windows.show_settings = false;
+    let boards = h.state().config.address_book.clone();
+    let connect = |h: &mut Harness<'static, App>, i: usize| {
+        let ctx = h.ctx.clone();
+        h.state_mut().connect(&ctx, boards[i].clone());
+    };
+
+    // Through at once: the number, then the handshake after it.
+    connect(&mut h, 0);
+    wait_for(&mut h, 3.0, "the board", |h| h.state().is_connected());
+    h.run_steps(2);
+    assert_eq!(heard(&mut h), [dials[0].clone(), modem::handshake()]);
+    let both = nightcarrier_sound::length(&dials[0]) + 1.0;
+    assert!(h.state().audio.left(Channel::Modem) > both);
+    h.state_mut().hang_up();
+    assert!(!h.state().audio.playing(Channel::Modem));
+
+    connect(&mut h, 1);
+    wait_for(&mut h, 3.0, "no answer", |h| h.state().session.is_none());
+    h.run_steps(2);
+    assert_eq!(heard(&mut h), [dials[1].clone(), modem::busy()]);
+
+    connect(&mut h, 2);
+    idle(&mut h, 3.0);
+    assert_eq!(heard(&mut h), [dials[2].clone(), modem::ring()]);
+    h.state_mut().hang_up();
+    h.run_steps(3);
+    assert!(!h.state().audio.playing(Channel::Modem));
+    assert!(heard(&mut h).is_empty(), "given up: no busy signal");
+    drop(board);
+}
+
 /// `CSI M` with no tune after it still deletes its line, soon.
 #[test]
 fn a_delete_line_waits_only_a_moment() {

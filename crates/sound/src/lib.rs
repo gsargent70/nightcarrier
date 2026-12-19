@@ -4,6 +4,7 @@
 //! turns the steps waiting on its [`Channel`]s into samples at whatever
 //! rate the device wants. The app's `audio` module plays them.
 
+pub mod modem;
 pub mod music;
 
 use std::collections::VecDeque;
@@ -67,10 +68,11 @@ pub fn bell() -> Vec<Step> {
 pub enum Channel {
     Bell,
     Music,
+    Modem,
 }
 
 /// How many [`Channel`]s there are.
-pub const CHANNELS: usize = 2;
+pub const CHANNELS: usize = 3;
 
 /// The steps of one channel being played.
 #[derive(Debug)]

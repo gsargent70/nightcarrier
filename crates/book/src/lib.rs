@@ -663,6 +663,10 @@ pub struct Config {
     /// Play the tunes boards send (ANSI music, MACH-21).
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub ansi_music: bool,
+    /// A modem's dial tone, ringing and handshake while connecting
+    /// (CONN-14).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub modem_sounds: bool,
     /// How loud NightCarrier's sounds are, 0 to 100 (TERM-28).
     #[serde(
         default = "sound_volume_default",
@@ -892,6 +896,7 @@ impl Default for Config {
             bell: bell_default(),
             bell_sound: true,
             ansi_music: true,
+            modem_sounds: false,
             sound_volume: sound_volume_default(),
             motion: motion_default(),
             log_sessions: false,
@@ -1499,6 +1504,7 @@ mod tests {
         assert!(c.cursor_blink);
         assert_eq!(c.bell, "flash");
         // An older file gets the beep (TERM-28), and isn't changed by it.
+        assert!(!c.modem_sounds);
         assert!(c.bell_sound && c.ansi_music && c.sound_volume == 50);
         assert!(c.window_size.is_none() && !c.window_maximized && !c.log_sessions);
         let json = serde_json::to_string(&c).unwrap();
@@ -1506,6 +1512,7 @@ mod tests {
         assert!(
             !json.contains("bellSound")
                 && !json.contains("ansiMusic")
+                && !json.contains("modemSounds")
                 && !json.contains("soundVolume")
         );
         let mut c = c;
@@ -1515,6 +1522,7 @@ mod tests {
         c.bell = "off".into();
         c.bell_sound = false;
         c.ansi_music = false;
+        c.modem_sounds = true;
         c.sound_volume = 0;
         c.log_sessions = true;
         c.log_dir = Some("/logs".into());
