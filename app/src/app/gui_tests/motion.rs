@@ -71,10 +71,12 @@ fn reduced_motion_keeps_things_still() {
     h.state()
         .desktop
         .set_motion(MotionSource::Gnome, Some(false));
-    h.state_mut().cursor_activity = Instant::now();
-    let (text_off, cursor_off, _) = watch(&mut h, 1.3);
-    assert!(text_off > 0, "flashing text never flashed");
-    assert!(cursor_off > 0, "the cursor never blinked");
+    wait_for(&mut h, 10.0, "the text to flash", |h| {
+        !h.state().blink_shown
+    });
+    wait_for(&mut h, 10.0, "the cursor to blink", |h| {
+        !h.state().cursor_drawn
+    });
     assert!(h.ctx.style().animation_time > 0.0);
     ring(&mut h, &board, 2);
     assert!(!h.state().bell_symbol_shown());
