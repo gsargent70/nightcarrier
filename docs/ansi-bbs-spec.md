@@ -94,7 +94,8 @@ From SyncTERM's published CTerm manual. Not on the Amiga flavour.
 - Only without parameters: `ESC [ 1 M` always deletes a line.
 - The notes are made of `A`–`G L M N O P S T`, digits and `. - + # < >`
   and spaces, at most 4096 of them. Any other byte means it isn't music:
-  it's dropped, and the byte is obeyed as usual.
+  it's dropped, and the byte is obeyed as usual. So is a tune that stops
+  for half a second before its `$0E`.
 - After `ESC [ M`, text of only those characters is held back until a
   `$0E` makes it a tune. Another byte, or half a second without one, makes
   it a delete line, and the text is shown.

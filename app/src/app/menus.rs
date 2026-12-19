@@ -391,7 +391,8 @@ impl App {
                             .on_hover_text("The board rang the bell");
                         ui.separator();
                     }
-                    // A tune from the board (MACH-21): always there to stop.
+                    // A tune from the board (MACH-21): first too, so
+                    // there is always a way to stop it.
                     if self.audio.playing(Channel::Music) {
                         if ui
                             .button("♪ Stop music")

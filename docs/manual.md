@@ -774,10 +774,11 @@ and others through the desktop portal) as it changes, and on the Mac
 at that volume; 0% is silent). If sound can't be played, the reason shows
 here and everything else carries on.
 
-- **Beep when the board rings it**: many bells in a row give one beep.
+- **Beep when the board rings it**: bells close together give one beep.
 - **Play the tunes boards send**: ANSI music, from some PC boards and door
   games. A tune plays while you carry on reading and typing; **♪ Stop
-  music** in the status bar ends it, and so does hanging up. Turned off,
+  music** in the status bar ends it (in full screen, press F11 first),
+  and so does hanging up. Turned off,
   the tunes' codes still don't clutter the screen.
 - **Sound like a modem** (off to start with): a dial tone, the number,
   ringing and a handshake while a board is called, or a busy signal if it

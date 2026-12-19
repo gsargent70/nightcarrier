@@ -310,31 +310,33 @@ impl Interpreter {
             }
         } else {
             self.show_held(s);
-            self.string.clear();
-            self.state = State::Ground;
             self.byte(b, s);
         }
     }
 
-    /// Bytes held back because they may be a tune after `CSI M`, which is
-    /// also "delete line" (and that itself).
+    /// Bytes of a music string that hasn't ended yet (and its introducer).
+    /// After `CSI M`, which is also "delete line", they may not be one.
     pub fn held(&self) -> usize {
-        if self.state == State::Music(b'M') {
+        if matches!(self.state, State::Music(_)) {
             1 + self.string.len()
         } else {
             0
         }
     }
 
-    /// It wasn't a tune: delete the line, and show the text after it.
+    /// It wasn't a tune. After `CSI M`, delete the line and show the text
+    /// held; the other introducers only mean music, so there it's dropped.
     pub fn show_held(&mut self, s: &mut Screen) {
-        if self.held() == 0 {
+        let State::Music(kind) = self.state else {
             return;
-        }
+        };
         self.state = State::Ground;
-        self.delete_lines(1, s);
-        for b in std::mem::take(&mut self.string) {
-            self.ground(b, s);
+        let text = std::mem::take(&mut self.string);
+        if kind == b'M' {
+            self.delete_lines(1, s);
+            for b in text {
+                self.ground(b, s);
+            }
         }
     }
 
@@ -1061,6 +1063,19 @@ mod tests {
         assert_eq!(text(&s, 0), "C");
         // A flood of tunes is cut short.
         assert_eq!(tunes(&b"\x1b[|C\x0e".repeat(500)).len(), MAX_TUNES);
+    }
+
+    /// A tune that never ends doesn't swallow what comes later.
+    #[test]
+    fn an_unfinished_tune_is_given_up() {
+        for intro in ["|", "N"] {
+            let (mut i, mut s) = run(format!("a\x1b[{intro}CDE").as_bytes());
+            assert_eq!(i.held(), 4);
+            i.show_held(&mut s);
+            assert_eq!((i.held(), text(&s, 0).as_str()), (0, "a"));
+            i.feed(b"BAD", &mut s);
+            assert_eq!(text(&s, 0), "aBAD");
+        }
     }
 
     /// CTerm's choice of introducers; the Amiga has none.

@@ -243,7 +243,8 @@ pub trait Machine: Send {
         0
     }
 
-    /// Show the text [`Machine::held`] counts: it wasn't a tune.
+    /// Show the text [`Machine::held`] counts, or drop it if it can only
+    /// have been a broken tune.
     fn show_held(&mut self, _screen: &mut Screen) {}
 
     /// Bitmap font for rendering, if one is available.

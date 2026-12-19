@@ -51,10 +51,20 @@ const fn bytes(ms: u32) -> u32 {
 pub fn play(shared: &Arc<Shared>) -> Result<(), String> {
     let path = socket(|name| std::env::var(name).ok())
         .ok_or("no sound server found (PipeWire or PulseAudio)")?;
-    let cookie = pulseaudio::cookie_path_from_env()
-        .and_then(|p| std::fs::read(p).ok())
-        .unwrap_or_default();
-    play_to(&path, cookie, shared)
+    let file = pulseaudio::cookie_path_from_env().and_then(|p| std::fs::read(p).ok());
+    play_to(&path, cookie(file), shared)
+}
+
+/// The length of the cookie that signs a program in.
+const COOKIE: usize = 256;
+
+/// What to sign in with: the cookie file's bytes, or zeros without one (a
+/// Flatpak can't see it, and PipeWire alone never makes it). Servers on
+/// this computer let their own user in whatever the cookie says, but
+/// refuse one of another length.
+fn cookie(file: Option<Vec<u8>>) -> Vec<u8> {
+    file.filter(|c| c.len() == COOKIE)
+        .unwrap_or_else(|| vec![0; COOKIE])
 }
 
 /// Where the sound server listens.
@@ -254,7 +264,11 @@ mod tests {
                         pa::write_error(w, seq, &pa::PulseError::AccessDenied).unwrap();
                     }
                     Command::Auth(a) => {
-                        assert_eq!(a.cookie, b"cookie");
+                        // As PipeWire does, whatever is in the cookie.
+                        if a.cookie.len() != COOKIE {
+                            pa::write_error(w, seq, &pa::PulseError::Invalid).unwrap();
+                            continue;
+                        }
                         let reply = pa::AuthReply {
                             version: v,
                             ..Default::default()
@@ -309,7 +323,7 @@ mod tests {
 
     fn run(how: Server) -> (Result<(), String>, Vec<i16>) {
         let fake = serve(how);
-        let result = play_to(&fake.path, b"cookie".to_vec(), &shared());
+        let result = play_to(&fake.path, cookie(None), &shared());
         let _ = std::fs::remove_file(&fake.path);
         (result, fake.heard.join().unwrap())
     }
@@ -331,6 +345,25 @@ mod tests {
         assert!(after.iter().all(|s| *s == 0));
         let lingered = after.len() as f32 / RATE as f32;
         assert!((LINGER..LINGER + 0.2).contains(&lingered), "{lingered}");
+    }
+
+    /// Without a cookie file (in a Flatpak, or where nothing has made one)
+    /// the real server still lets us in. On demand, as CI has none.
+    #[test]
+    #[ignore = "needs a sound server"]
+    fn the_real_server_needs_no_cookie_file() {
+        let path = socket(|name| std::env::var(name).ok()).expect("a sound server");
+        let shared = shared();
+        lock(&shared.mixer).set_volume(0);
+        assert_eq!(play_to(&path, cookie(None), &shared), Ok(()));
+    }
+
+    #[test]
+    fn a_cookie_is_always_the_right_length() {
+        assert_eq!(cookie(Some(vec![7; COOKIE])), vec![7; COOKIE]);
+        for odd in [None, Some(Vec::new()), Some(vec![7; 3]), Some(vec![7; 999])] {
+            assert_eq!(cookie(odd), vec![0; COOKIE]);
+        }
     }
 
     #[test]

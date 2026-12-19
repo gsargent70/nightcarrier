@@ -2,8 +2,8 @@
 //! the mixer runs dry.
 
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
-use std::time::Duration;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample, StreamConfig};
@@ -74,12 +74,20 @@ fn run<T: SizedSample + FromSample<f32>>(
     stream
         .play()
         .map_err(|e| format!("the sound device: {e}"))?;
+    wait(&news, TAIL)
+}
+
+/// Wait until the mixer has been dry for `tail`. A sound that starts in
+/// that time plays on: the device is still taking samples.
+fn wait(news: &Receiver<News>, tail: Duration) -> Result<(), String> {
+    let mut dry: Option<Instant> = None;
     loop {
         match news.recv_timeout(PATIENCE) {
-            Ok(News::Took(false)) => {}
+            Ok(News::Took(false)) => dry = None,
             Ok(News::Took(true)) => {
-                std::thread::sleep(TAIL);
-                return Ok(());
+                if dry.get_or_insert_with(Instant::now).elapsed() >= tail {
+                    return Ok(());
+                }
             }
             Ok(News::Failed(why)) => return Err(why),
             Err(_) => return Err("the sound device stopped asking for sound".into()),
@@ -109,4 +117,37 @@ fn fill<T: SizedSample + FromSample<f32>>(
         frame.fill(T::from_sample(*v));
     }
     let _ = tell.send(News::Took(dry));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sound that starts while the device is about to close keeps it
+    /// open, so it isn't cut in two.
+    #[test]
+    fn a_late_sound_keeps_the_device_open() {
+        let (tell, news) = channel();
+        let tail = Duration::from_millis(50);
+        let device = std::thread::spawn(move || {
+            let mut sent = 0;
+            let mut took = |dry| {
+                std::thread::sleep(Duration::from_millis(20));
+                sent += 1;
+                tell.send(News::Took(dry)).is_ok().then_some(sent)
+            };
+            // Dry for a moment, a late sound, then dry for good.
+            for dry in [false, true, true, false, false] {
+                took(dry);
+            }
+            let mut last = 5;
+            while let Some(n) = took(true) {
+                last = n;
+            }
+            last
+        });
+        assert_eq!(wait(&news, tail), Ok(()));
+        drop(news);
+        assert!(device.join().unwrap() > 6, "closed before the sound ended");
+    }
 }

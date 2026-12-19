@@ -131,7 +131,7 @@ impl App {
             }
         }
         ui.end_row();
-        ui.label("Calls");
+        ui.label("Modem");
         let modem = ui
             .checkbox(&mut self.config.modem_sounds, "Sound like a modem")
             .on_hover_text("A dial tone, ringing and a handshake while connecting");
