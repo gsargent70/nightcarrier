@@ -4,7 +4,7 @@
 # packaging/aur/update.sh VERSION, then copy PKGBUILD and .SRCINFO to the AUR.
 
 pkgname=nightcarrier-bin
-pkgver=1.0.1
+pkgver=1.4.0
 pkgrel=1
 pkgdesc="Dial into today's retro BBSes like it's 1987: a terminal for Commodore, Atari 8-bit, ANSI / PC, Amiga and Viewdata boards (prebuilt)"
 arch=('x86_64')
@@ -18,7 +18,7 @@ provides=('nightcarrier')
 conflicts=('nightcarrier')
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/nightcarrier-$pkgver-x86_64-linux.tar.gz")
-sha256sums=('4d6c62461e6031e407f4a871c79476d5eb3546b188ae17a740167cbb46e8781f')
+sha256sums=('cd6dbd0c0b290f80ef799e35cde3fe9e7aeb1b40ce235108431a15bbc346115e')
 
 package() {
     cd "nightcarrier-$pkgver-x86_64-linux"
