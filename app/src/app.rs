@@ -38,6 +38,7 @@ mod modem;
 mod notes;
 mod palette;
 mod preview_offer;
+mod rescue;
 mod select;
 mod session_text;
 mod settings;
@@ -150,6 +151,8 @@ struct Windows {
     /// The last connection that failed before it was made, to explain
     /// and offer another try.
     failure: Option<Failure>,
+    /// The settings file had something wrong in it (SET-21).
+    rescue: Option<rescue::Rescue>,
     /// The dial queue's setup window, while open.
     dial_setup: Option<dial::DialSetup>,
     /// The board-notes window is open, and its notes have unsaved changes.
@@ -176,6 +179,7 @@ impl Windows {
             show_palette: _,
             session_text: _,
             failure,
+            rescue,
             dial_setup,
             show_notes: _,
             find: _,
@@ -189,6 +193,7 @@ impl Windows {
             || prompt.is_some()
             || dropped_file.is_some()
             || failure.is_some()
+            || rescue.is_some()
             || dial_setup.is_some()
     }
 }
@@ -409,10 +414,7 @@ impl App {
         config_path: Option<PathBuf>,
     ) -> Self {
         setup_context(&cc.egui_ctx);
-        let config = config_path
-            .as_deref()
-            .and_then(|p| Config::load(p).ok())
-            .unwrap_or_default();
+        let (config, config_path, rescue) = rescue::open(config_path);
         let audio = crate::audio::Audio::new(config.sound_volume);
         let machine_id = "c64".to_string();
         let (mut machine, font_info) =
@@ -423,7 +425,10 @@ impl App {
         let mut screen = machine.new_screen(config.fixed_screen);
         machine.feed(BANNER, &mut screen);
         let mut app = App {
-            windows: Windows::default(),
+            windows: Windows {
+                rescue,
+                ..Windows::default()
+            },
             portable: None,
             config,
             config_path,
@@ -1436,6 +1441,7 @@ impl eframe::App for App {
         self.prompt_window(ctx);
         self.drop_window(ctx);
         self.failure_window(ctx);
+        self.rescue_window(ctx);
         self.preview_offer_window(ctx);
         self.dial_window(ctx);
         self.notes_window(ctx);

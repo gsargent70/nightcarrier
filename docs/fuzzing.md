@@ -23,13 +23,15 @@ nightly). It isn't coverage-guided, so it makes up for that with structure:
 | `xmodem-rx`, `punter-rx`, `multi-rx`, `ymodem-rx`, `zmodem-rx` | Receivers, with time passing (timeouts, retries) and cancel |
 | `xmodem-tx`, `punter-tx`, `multi-tx`, `ymodem-tx`, `zmodem-tx` | Senders, fed what a receiver might answer |
 | `fonts` | PSF console fonts, Amiga font files and Kickstart ROMs, Atari and Commodore character ROMs |
-| `book` | `.ccgbbs` entries and NightCarrier's own config |
+| `book` | `.ccgbbs` entries, BBS lists and NightCarrier's own config |
 
 Besides not panicking, each run checks:
 - **Screens:** the cursor is inside the viewport, no row is wider than the
   screen, and the history is within its limit.
 - **Replies:** a machine answers at most 4 KiB per batch; Telnet's replies
   are in proportion to its input.
+- **Settings:** whatever is rescued from a damaged settings file saves
+  and reads back whole.
 - **Transfers:** nothing larger than `MAX_FILE` is kept, and ZMODEM file
   names have no `/`.
 

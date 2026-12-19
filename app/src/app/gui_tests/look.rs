@@ -187,6 +187,33 @@ fn larger_text_sizes_clip_nothing() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
+/// The notice about a settings file with many things wrong in it (SET-21)
+/// fits a small window at every text size, its buttons on the screen.
+#[test]
+fn the_settings_file_notice_fits() {
+    for (size, _) in crate::theme::TEXT_SIZES {
+        let s = Scratch::new("rescue-look");
+        let mut v = serde_json::to_value(s.config()).unwrap();
+        v["textSize"] = size.into();
+        for e in v["addressBook"].as_array_mut().unwrap() {
+            e["port"] = (-1).into();
+            e["name"] = "A board with quite a long name, as some of them have".into();
+        }
+        std::fs::write(s.config_path(), v.to_string()).unwrap();
+        let h = app_sized(&s.config_path(), egui::vec2(800.0, 600.0));
+        assert!(h.query_by_label("… and 2 more").is_some());
+        let found = window_problems(&h, "Settings file");
+        assert!(found.is_empty(), "text size {size}: {}", found.join("\n"));
+        for label in ["Close", "Open Folder"] {
+            let rect = h.get_by_label(label).rect();
+            assert!(
+                screen_rect(&h).contains_rect(rect),
+                "{size}: {label} {rect:?}"
+            );
+        }
+    }
+}
+
 /// A small window (800 × 600): Settings scrolls instead of running off
 /// the screen, and the address book still fits.
 #[test]

@@ -42,7 +42,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-62 | Follow Windows' own **Show animations** setting for reduced motion | From TERM-25. Reading it needs `SystemParametersInfoW`, an `unsafe` call the app forbids (`#![forbid(unsafe_code)]`); needs a safe crate that wraps it, or the user's OK for one small exception. Until then Windows users choose Reduce in Settings |
 | IDEA-63 | Character palette: a **display only** section for characters a board can show but no key sends (the Apple II's MouseText, inverse and flashing letters), for reference | From KEY-04 (2026-12-14). The palette offers what one byte sends; MouseText needs the board to switch modes, so it isn't there |
 | IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
-| IDEA-67 | Never lose the address book to a settings file that can't be read: read it one field at a time, and keep a copy before saving over it | From the v1.5 review. One hand-edited value out of range (a scale of 999) makes the whole file unreadable today; the app starts with the default book, and its next save replaces yours |
 
 ---
 
@@ -221,6 +220,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-18 | Code review (2026-12-13): the terminal view and keyboard moved out of `app.rs` (1,708 lines down to 1,370 with the update checker in); Transfer → Open Download Folder and Open buttons for the download and log folders; a batch download's notice says where the files went; the dial queue counts a started transfer as an answer and notifies when it gives up; a test that every character in the interface's text exists in its fonts (five "→" drew as boxes); the windows' state grouped so a new window must say whether it blocks typing; status, warning and error text readable in both themes (Light was 2:1) | M | Done v1.4.0 (#37) | Measured: 77 MB of ANSI fed in 0.27 s, Find over it 0.07 s, frames under 1 ms except the address book with 2,000 entries (5.8 ms; left alone, see the review report). |
 | SET-19 | Portable mode: an empty file named `portable` beside the program (or in the Linux release folder) keeps settings, the address book, logs and ROMs in a `data` folder beside it, for a USB stick; About says so | S | Done v1.4.0 (#52) | Was IDEA-53. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick. Download and Install leaves `portable` and `data` alone |
 | SET-20 | `nightcarrier --version` and `--help`, printed without opening a window; an unknown option or a second file is refused by name (exit code 2), and `--` ends the options | S | Done (unreleased, #57) | Was IDEA-66. `app/src/cli.rs`. A Windows release build has no console, so there the text is a message box. The release check runs `--version` on each Linux with no display |
+| SET-21 | A settings file with a mistake in it never costs the address book: everything readable is used, a window names the rest, and the file is kept as `config-kept-DATE.json` before anything is saved over it | S | Done (unreleased, #66) | Was IDEA-67, from the v1.5 review. `crates/book/src/rescue.rs`. A board whose `ssh`, `tls` or `telnet` can't be read is left out (never called without its encryption), and login steps are kept whole or not at all. If the file can't be copied, nothing is saved that time |
 
 ## 9. Test tools (TEST)
 
@@ -273,7 +273,8 @@ items inside a wave can come in any order.
    Alt+Enter on Windows), then one audio library (it must not stop the app
    starting on a system without sound) with TERM-28 (was IDEA-30: a bell
    you hear), MACH-21 (ANSI music) and CONN-14 (was IDEA-56: optional
-   modem sounds). **Decided 2026-12-19:** the beep and ANSI music are on
+   modem sounds), and SET-21 (was IDEA-67: a mistake in the settings file
+   no longer costs the address book). **Decided 2026-12-19:** the beep and ANSI music are on
    after updating, modem sounds off.
 5. **v1.6, more transfers and offline mail:** IDEA-36 (Kermit, checked
    against gkermit), IDEA-37 (QWK mail reader and replies), IDEA-48 (open

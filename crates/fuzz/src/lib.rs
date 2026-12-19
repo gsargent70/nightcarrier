@@ -586,6 +586,7 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
         "book" => vec![
             br#"{"addressBookEntry":"1","name":"X","description":"","address":"h","port":23,"background":0,"foreground":15,"echo":false,"columns":40,"screenshot":"AAEC"}"#.to_vec(),
             br#"{"addressBook":[{"name":"A","address":"b","port":6400}]}"#.to_vec(),
+            br#"{"scale":999,"macros":["a",1],"scales":{"c64":3,"x":-1},"windowSize":[1,null],"addressBook":[{"name":"A","address":"b","port":1,"tls":"on"},{"name":"B","address":"b","port":2,"echo":7,"loginSteps":[{"wait":1,"send":"p"}]}]}"#.to_vec(),
             br#"{"addressBookEntry":"1","name":"W","address":"wss://[::1]:11235/t","port":443,"telnet":true,"tls":true}"#.to_vec(),
             br#"{"nightcarrierAddressBook":1,"entries":[{"name":"A","address":"b","port":23,"machine":"apple2","ssh":true},{"name":"B","address":"B ","port":23}]}"#.to_vec(),
             b"\tPort =23\r\n\tConnectionType =Telnet\r\n[Board]\r\n\tAddress =h\r\n\tScreenMode =C64\r\n[B2]\nAddress=x\nPort=99999\nConnectionType=SSH\n".to_vec(),
@@ -667,7 +668,13 @@ fn book(data: &[u8]) {
         let _ = nightcarrier_book::file::add_entries(&mut book, entries).describe();
         let _ = nightcarrier_book::file::read_entries(&again);
     }
-    let _ = serde_json::from_str::<nightcarrier_book::Config>(&text);
+    // Whatever was rescued from a damaged settings file reads back whole.
+    let (config, trouble) = nightcarrier_book::Config::rescue(data);
+    let saved = serde_json::to_vec(&config).unwrap();
+    assert_eq!(nightcarrier_book::Config::rescue(&saved), (config, None));
+    if let Some(nightcarrier_book::rescue::Trouble::Lost(names)) = trouble {
+        assert!(!names.is_empty());
+    }
     let guide = nightcarrier_book::guide::parse_full(&text);
     for g in &guide {
         let _ = g.machine();

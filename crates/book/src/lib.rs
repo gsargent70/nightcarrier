@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 pub mod file;
 pub mod guide;
 pub mod lists;
+pub mod rescue;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -1064,7 +1065,8 @@ impl Config {
         Some(nightcarrier_core::paths::config_dir()?.join("config.json"))
     }
 
-    /// Load from `path`; a missing file yields the defaults.
+    /// Load from `path`; a missing file yields the defaults. One wrong value
+    /// is an error: the app reads its settings with [`Config::open`].
     pub fn load(path: &Path) -> io::Result<Config> {
         match std::fs::read_to_string(path) {
             Ok(s) => serde_json::from_str(&s).map_err(io::Error::other),

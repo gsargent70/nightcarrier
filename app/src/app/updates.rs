@@ -231,9 +231,10 @@ impl App {
     }
 
     /// The question on the first run: check for updates by itself or not.
-    /// It waits while a call or transfer is running.
+    /// It waits while a call or transfer is running, or while there is
+    /// something to say about the settings file.
     pub(super) fn update_question(&mut self, ctx: &egui::Context) {
-        if !self.updates.ask_now || self.busy_for_updates() {
+        if !self.updates.ask_now || self.busy_for_updates() || self.windows.rescue.is_some() {
             return;
         }
         let mut answer = None;

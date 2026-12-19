@@ -13,6 +13,7 @@ mod keys;
 mod look;
 mod motion;
 mod palette;
+mod rescue;
 mod screens;
 mod session_text;
 mod speech;

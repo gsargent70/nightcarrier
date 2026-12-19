@@ -813,6 +813,18 @@ Everything is stored in
 `$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`),
 or on Windows in `%APPDATA%\NightCarrier\config.json`.
 
+**If something is wrong in that file** (after editing it by hand, say),
+NightCarrier uses everything it can read, and a window at the start names
+what it left out or put back to normal. Your file is kept beside it as
+`config-kept-` with the date and time, so nothing is lost. A mistake in the
+file's punctuation, such as a missing comma, means none of it can be read;
+the window then says which line to look at. To use a kept file again, close
+NightCarrier, correct it and rename it to `config.json`. Two things are left
+out rather than guessed: a board whose way of connecting (`ssh`, `tls` or
+`telnet`) can't be read, so it's never called without its encryption, and a
+board's auto-login steps when one of them is wrong, so a password is never
+sent at the wrong moment.
+
 **Portable copy:** to carry NightCarrier on a USB stick, unpack the
 Windows zip (or the Linux release; not the Mac app) onto it and make an empty file named
 `portable` (no extension) beside `nightcarrier.exe` (in the Linux release,

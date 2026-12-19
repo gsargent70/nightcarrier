@@ -181,6 +181,8 @@ first machine profile. Private notes that must stay out of the repo are in
   `app/transfer.rs` the file transfers, `app/files.rs` the file dialogs,
   `app/menus.rs` the menu and status bars, `app/book.rs` and
   `app/settings.rs` their windows, `app/failure.rs` the failed-call notice,
+  `app/rescue.rs` the notice about a settings file with a mistake in it
+  (`crates/book/src/rescue.rs` reads one),
   `app/dial.rs` the dial queue (a pure state machine plus its window) and
   `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP,
   Telnet over TLS via `tls.rs` (CONN-12: rustls with *ring*, a

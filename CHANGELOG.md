@@ -15,6 +15,10 @@ All notable changes to NightCarrier. Versions follow
   as well as seeing the flash. Settings has a new **Sound** section with
   the volume and a switch for the beep. If you had turned the bell off,
   it stays off.
+- **A mistake in the settings file no longer costs your address book:**
+  NightCarrier used to start afresh if one value in `config.json` was
+  wrong, and then save over it. Now it uses everything it can read, tells
+  you what it couldn't, and keeps your file beside the new one.
 - **Windows:** Alt+Enter switches full screen on and off, as F11 does.
 - **Command line:** `nightcarrier --version` and `nightcarrier --help`
   print and end without opening a window, and a mistyped option is

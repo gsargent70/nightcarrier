@@ -48,8 +48,8 @@ fn main() -> eframe::Result {
         cli::Action::Refuse(text) => std::process::exit(cli::say(&text, true)),
     };
     // The window opens at the size it had last time (TERM-13).
-    let saved = nightcarrier_book::Config::default_path()
-        .and_then(|p| nightcarrier_book::Config::load(&p).ok());
+    let saved =
+        nightcarrier_book::Config::default_path().map(|p| nightcarrier_book::Config::open(&p).0);
     let (size, maximized) = saved.map_or((None, false), |c| {
         (c.window_size, cfg!(windows) && c.window_maximized)
     });
