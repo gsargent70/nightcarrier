@@ -44,6 +44,8 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-62 | Follow Windows' own **Show animations** setting for reduced motion | From TERM-25. Reading it needs `SystemParametersInfoW`, an `unsafe` call the app forbids (`#![forbid(unsafe_code)]`); needs a safe crate that wraps it, or the user's OK for one small exception. Until then Windows users choose Reduce in Settings |
 | IDEA-63 | Character palette: a **display only** section for characters a board can show but no key sends (the Apple II's MouseText, inverse and flashing letters), for reference | From KEY-04 (2026-12-14). The palette offers what one byte sends; MouseText needs the board to switch modes, so it isn't there |
 | IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
+| IDEA-65 | **Alt+Enter** toggles full screen on Windows, as F11 does | From the 1.4.0 release (2026-12-19). The usual Windows shortcut; only F11 works today. Check under Wine that it isn't also sent to the board |
+| IDEA-66 | `nightcarrier --version` and `--help` on the command line | From the 1.4.0 release (2026-12-19). Today `--version` is taken for a file to open, so the window starts |
 
 ---
 
