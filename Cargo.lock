@@ -2838,6 +2838,7 @@ dependencies = [
  "nightcarrier-book",
  "nightcarrier-c64",
  "nightcarrier-core",
+ "nightcarrier-sound",
  "nightcarrier-telnet",
  "nightcarrier-transfer",
  "nightcarrier-viewdata",

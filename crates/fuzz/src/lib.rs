@@ -156,6 +156,9 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
                 b"\x1b8",
                 b"\x1bD",
                 b"\x1bM",
+                b"\x1b[|",
+                b"\x1b[N",
+                b"\x1b[M",
             ]);
             for l in b'@'..=b'~' {
                 d.push(vec![l]);
@@ -340,6 +343,8 @@ fn machine(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
     for fixed in [false, true] {
         let mut m = new_machine(target);
         let mut s = m.new_screen(fixed);
+        let mut tune = nightcarrier_sound::music::Tune::default();
+        let mut mixer = nightcarrier_sound::Mixer::default();
         let mut rest = data;
         while !rest.is_empty() {
             let n = 1 + rng.below(rest.len().min(512));
@@ -349,7 +354,22 @@ fn machine(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
                 return Err("reply larger than 4 KiB for one batch".into());
             }
             check(&s)?;
+            // Tunes (MACH-21) play to their end, and nothing is held long.
+            for string in m.take_music() {
+                let steps = tune.play(&string, 60.0);
+                let seconds = nightcarrier_sound::length(&steps);
+                if !(0.0..=60.1).contains(&seconds) {
+                    return Err(format!("a tune of {seconds} s"));
+                }
+                mixer.play(nightcarrier_sound::Channel::Music, steps);
+                mixer.fill(&mut [0.0; 256], 8000);
+            }
+            if m.held() > 5000 {
+                return Err(format!("{} bytes held", m.held()));
+            }
         }
+        m.show_held(&mut s);
+        check(&s)?;
         // Every glyph is in the font drawn with (before the export below
         // resets the machine and its CTerm fonts).
         let count = m.font().map(|f| f.glyph_count());
@@ -560,6 +580,7 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
         "fonts" => font_seeds(),
         "ansi" => vec![
             b"\x1b[c\x1b[<c\x1b[0;36 DA\x1b[1;33 D\x1b[?31h\x1b[1mB\x1b[=1n\x1b[=2n\x1b[=3n\x1b[1;255;0;0tC".to_vec(),
+            b"\x1b[|MFT180O3L8CDE#F-G.4\x0e\x0f\x1b[MBN33P2<A>\x0e\x1b[MFED\x1b[=0M\x1b[NC\x0e".to_vec(),
             b"\x1bPCTerm:Font:46:AAAA\x1b\\\x1b[0;46 Dx\x1b]0;t\x07\x1b_SyncTERM:Q\x1b\\".to_vec(),
         ],
         "book" => vec![

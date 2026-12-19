@@ -140,6 +140,21 @@ fn stopping_is_at_once_and_quiet_is_counted() {
     assert!(!m.quiet_for(0.25, RATE));
 }
 
+/// A bell sounds over a tune, and stopping the tune leaves it alone.
+#[test]
+fn channels_play_together() {
+    let mut m = Mixer::default();
+    m.set_volume(100);
+    m.play(Channel::Music, [speaker(300.0, 1.0)]);
+    m.play(Channel::Bell, [speaker(1000.0, 1.0)]);
+    let mut out = vec![0.0; 12_000];
+    m.fill(&mut out, RATE);
+    assert!(strength(&out, 300.0, RATE) > 0.3 && strength(&out, 1000.0, RATE) > 0.3);
+    m.stop(Channel::Music);
+    m.fill(&mut out, RATE);
+    assert!(strength(&out, 300.0, RATE) < 0.02 && strength(&out, 1000.0, RATE) > 0.3);
+}
+
 /// Odd numbers from a tune or a device never panic or leave -1 to 1.
 #[test]
 fn odd_numbers_are_harmless() {

@@ -771,8 +771,11 @@ and others through the desktop portal) as it changes, and on the Mac
 **Reduce** here: NightCarrier can't read Windows' own setting yet.
 
 **Sound**: the **Volume** of everything NightCarrier plays (**Test** beeps
-at that volume; 0% is silent), and whether the bell beeps. Many bells in a
-row give one beep. If sound can't be played, the reason shows here and
+at that volume; 0% is silent), whether the bell beeps, and whether the
+tunes some PC boards and door games send (ANSI music) are played. Many
+bells in a row give one beep. A tune plays while you carry on reading and
+typing; **♪ Stop music** in the status bar ends it, and so does hanging up.
+Turned off, the tunes' codes still don't clutter the screen. If sound can't be played, the reason shows here and
 everything else carries on.
 
 **Session logs**: turn on **Save everything each board sends to a file** to

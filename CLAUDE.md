@@ -151,6 +151,9 @@ first machine profile. Private notes that must stay out of the repo are in
   `audio/pulse.rs` speaks the PulseAudio protocol itself (PipeWire too).
   **Never link a sound library on Linux** (cpal there needs libasound, and
   the program wouldn't start without it); cpal is for Windows and macOS.
+  `music.rs` reads ANSI music's notes (MACH-21); `crates/ansi` finds the
+  tunes in the text, and holds back text that may be one after `CSI M`
+  (`Machine::held`, `show_held`).
   Tests and test-control runs make no sound: `Audio::played` lists what
   would have played. `cargo test -p nightcarrier the_real_device --
   --ignored` tries the real device, silently.

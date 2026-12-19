@@ -5,6 +5,9 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **ANSI music:** the tunes some PC boards and door games send now play,
+  instead of showing as letters on the screen. **♪ Stop music** in the
+  status bar ends a tune, and Settings → Sound can turn them off.
 - **The bell beeps:** when a board rings the bell, you hear a short beep
   as well as seeing the flash. Settings has a new **Sound** section with
   the volume and a switch for the beep. If you had turned the bell off,

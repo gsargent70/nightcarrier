@@ -73,12 +73,44 @@ where terminals differ, **[V]** VT100 behaviour checked against tmux.
 | `ESC D` / `ESC E` / `ESC M` | index / next line / reverse index |
 | `ESC c` | reset |
 
-Anything else (ANSI music, SGR 24-bit colour) is parsed and ignored. A
+Anything else (SGR 24-bit colour) is parsed and ignored. A
 control byte inside a sequence aborts the sequence and is obeyed.
 
 Control strings (`ESC P` DCS, `ESC ]` OSC, `ESC _` APC, `ESC ^` PM and
 `ESC X` SOS, up to `ESC \`, or BEL after an OSC) never print. Only CTerm's
 font strings below are read; strings over 16 KB are cut short. [V: tmux]
+
+## ANSI music (MACH-21)
+
+From SyncTERM's published CTerm manual. Not on the Amiga flavour.
+
+| Sequence | Meaning |
+|---|---|
+| `ESC [ \|` notes `$0E` | play the notes; none of it is shown |
+| `ESC [ N` notes `$0E` | the same (BananaCom) |
+| `ESC [ M` notes `$0E` | the same, though `ESC [ M` is also "delete line" |
+| `ESC [ = Ps M` | which of these start music: 0 the first, 1 the first two, 2 all three (how NightCarrier starts; CTerm starts at 1) |
+
+- Only without parameters: `ESC [ 1 M` always deletes a line.
+- The notes are made of `A`–`G L M N O P S T`, digits and `. - + # < >`
+  and spaces, at most 4096 of them. Any other byte means it isn't music:
+  it's dropped, and the byte is obeyed as usual.
+- After `ESC [ M`, text of only those characters is held back until a
+  `$0E` makes it a tune. Another byte, or half a second without one, makes
+  it a delete line, and the text is shown.
+- `ESC [ M` is often written with the first letter of the tune's own `MF`
+  or `MB`: after it, a first letter of `B F L S`, or an `N` without a
+  number, has the `M` put back.
+- A `$0F` straight after the music isn't shown: boards send it to put
+  other terminals right again.
+
+The notes are IBM BASIC's `PLAY`: `MN` `ML` `MS` (normal, legato,
+staccato: 7/8, all and 3/4 of the note's time), `T` tempo (32–255 quarter
+notes a minute, 120), `O` octave (0–6, 4) and `<` `>`, `L` length (1–64,
+4), `N` note by number (0–71), `A`–`G` and the pause `P` with `+` `#` `-`,
+a length and `.`. C in octave 0 is 65.406 Hz. `MF` (wait for the music) is
+treated as `MB`: the text never waits. Settings carry over from one string
+to the next during a call.
 
 ## CTerm extensions (TERM-23)
 

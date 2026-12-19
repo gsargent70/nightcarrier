@@ -18,6 +18,25 @@ enum State {
     Str(u8),
     /// An ESC inside a control string: `\` ends it.
     StrEsc(u8),
+    /// Inside a music string (MACH-21), whose introducer this is (`|`, `N`
+    /// or `M`), up to its [`MUSIC_END`].
+    Music(u8),
+}
+
+/// Ends a music string.
+const MUSIC_END: u8 = 0x0E;
+
+/// The longest music string; a longer one isn't music.
+const MAX_MUSIC: usize = 4096;
+
+/// The most music strings kept waiting for the app.
+const MAX_TUNES: usize = 64;
+
+/// What a music string is made of (CTerm's list).
+fn is_music(b: u8) -> bool {
+    matches!(b.to_ascii_uppercase(),
+        b'A'..=b'G' | b'L'..=b'P' | b'S' | b'T' | b'0'..=b'9'
+        | b'.' | b'-' | b'+' | b'#' | b'<' | b'>' | b' ')
 }
 
 /// The longest control string kept (a board's 8 × 16 font is about 5.5
@@ -83,6 +102,15 @@ pub struct Interpreter {
     blink_off: bool,
     /// The control string being read.
     string: Vec<u8>,
+    /// Tunes for the app to play (MACH-21), taken by the machine's
+    /// `take_music`.
+    pub music: Vec<Vec<u8>>,
+    /// Which introducers start a music string (CTerm's `CSI = Ps M`): 0 is
+    /// `CSI |` only, 1 adds `CSI N`, 2 adds `CSI M`.
+    music_codes: u16,
+    /// A music string has just ended: a shift-in straight after it, which
+    /// boards send for terminals that don't know the music, isn't shown.
+    music_ended: bool,
     /// The font's cell in pixels, for CTerm's `CSI = 3 n`.
     pub cell_size: (u8, u8),
 }
@@ -122,6 +150,9 @@ impl Interpreter {
             alt_blink: false,
             blink_off: false,
             string: Vec::new(),
+            music: Vec::new(),
+            music_codes: 2,
+            music_ended: false,
             cell_size: (8, 16),
         }
     }
@@ -241,6 +272,7 @@ impl Interpreter {
                     }
                 }
             },
+            State::Music(kind) => self.music_byte(kind, b, s),
             State::StrEsc(kind) => {
                 if b == b'\\' {
                     self.end_string(kind);
@@ -252,6 +284,71 @@ impl Interpreter {
                     self.escape(b, s);
                 }
             }
+        }
+    }
+
+    /// A byte of a music string. Anything that isn't music ends it, and is
+    /// then obeyed as usual.
+    fn music_byte(&mut self, kind: u8, b: u8, s: &mut Screen) {
+        if is_music(b) && self.string.len() < MAX_MUSIC {
+            self.string.push(b);
+        } else if b == MUSIC_END && !self.string.is_empty() {
+            self.state = State::Ground;
+            self.music_ended = true;
+            let mut tune = std::mem::take(&mut self.string);
+            // `CSI MF…` is `CSI M` and "F…", but means "MF…".
+            let mode = match tune[0].to_ascii_uppercase() {
+                b'B' | b'F' | b'L' | b'S' => true,
+                b'N' => !tune.get(1).is_some_and(u8::is_ascii_digit),
+                _ => false,
+            };
+            if kind == b'M' && mode {
+                tune.insert(0, b'M');
+            }
+            if self.music.len() < MAX_TUNES {
+                self.music.push(tune);
+            }
+        } else {
+            self.show_held(s);
+            self.string.clear();
+            self.state = State::Ground;
+            self.byte(b, s);
+        }
+    }
+
+    /// Bytes held back because they may be a tune after `CSI M`, which is
+    /// also "delete line" (and that itself).
+    pub fn held(&self) -> usize {
+        if self.state == State::Music(b'M') {
+            1 + self.string.len()
+        } else {
+            0
+        }
+    }
+
+    /// It wasn't a tune: delete the line, and show the text after it.
+    pub fn show_held(&mut self, s: &mut Screen) {
+        if self.held() == 0 {
+            return;
+        }
+        self.state = State::Ground;
+        self.delete_lines(1, s);
+        for b in std::mem::take(&mut self.string) {
+            self.ground(b, s);
+        }
+    }
+
+    /// Delete lines at the cursor: only inside the scroll region, moving
+    /// up the rows from there to the region's bottom.
+    fn delete_lines(&mut self, n: usize, s: &mut Screen) {
+        self.wrap_pending = false;
+        let (row, col) = cursor(s);
+        let (top, bottom) = self.region(s);
+        if (top..=bottom).contains(&row) {
+            for _ in 0..n.min(bottom - row + 1) {
+                s.scroll_region_up(row, bottom);
+            }
+            s.goto(row, col);
         }
     }
 
@@ -278,6 +375,9 @@ impl Interpreter {
     }
 
     fn ground(&mut self, b: u8, s: &mut Screen) {
+        if std::mem::take(&mut self.music_ended) && b == 0x0F {
+            return;
+        }
         if self.amiga && !matches!(b, 0x08..=0x0A | 0x0D | 0x1B) {
             return self.amiga_ground(b, s);
         }
@@ -473,20 +573,32 @@ impl Interpreter {
             }
             (None, b'J') => self.erase_display(s, self.params.first().copied().unwrap_or(0)),
             (None, b'K') => self.erase_line(s, self.params.first().copied().unwrap_or(0)),
-            // Insert / delete lines: only inside the scroll region, moving
-            // the rows from the cursor to the region's bottom.
+            // Insert lines: only inside the scroll region, moving the rows
+            // from the cursor to the region's bottom.
             (None, b'L') if in_region => {
                 for _ in 0..n.min(bottom - row + 1) {
                     s.scroll_region_down(row, bottom);
                 }
                 s.goto(row, col);
             }
-            (None, b'M') if in_region => {
-                for _ in 0..n.min(bottom - row + 1) {
-                    s.scroll_region_up(row, bottom);
-                }
-                s.goto(row, col);
+            // Music (MACH-21). `CSI M` may be a delete line instead: what
+            // follows decides.
+            (None, b'|' | b'N' | b'M')
+                if self.params.is_empty()
+                    && !self.amiga
+                    && match f {
+                        b'N' => self.music_codes >= 1,
+                        b'M' => self.music_codes >= 2,
+                        _ => true,
+                    } =>
+            {
+                self.string.clear();
+                self.state = State::Music(f);
             }
+            (Some(b'='), b'M') if !self.amiga => {
+                self.music_codes = self.params.first().copied().unwrap_or(0).min(2);
+            }
+            (None, b'M') => self.delete_lines(n, s),
             (None, b'P') => {
                 for _ in 0..n.min(w) {
                     s.delete_char();
@@ -868,6 +980,103 @@ mod tests {
         s.rows()[r].cells[c]
     }
 
+    fn tunes(bytes: &[u8]) -> Vec<String> {
+        let (i, _) = run(bytes);
+        i.music
+            .iter()
+            .map(|t| String::from_utf8(t.clone()).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn music_strings_are_taken_and_not_shown() {
+        for intro in ["|", "N", "M"] {
+            let (i, s) = run(format!("ab\x1b[{intro}T120 o3l8c+d.\x0e\x0fcd").as_bytes());
+            assert_eq!(i.music, [b"T120 o3l8c+d.".to_vec()], "{intro}");
+            assert_eq!(text(&s, 0), "abcd", "{intro}");
+            assert_eq!(i.held(), 0);
+        }
+        // Only a shift-in straight after the tune is hidden: it's a
+        // character otherwise.
+        let (_, s) = run(b"\x1b[|C\x0ea\x0f");
+        assert_eq!(text(&s, 0), "a\u{263C}");
+    }
+
+    /// `CSI MF` is read as `CSI M` and an F: the M is put back.
+    #[test]
+    fn the_m_of_mf_is_put_back() {
+        assert_eq!(tunes(b"\x1b[MFCDE\x0e"), ["MFCDE"]);
+        assert_eq!(tunes(b"\x1b[MbCDE\x0e"), ["MbCDE"]);
+        assert_eq!(tunes(b"\x1b[MNCDE\x0e"), ["MNCDE"]);
+        assert_eq!(tunes(b"\x1b[MN33\x0e"), ["N33"]);
+        assert_eq!(tunes(b"\x1b[MCDE\x0e"), ["CDE"]);
+        assert_eq!(tunes(b"\x1b[|FCDE\x0e\x1b[NMFC\x0e"), ["FCDE", "MFC"]);
+    }
+
+    /// `CSI M` is still delete line, whatever text follows it.
+    #[test]
+    fn delete_line_still_works() {
+        let before = b"one\r\ntwo\r\nthree\r\nfour\x1b[2;1H\x1b[M";
+        for after in [
+            &b"\x1b[9;1Hx"[..],
+            b"CABBAGE\r\n",
+            b"A dog.\x1b[1m!",
+            b"\x0e",
+            b"Dead, red",
+        ] {
+            let (mut i, mut s) = run(before);
+            // Held until what follows settles it.
+            assert_eq!((i.held(), text(&s, 1).as_str()), (1, "two"));
+            i.feed(after, &mut s);
+            assert!(i.music.is_empty());
+            // The same with the count given, which is never music.
+            let (mut j, mut t) = run(b"one\r\ntwo\r\nthree\r\nfour\x1b[2;1H\x1b[1M");
+            assert_eq!((j.held(), text(&t, 1).as_str()), (0, "three"));
+            j.feed(after, &mut t);
+            assert_eq!(s.rows(), t.rows(), "{after:?}");
+            assert_eq!(s.cursor(), t.cursor());
+        }
+        // Nothing more comes: the app has it shown.
+        let (mut i, mut s) = run(before);
+        i.feed(b"CAB", &mut s);
+        assert_eq!(i.held(), 4);
+        i.show_held(&mut s);
+        assert_eq!(
+            (text(&s, 1).as_str(), text(&s, 2).as_str()),
+            ("CABee", "four")
+        );
+        i.feed(b"BAGE\x0e", &mut s);
+        assert!(i.music.is_empty());
+    }
+
+    #[test]
+    fn broken_music_is_dropped_and_the_rest_shown() {
+        let (i, s) = run(b"\x1b[|CDE\x1b[1mhi");
+        assert!(i.music.is_empty());
+        assert_eq!(text(&s, 0), "hi");
+        let mut long = b"\x1b[|".to_vec();
+        long.extend([b'C'; MAX_MUSIC + 1]);
+        let (i, s) = run(&long);
+        assert!(i.music.is_empty());
+        assert_eq!(text(&s, 0), "C");
+        // A flood of tunes is cut short.
+        assert_eq!(tunes(&b"\x1b[|C\x0e".repeat(500)).len(), MAX_TUNES);
+    }
+
+    /// CTerm's choice of introducers; the Amiga has none.
+    #[test]
+    fn the_board_can_choose_the_music_codes() {
+        let all = "\x1b[|A\x0e\x1b[NB\x0e\x1b[MC\x0e";
+        assert_eq!(tunes(format!("\x1b[=0M{all}").as_bytes()), ["A"]);
+        assert_eq!(tunes(format!("\x1b[=1M{all}").as_bytes()), ["A", "B"]);
+        assert_eq!(tunes(format!("\x1b[=2M{all}").as_bytes()), ["A", "B", "C"]);
+        assert_eq!(tunes(format!("\x1b[=0M\x1b[=2M{all}").as_bytes()).len(), 3);
+        let mut i = Interpreter::new_amiga(DEFAULT_FG, 0);
+        let mut s = Screen::new(80, 25, true);
+        i.feed(all.as_bytes(), &mut s);
+        assert!(i.music.is_empty() && i.held() == 0);
+    }
+
     /// An interpreter whose CTerm fonts are 32 (C64) and 42 (Topaz).
     fn with_fonts() -> (Interpreter, Screen) {
         let mut i = Interpreter::new(DEFAULT_FG, 0);
@@ -1063,7 +1272,8 @@ mod tests {
 
     #[test]
     fn line_and_character_editing() {
-        let (_, s) = run(b"ONE\r\nTWO\r\nTHREE\x1b[2;1H\x1b[M");
+        let (mut i, mut s) = run(b"ONE\r\nTWO\r\nTHREE\x1b[2;1H\x1b[M");
+        i.show_held(&mut s); // no tune follows
         assert_eq!((text(&s, 1), text(&s, 2)), ("THREE".into(), "".into()));
         let (_, s) = run(b"ABCDE\x1b[1;2H\x1b[2P");
         assert_eq!(text(&s, 0), "ADE");

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Color32, Sense, TextureHandle, Vec2, vec2};
 use nightcarrier_book::{Config, Entry, Protocol};
 use nightcarrier_core::{ExportFormat, Key, KeyEvent, Machine, Mods, Screen};
-use nightcarrier_sound::Channel;
+use nightcarrier_sound::{Channel, music::Tune};
 use nightcarrier_transfer::{Kind, Status, Transfer, multi, punter};
 
 use crate::dialogs::{self, ExportScope, Pending, Purpose};
@@ -328,6 +328,11 @@ pub struct App {
     beeped: Option<Instant>,
     /// Plays sounds (TERM-28).
     audio: crate::audio::Audio,
+    /// Where the board's tune stands (MACH-21).
+    tune: Tune,
+    /// Received text held back because it may be a tune: how much, and
+    /// since when it's been that much.
+    held: (usize, Instant),
     /// Bells rung this run (for the control socket).
     bells: u64,
     /// Scroll the terminal to show this absolute row on the next frame.
@@ -362,6 +367,10 @@ pub struct App {
 const CURSOR_BLINK: Duration = Duration::from_millis(400);
 /// How long the screen flashes for the bell.
 const BELL_FLASH: Duration = Duration::from_millis(150);
+/// The most music waiting to be played, in seconds.
+const MAX_MUSIC: f32 = 300.0;
+/// Text that may be a tune is shown after this long without more of it.
+const HOLD: Duration = Duration::from_millis(500);
 /// A run of bells gives one beep in this long.
 const BEEP_EVERY: Duration = Duration::from_millis(400);
 /// How long the bell shows in the status bar instead, with reduced motion.
@@ -489,6 +498,8 @@ impl App {
             bell_flash_until: None,
             beeped: None,
             audio,
+            tune: Tune::default(),
+            held: (0, Instant::now()),
             bells: 0,
             scroll_to_row: None,
             drag_hover: false,
@@ -722,6 +733,7 @@ impl App {
         // Dropping an open question answers "no".
         self.windows.prompt = None;
         self.login = None;
+        self.stop_music();
         if let Some(mut s) = self.session.take() {
             s.conn.close();
             self.count_call_time(&s);
@@ -730,6 +742,12 @@ impl App {
             }
         }
         self.end_log();
+    }
+
+    /// Stop the board's tune and forget the rest of it.
+    fn stop_music(&mut self) {
+        self.audio.stop(Channel::Music);
+        self.tune = Tune::default();
     }
 
     /// Add an ended call's time on the line to its board's statistics.
@@ -998,8 +1016,12 @@ impl App {
             } else {
                 "Disconnected by user"
             });
-        } else if queue {
-            self.status = "Dial queue stopped.".into();
+        } else {
+            // A goodbye tune plays on after the board hangs up.
+            self.stop_music();
+            if queue {
+                self.status = "Dial queue stopped.".into();
+            }
         }
     }
 
@@ -1115,8 +1137,9 @@ impl App {
         let data = std::mem::take(&mut self.active);
         self.machine.feed(&data, &mut self.screen);
         self.active = data;
-        // Its bells have rung already.
+        // Its bells have rung and its tunes have played already.
         self.machine.take_bell();
+        self.machine.take_music();
     }
 
     // ----------------------------------------------------------------- UI
@@ -1162,6 +1185,40 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(16));
         } else {
             self.display_credit = 0.0;
+        }
+    }
+
+    /// Play the tunes the board sent (MACH-21), after those still playing.
+    fn play_music(&mut self) {
+        for string in self.machine.take_music() {
+            if !self.config.ansi_music {
+                continue;
+            }
+            let room = MAX_MUSIC - self.audio.left(Channel::Music);
+            let steps = self.tune.play(&string, room);
+            if !steps.is_empty() {
+                self.audio.play(Channel::Music, steps);
+            }
+        }
+    }
+
+    /// `CSI M` starts a tune or deletes a line, and the machine holds the
+    /// text after it until it can tell. When no more comes, it was a line.
+    fn show_held(&mut self, ctx: &egui::Context) {
+        let now = Instant::now();
+        let held = self.machine.held();
+        if held != self.held.0 {
+            self.held = (held, now);
+        }
+        if held == 0 {
+            return;
+        }
+        let waited = now - self.held.1;
+        if waited < HOLD {
+            ctx.request_repaint_after(HOLD - waited);
+        } else {
+            self.machine.show_held(&mut self.screen);
+            self.held.0 = 0;
         }
     }
 
@@ -1306,6 +1363,8 @@ impl eframe::App for App {
         if self.machine.take_bell() {
             self.ring_bell(ctx);
         }
+        self.play_music();
+        self.show_held(ctx);
         self.track_window(ctx);
         // Quitting during a call: count its time so far (BOOK-18).
         if ctx.input(|i| i.viewport().close_requested())

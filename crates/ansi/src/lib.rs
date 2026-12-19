@@ -174,6 +174,19 @@ impl Machine for Ansi {
         self.interp.take_reply()
     }
 
+    fn take_music(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.interp.music)
+    }
+
+    fn held(&self) -> usize {
+        self.interp.held()
+    }
+
+    fn show_held(&mut self, screen: &mut Screen) {
+        self.interp.show_held(screen);
+        screen.end_batch();
+    }
+
     fn key(&mut self, ev: &KeyEvent, _screen: &mut Screen) -> Option<Vec<u8>> {
         keymap::translate(ev)
     }

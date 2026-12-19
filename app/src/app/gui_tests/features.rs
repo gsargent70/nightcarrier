@@ -239,6 +239,96 @@ fn the_bell_beeps_once_a_burst_until_turned_off() {
     assert_eq!(beeps(&h), 3);
 }
 
+/// ANSI music (MACH-21): a tune plays after the one before it and isn't
+/// shown; the status bar, hanging up and Settings each stop it.
+#[test]
+fn ansi_music_plays_until_stopped() {
+    use nightcarrier_sound::{Channel, length};
+    let (s, board, config) = board_with("ansi", b"Ready.");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    let played = |h: &Harness<'static, App>| h.state().audio.played.len();
+    let playing = |h: &Harness<'static, App>| h.state().audio.playing(Channel::Music);
+    assert!(!playing(&h) && h.query_by_label("♪ Stop music").is_none());
+
+    // One tune in two strings: the second keeps the first's tempo.
+    board.send(b"\x1b[MFT60O2L1A\x0eOne\x1b[|AA\x0eTwo");
+    wait_for(&mut h, 3.0, "the tune", |h| played(h) == 2);
+    assert!(screen_text(h.state()).contains("OneTwo"));
+    let lengths: Vec<f32> = h
+        .state()
+        .audio
+        .played
+        .iter()
+        .map(|(c, steps)| {
+            assert_eq!(*c, Channel::Music);
+            length(steps)
+        })
+        .collect();
+    assert_eq!(lengths, [4.0, 8.0]);
+    let left = h.state().audio.left(Channel::Music);
+    assert!((10.0..=12.0).contains(&left), "{left}");
+
+    // Showing the session again doesn't play it again.
+    h.state_mut().rerender_active();
+    h.run_steps(3);
+    assert_eq!(played(&h), 2);
+
+    click(&mut h, "♪ Stop music");
+    assert!(!playing(&h) && h.query_by_label("♪ Stop music").is_none());
+
+    // A flood plays five minutes at most.
+    board.send(&b"\x1b[|T32L1CCCCCCCCCC\x0e".repeat(20));
+    wait_for(&mut h, 3.0, "the flood", |h| {
+        h.state().audio.left(Channel::Music) > 290.0
+    });
+    idle(&mut h, 0.3);
+    assert!(h.state().audio.left(Channel::Music) <= 300.0);
+
+    // Turned off in Settings: it stops, and later tunes are only hidden.
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    h.get_by_label("Play the tunes boards send").scroll_to_me();
+    h.run_steps(2);
+    click(&mut h, "Play the tunes boards send");
+    assert!(!playing(&h));
+    h.state_mut().windows.show_settings = false;
+    let before = played(&h);
+    board.send(b"\x1b[MFCDE\x0eThree");
+    wait_for(&mut h, 3.0, "the text after", |h| {
+        screen_text(h.state()).contains("Three")
+    });
+    assert!(!screen_text(h.state()).contains("FCDE"));
+    assert_eq!(played(&h), before);
+
+    // Hanging up stops a tune; a board that hangs up plays its goodbye.
+    h.state_mut().config.ansi_music = true;
+    board.send(b"\x1b[|L1AAAA\x0e");
+    wait_for(&mut h, 3.0, "another tune", playing);
+    h.state_mut().hang_up();
+    assert!(!playing(&h));
+}
+
+/// `CSI M` with no tune after it still deletes its line, soon.
+#[test]
+fn a_delete_line_waits_only_a_moment() {
+    let (s, board, config) = board_with("ansi", b"One\r\nTwo\r\nThree");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Three");
+    board.send(b"\x1b[2;1H\x1b[M");
+    wait_for(&mut h, 3.0, "the line to go", |h| {
+        !screen_text(h.state()).contains("Two")
+    });
+    // Text that could be music shows too.
+    board.send(b"\x1b[MCABBAGE");
+    wait_for(&mut h, 3.0, "the text", |h| {
+        screen_text(h.state()).contains("CABBAGE")
+    });
+    assert!(h.state().audio.played.is_empty());
+}
+
 /// The volume slider is saved when the drag ends, and applies while it
 /// moves (TERM-28).
 #[test]

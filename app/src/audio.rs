@@ -86,6 +86,19 @@ impl Audio {
         }
     }
 
+    /// Stop a channel at once, with what waits on it.
+    pub fn stop(&mut self, channel: Channel) {
+        self.ends[channel as usize] = None;
+        lock(&self.shared.mixer).stop(channel);
+    }
+
+    /// How long the sounds on this channel still take, in seconds.
+    pub fn left(&self, channel: Channel) -> f32 {
+        self.ends[channel as usize].map_or(0.0, |t| {
+            t.saturating_duration_since(Instant::now()).as_secs_f32()
+        })
+    }
+
     /// Is a sound playing, or waiting to, on this channel?
     pub fn playing(&self, channel: Channel) -> bool {
         self.ends[channel as usize].is_some_and(|t| Instant::now() < t)

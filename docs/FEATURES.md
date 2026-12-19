@@ -73,7 +73,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
 | MACH-19 | RIPscrip: vector graphics on top of ANSI | L | Idea | About 1 board |
 | MACH-20 | An option to read the PET editor's own codes (`$60`–`$7F` as `$20`–`$3F`; `$95`/`$96`/`$99` as insert line, erase to start, scroll down) | S | Idea | Was IDEA-01. Only worth it if a board written for a real PET turns up. The PET profiles read C64 PETSCII instead. |
-| MACH-21 | ANSI music: play the tunes some PC boards and doors send | M | Idea | Was IDEA-27. |
+| MACH-21 | ANSI music: the tunes some PC boards and doors send play in the background; stopped from the status bar, by hanging up, or turned off in Settings → Sound | M | Done (unreleased, #60) | Was IDEA-27. On after updating (decided 2026-12-19). All three of CTerm's codes; `CSI M` still deletes a line when no tune follows. At most five minutes wait to be played |
 | MACH-22 | Apple II: ProTERM Special Emulation (cursor positioning and repeats on top of MouseText) | M | Idea | Needs a description of the codes; none is published |
 | MACH-23 | Apple II: compare the profile with a real IIe in MAME, like the Atari and Commodore oracles | S | Idea | Needs the user's own Apple IIe ROMs |
 

@@ -176,6 +176,12 @@ You need: your speakers or headphones.
       that rings the bell. Only your ears can judge the sound; that it
       reaches the sound system, and one beep per burst, are tested.
       (TERM-28, #59, unreleased)
+- [ ] **41.** ANSI music: call a PC board that plays a tune (often the
+      logon screen, or a door such as LORD) and listen: the tune is
+      recognisable, at a comfortable speed and volume, and **♪ Stop
+      music** ends it. The notes' pitch and timing are measured in the
+      tests; whether it sounds right needs ears. (MACH-21, #60,
+      unreleased)
 
 ### At this PC: the Flatpak
 

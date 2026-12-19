@@ -120,6 +120,17 @@ impl App {
             .on_disabled_hover_text("The bell is off, under Display")
             .changed();
         ui.end_row();
+        ui.label("Music");
+        let music = ui
+            .checkbox(&mut self.config.ansi_music, "Play the tunes boards send")
+            .on_hover_text("ANSI music, from some PC boards and their games");
+        if music.changed() {
+            changed = true;
+            if !self.config.ansi_music {
+                self.stop_music();
+            }
+        }
+        ui.end_row();
         if let Some(why) = self.audio.problem() {
             ui.label("");
             ui.weak(format!("No sound just now: {why}."));
@@ -643,6 +654,7 @@ impl App {
         self.config.bell = d.bell;
         self.config.motion = d.motion;
         self.config.bell_sound = d.bell_sound;
+        self.config.ansi_music = d.ansi_music;
         self.config.sound_volume = d.sound_volume;
         self.audio.set_volume(d.sound_volume);
         self.config.log_sessions = d.log_sessions;

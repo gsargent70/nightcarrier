@@ -231,6 +231,21 @@ pub trait Machine: Send {
         false
     }
 
+    /// The tunes the host sent since the last call (ANSI music, MACH-21),
+    /// each a string of notes.
+    fn take_music(&mut self) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
+
+    /// How much received text waits unshown because it may be the start of
+    /// a tune. When this stops changing, [`Machine::show_held`] shows it.
+    fn held(&self) -> usize {
+        0
+    }
+
+    /// Show the text [`Machine::held`] counts: it wasn't a tune.
+    fn show_held(&mut self, _screen: &mut Screen) {}
+
     /// Bitmap font for rendering, if one is available.
     fn font(&self) -> Option<&BitmapFont>;
     /// Replace the bitmap font (`None` = draw with [`Machine::fallback_char`]).

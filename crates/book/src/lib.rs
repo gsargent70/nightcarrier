@@ -660,6 +660,9 @@ pub struct Config {
     /// The bell beeps too, unless it's "off" (TERM-28).
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub bell_sound: bool,
+    /// Play the tunes boards send (ANSI music, MACH-21).
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub ansi_music: bool,
     /// How loud NightCarrier's sounds are, 0 to 100 (TERM-28).
     #[serde(
         default = "sound_volume_default",
@@ -888,6 +891,7 @@ impl Default for Config {
             cursor_blink: true,
             bell: bell_default(),
             bell_sound: true,
+            ansi_music: true,
             sound_volume: sound_volume_default(),
             motion: motion_default(),
             log_sessions: false,
@@ -1495,17 +1499,22 @@ mod tests {
         assert!(c.cursor_blink);
         assert_eq!(c.bell, "flash");
         // An older file gets the beep (TERM-28), and isn't changed by it.
-        assert!(c.bell_sound && c.sound_volume == 50);
+        assert!(c.bell_sound && c.ansi_music && c.sound_volume == 50);
         assert!(c.window_size.is_none() && !c.window_maximized && !c.log_sessions);
         let json = serde_json::to_string(&c).unwrap();
         assert!(!json.contains("windowSize") && !json.contains("logSessions"));
-        assert!(!json.contains("bellSound") && !json.contains("soundVolume"));
+        assert!(
+            !json.contains("bellSound")
+                && !json.contains("ansiMusic")
+                && !json.contains("soundVolume")
+        );
         let mut c = c;
         c.window_size = Some([800.0, 600.0]);
         c.window_maximized = true;
         c.cursor_blink = false;
         c.bell = "off".into();
         c.bell_sound = false;
+        c.ansi_music = false;
         c.sound_volume = 0;
         c.log_sessions = true;
         c.log_dir = Some("/logs".into());

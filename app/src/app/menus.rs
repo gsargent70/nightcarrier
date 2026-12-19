@@ -391,6 +391,20 @@ impl App {
                             .on_hover_text("The board rang the bell");
                         ui.separator();
                     }
+                    // A tune from the board (MACH-21): always there to stop.
+                    if self.audio.playing(Channel::Music) {
+                        if ui
+                            .button("♪ Stop music")
+                            .on_hover_text("The board is playing a tune")
+                            .clicked()
+                        {
+                            self.stop_music();
+                        }
+                        ui.separator();
+                        // Gone again when it ends.
+                        let left = self.audio.left(Channel::Music);
+                        ctx.request_repaint_after(Duration::from_secs_f32(left));
+                    }
                     let g = self.machine.geometry();
                     ui.label(format!("{} {}:{}", self.machine.name(), g.cols, g.rows));
                     if let Some(t) = self.online_for() {
