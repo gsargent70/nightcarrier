@@ -73,6 +73,8 @@ pub const TARGETS: &[&str] = &[
     "multi-tx",
     "ymodem-rx",
     "ymodem-tx",
+    "kermit-rx",
+    "kermit-tx",
     "punter-tx",
     "zmodem-rx",
     "zmodem-tx",
@@ -287,7 +289,9 @@ pub fn run(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
     match target {
         "telnet" => telnet(data, rng),
         "xmodem-rx" | "xmodem-tx" | "punter-rx" | "punter-tx" | "multi-rx" | "multi-tx"
-        | "ymodem-rx" | "ymodem-tx" | "zmodem-rx" | "zmodem-tx" => transfer(target, data, rng),
+        | "kermit-rx" | "kermit-tx" | "ymodem-rx" | "ymodem-tx" | "zmodem-rx" | "zmodem-tx" => {
+            transfer(target, data, rng)
+        }
         "fonts" => {
             fonts(data);
             Ok(())
@@ -517,6 +521,19 @@ fn start_transfer(target: &str, file: Vec<u8>, now: Instant) -> (Transfer, Vec<u
             ];
             (Transfer::ymodem_send(files, now), Vec::new())
         }
+        "kermit-rx" => Transfer::kermit_receive(now),
+        "kermit-tx" => {
+            let half = file.len() / 2;
+            let outgoing = |name: &str, data: &[u8]| nightcarrier_transfer::kermit::OutgoingFile {
+                name: name.into(),
+                data: data.to_vec(),
+            };
+            let files = vec![
+                outgoing("first.bin", &file[..half]),
+                outgoing("second.txt", &file[half..]),
+            ];
+            Transfer::kermit_send(files, now)
+        }
         "multi-tx" => {
             let half = file.len() / 2;
             let files = vec![
@@ -576,7 +593,7 @@ pub fn transcripts(target: &str) -> Vec<Vec<u8>> {
 /// Seeds for each target.
 pub fn seeds(target: &str) -> Vec<Vec<u8>> {
     match target {
-        t if t.contains("modem") || t.starts_with("punter") || t.starts_with("multi") => {
+        t if t.contains("modem") || t.starts_with("kermit") || t.starts_with("punter") || t.starts_with("multi") => {
             transcripts(t)
         }
         "fonts" => font_seeds(),

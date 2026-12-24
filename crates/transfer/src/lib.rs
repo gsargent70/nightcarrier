@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! File-transfer protocols (XMODEM, YMODEM, Punter, Multi-Punter, ZMODEM) as sans-IO
+//! File-transfer protocols (XMODEM, YMODEM, Punter, Multi-Punter, ZMODEM, Kermit) as sans-IO
 //! state machines.
 //!
 //! Each engine consumes received bytes (`on_bytes`) and timer ticks
@@ -7,6 +7,7 @@
 //! socket and the timer (`TIMEOUT_MS`), so the engines are trivially testable
 //! and usable from any event loop.
 
+pub mod kermit;
 pub mod multi;
 pub mod punter;
 pub mod session;

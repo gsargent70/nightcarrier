@@ -31,7 +31,8 @@ first machine profile. Private notes that must stay out of the repo are in
   for it to stop moving first. Test-only hooks: `notify::SHOWN` (captured
   notifications), `dialogs::script` (answers file dialogs and records what
   they'd show), `App::calls_made` and `App::cursor_drawn`. The YMODEM and
-  ZMODEM tests need lrzsz (they skip without it); CI installs it. Every new
+  ZMODEM tests need lrzsz and one Kermit test needs `gkermit` (they skip
+  without them); CI installs both. Every new
   test must fail when its feature is broken on purpose, and pass five runs
   in a row.
 - Checks outside `cargo test`, each a script that cleans up after itself:
@@ -129,7 +130,9 @@ first machine profile. Private notes that must stay out of the repo are in
   C128 80 columns).
 - `crates/transfer`: sans-IO XMODEM, YMODEM (`ymodem.rs`; `examples/ymodem_lrzsz.rs` checks it
   against lrzsz's `sb`/`rb`, which need `--ymodem` when named `lrzsz-*`), Punter, Multi-Punter
-  (`multi.rs`) and ZMODEM, plus the `Transfer` session
+  (`multi.rs`), ZMODEM and Kermit (`kermit.rs`; `tools/kermit-test/run.sh`
+  checks it against C-Kermit and G-Kermit through `examples/kermit_peer.rs`:
+  run it after any change there, with both), plus the `Transfer` session
   (time injected); `examples/transfer_peer.rs` is the local test BBS;
   `examples/zmodem_lrzsz.rs` checks ZMODEM against lrzsz (`docs/zmodem.md`).
 - `crates/telnet`: sans-IO Telnet client codec. It's opt-in per entry; raw is

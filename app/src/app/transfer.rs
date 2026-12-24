@@ -1,5 +1,5 @@
 //! File transfers: starting, stepping and finishing XMODEM, YMODEM,
-//! Punter, Multi-Punter and ZMODEM, and saving what arrives.
+//! Punter, Multi-Punter, ZMODEM and Kermit, and saving what arrives.
 
 use super::*;
 
@@ -37,6 +37,7 @@ impl App {
             Kind::ZmodemReceive => Transfer::zmodem_receive(Instant::now()),
             Kind::YmodemReceive => Transfer::ymodem_receive(false, Instant::now()),
             Kind::YmodemGReceive => Transfer::ymodem_receive(true, Instant::now()),
+            Kind::KermitReceive => Transfer::kermit_receive(Instant::now()),
             _ => Transfer::xmodem_receive(Instant::now()),
         };
         self.status = t.progress_text();
@@ -104,20 +105,18 @@ impl App {
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
-        self.dialog = Some(
-            if matches!(kind, Kind::MultiPunterSend | Kind::YmodemSend) {
-                dialogs::open_files(
-                    ctx,
-                    Purpose::SendBatch(kind),
-                    &format!("{}: choose the files to send", kind.protocol()),
-                )
-            } else {
-                dialogs::open_file(ctx, Purpose::Send(kind), kind.label(), &[])
-            },
-        );
+        self.dialog = Some(if kind.is_batch_send() {
+            dialogs::open_files(
+                ctx,
+                Purpose::SendBatch(kind),
+                &format!("{}: choose the files to send", kind.protocol()),
+            )
+        } else {
+            dialogs::open_file(ctx, Purpose::Send(kind), kind.label(), &[])
+        });
     }
 
-    /// Send `paths` as one batch: Multi-Punter or YMODEM.
+    /// Send `paths` as one batch: Multi-Punter, YMODEM or Kermit.
     pub(super) fn start_batch_send(&mut self, kind: Kind, paths: &[PathBuf]) {
         if paths.is_empty() || !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
@@ -133,26 +132,33 @@ impl App {
             }
         }
         let now = Instant::now();
-        let (t, out) = if kind == Kind::YmodemSend {
-            let files = files
-                .into_iter()
-                .map(|(path, data)| nightcarrier_transfer::ymodem::OutgoingFile {
-                    name: path
-                        .file_name()
-                        .map_or("file".into(), |n| n.to_string_lossy().into_owned()),
+        let name = |path: &std::path::Path| {
+            path.file_name()
+                .map_or("file".into(), |n| n.to_string_lossy().into_owned())
+        };
+        let files = files.into_iter();
+        let (t, out) = match kind {
+            Kind::YmodemSend => {
+                let files = files.map(|(path, data)| ymodem::OutgoingFile {
+                    name: name(path),
                     data,
-                })
-                .collect();
-            (Transfer::ymodem_send(files, now), Vec::new())
-        } else {
-            let files = files
-                .into_iter()
-                .map(|(path, data)| {
+                });
+                (Transfer::ymodem_send(files.collect(), now), Vec::new())
+            }
+            Kind::KermitSend => {
+                let files = files.map(|(path, data)| kermit::OutgoingFile {
+                    name: name(path),
+                    data,
+                });
+                Transfer::kermit_send(files.collect(), now)
+            }
+            _ => {
+                let files = files.map(|(path, data)| {
                     let (name, kind) = downloads::punter_name(path);
                     multi::OutgoingFile { name, kind, data }
-                })
-                .collect();
-            Transfer::multi_punter_send(files, now)
+                });
+                Transfer::multi_punter_send(files.collect(), now)
+            }
         };
         self.status = t.progress_text();
         self.transfer = Some(t);
@@ -185,7 +191,7 @@ impl App {
 
     /// Start uploading the file at `path`.
     pub(super) fn start_send(&mut self, kind: Kind, path: &std::path::Path) {
-        if matches!(kind, Kind::YmodemSend | Kind::MultiPunterSend) {
+        if kind.is_batch_send() {
             return self.start_batch_send(kind, &[path.to_path_buf()]);
         }
         if !self.protocol_available(kind) || !self.can_start_transfer() {
@@ -271,13 +277,7 @@ impl App {
             self.drain_until = Some(Instant::now() + DRAIN_AFTER_ABORT);
         }
         let kind = t.kind();
-        let batch = matches!(
-            kind,
-            Kind::ZmodemReceive
-                | Kind::MultiPunterReceive
-                | Kind::YmodemReceive
-                | Kind::YmodemGReceive
-        );
+        let batch = kind.is_batch_receive();
         if kind.is_receive() && t.status() == &Status::Complete && self.config.notify_downloads {
             // A batch says where its files went.
             let body = if batch {

@@ -15,6 +15,7 @@ pub(super) fn upload_kinds(punter: bool) -> Vec<Kind> {
         Kind::PunterSend,
         Kind::YmodemSend,
         Kind::ZmodemSend,
+        Kind::KermitSend,
     ]
     .into_iter()
     .filter(|&k| kind_available(k, punter))
@@ -114,6 +115,7 @@ pub(super) fn protocol_name(kind: Kind) -> &'static str {
         Kind::PunterSend => "Punter",
         Kind::YmodemSend => "Ymodem",
         Kind::ZmodemSend => "Zmodem",
+        Kind::KermitSend => "Kermit",
         _ => "Xmodem",
     }
 }
@@ -131,7 +133,8 @@ mod tests {
                 Kind::Xmodem1kSend,
                 Kind::PunterSend,
                 Kind::YmodemSend,
-                Kind::ZmodemSend
+                Kind::ZmodemSend,
+                Kind::KermitSend
             ]
         );
         assert!(!upload_kinds(false).contains(&Kind::PunterSend));

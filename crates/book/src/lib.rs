@@ -530,6 +530,9 @@ pub struct Config {
     /// header (XFER-10).
     #[serde(default = "yes")]
     pub multi_punter_auto: bool,
+    /// Start a Kermit download when the board starts sending one (XFER-14).
+    #[serde(default = "yes")]
+    pub kermit_auto: bool,
     /// Explicit C64 character ROM path (otherwise searched).
     #[serde(default)]
     pub c64_chargen: Option<PathBuf>,
@@ -864,6 +867,7 @@ impl Default for Config {
             download_dir: None,
             zmodem_auto: true,
             multi_punter_auto: true,
+            kermit_auto: true,
             c64_chargen: None,
             atari_font: None,
             apple2_rom: None,

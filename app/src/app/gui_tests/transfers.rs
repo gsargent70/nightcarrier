@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use egui_kittest::kittest::{NodeT, Queryable};
 
-use super::support::{Behaviour, FakeBoard, Scratch, app, click, click_item, shows, wait_for};
+use super::support::{
+    Behaviour, FakeBoard, Scratch, app, click, click_item, screen_text, shows, wait_for,
+};
 use crate::dialogs::script;
 
 /// lrzsz's `name` (`sz`, `rz`, `sb`, `rb`): its path and the options that
@@ -345,4 +347,132 @@ fn a_saved_file_is_offered_until_the_next_call() {
     super::keys::open_and_connect(&mut h, "Test board");
     h.run_steps(3);
     assert!(h.query_by_label(label).is_none());
+}
+
+/// Kermit (XFER-14): a board that starts sending is answered by itself, and
+/// its first packet never reaches the screen. Both files are saved whole.
+#[test]
+fn a_kermit_download_starts_by_itself() {
+    use nightcarrier_transfer::kermit::{OutgoingFile, Sender};
+    let s = Scratch::new("kermit-auto");
+    let files = two_files(&s.dir.join("board"));
+    let outgoing = files.iter().map(|(name, data)| OutgoingFile {
+        name: name.clone(),
+        data: data.clone(),
+    });
+    let mut sender = Sender::new(outgoing.collect());
+    let mut hello = b"Start your Kermit.\r\n".to_vec();
+    hello.extend(sender.start());
+    let board = FakeBoard::start(Behaviour::Answer(hello));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("CP/M board", "ansi")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    super::keys::open_and_connect(&mut h, "CP/M board");
+    let mut read = 0;
+    let downloads = s.dir.join("downloads");
+    wait_for(&mut h, 30.0, "both files", |h| {
+        let heard = board.received()[read..].to_vec();
+        read += heard.len();
+        board.send(&sender.on_bytes(&heard));
+        h.state().saved_files.len() == 2 && h.state().transfer.is_none()
+    });
+    for (name, data) in &files {
+        assert_eq!(&std::fs::read(downloads.join(name)).unwrap(), data);
+    }
+    let status = &h.state().status;
+    assert!(
+        status.starts_with("Kermit received 2 files, 23000 bytes — saved 2 files in"),
+        "{status}"
+    );
+    let screen = screen_text(h.state());
+    assert!(screen.contains("Start your Kermit."), "{screen}");
+    assert!(!screen.contains("~*") && !screen.contains("S~"), "{screen}");
+}
+
+/// With the setting off, only the Transfer menu starts a download.
+#[test]
+fn a_kermit_download_waits_when_told_to() {
+    let s = Scratch::new("kermit-manual");
+    let first = nightcarrier_transfer::kermit::Sender::new(Vec::new()).start();
+    let board = FakeBoard::start(Behaviour::Answer([b"Go. ".as_slice(), &first].concat()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("CP/M board", "ansi")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    let label = "Start downloads automatically";
+    h.get_by_label(label).scroll_to_me();
+    super::support::idle(&mut h, 0.3);
+    click(&mut h, label);
+    let saved = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+    assert!(!saved.kermit_auto);
+    h.state_mut().windows.show_settings = false;
+    h.run_steps(3);
+    super::keys::open_and_connect(&mut h, "CP/M board");
+    wait_for(&mut h, 5.0, "the text", |h| {
+        screen_text(h.state()).contains("Go.")
+    });
+    super::support::idle(&mut h, 0.5);
+    assert!(h.state().transfer.is_none());
+    click(&mut h, "Transfer");
+    click_item(&mut h, "Kermit Receive");
+    assert_eq!(h.state().status, "Kermit receive; waiting for the sender");
+}
+
+/// G-Kermit on the board sends two files; then takes two from Kermit Send…
+#[test]
+fn kermit_both_ways_with_g_kermit() {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let Some(gkermit) = std::env::split_paths(&path)
+        .map(|d| d.join("gkermit"))
+        .find(|p| p.is_file())
+    else {
+        eprintln!("G-Kermit isn't installed: skipped");
+        return;
+    };
+    let s = Scratch::new("gkermit");
+    let mine = s.dir.join("mine");
+    let files = two_files(&mine);
+    let board_dir = s.dir.join("board");
+    std::fs::create_dir_all(&board_dir).unwrap();
+    // -P: names as they are.
+    let run = |more: &[&str], dir: &std::path::Path| {
+        let args = ["-X", "-q", "-i", "-P"].iter().chain(more);
+        let args = args.map(|a| a.to_string()).collect();
+        FakeBoard::start(Behaviour::Program(gkermit.clone(), args, dir.into()))
+    };
+    let sends = run(&["-s", "FIRST.TXT", "SECOND.BIN"], &mine);
+    let takes = run(&["-r"], &board_dir);
+    let mut config = s.config();
+    config.address_book = vec![
+        sends.entry("Files board", "ansi"),
+        takes.entry("Upload board", "ansi"),
+    ];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    super::keys::open_and_connect(&mut h, "Files board");
+    wait_for(&mut h, 30.0, "both files", |h| {
+        h.state().saved_files.len() == 2 && h.state().transfer.is_none()
+    });
+    for (name, data) in &files {
+        let got = std::fs::read(s.dir.join("downloads").join(name)).unwrap();
+        assert_eq!(&got, data, "{name}");
+    }
+
+    let mut h = app(&s.config_path());
+    super::keys::open_and_connect(&mut h, "Upload board");
+    wait_for(&mut h, 5.0, "the call", |h| h.state().is_connected());
+    script::answer(files.iter().map(|(n, _)| mine.join(n)).collect());
+    click(&mut h, "Transfer");
+    click_item(&mut h, "Kermit Send…");
+    wait_for(&mut h, 30.0, "the upload", |h| {
+        h.state()
+            .status
+            .starts_with("Kermit sent 2 files, 23000 bytes")
+    });
+    for (name, data) in &files {
+        assert_eq!(&std::fs::read(board_dir.join(name)).unwrap(), data);
+    }
 }

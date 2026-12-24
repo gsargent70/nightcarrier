@@ -568,12 +568,24 @@ impl App {
             )
             .changed();
         ui.end_row();
+        ui.label("Kermit");
+        changed |= ui
+            .checkbox(
+                &mut self.config.kermit_auto,
+                "Start downloads automatically",
+            )
+            .on_hover_text(
+                "When the board starts sending with Kermit, receive the files \
+                 straight into the download folder",
+            )
+            .changed();
+        ui.end_row();
         ui.label("Download folder");
         ui.horizontal(|ui| {
             let dir = self.download_dir();
             ui.label(short_path(&dir, 40)).on_hover_text(format!(
-                "Zmodem, Ymodem and Multi-Punter downloads are saved here, never \
-                 overwriting a file:\n{}",
+                "Zmodem, Ymodem, Kermit and Multi-Punter downloads are saved here, \
+                 never overwriting a file:\n{}",
                 dir.display()
             ));
             if ui.button("Choose…").clicked() {
@@ -657,6 +669,7 @@ impl App {
         self.config.strip_xmodem_padding = d.strip_xmodem_padding;
         self.config.zmodem_auto = d.zmodem_auto;
         self.config.multi_punter_auto = d.multi_punter_auto;
+        self.config.kermit_auto = d.kermit_auto;
         self.config.download_dir = d.download_dir;
         self.config.connect_timeout = d.connect_timeout;
         self.config.paste_char_delay_ms = d.paste_char_delay_ms;
