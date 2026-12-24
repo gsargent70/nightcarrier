@@ -68,6 +68,11 @@ impl Audio {
 
     /// Play a sound after those waiting on its channel.
     pub fn play(&mut self, channel: Channel, steps: Vec<Step>) {
+        // A failure stopped what was waiting, on every channel. Nothing is
+        // wrong now until this one fails too.
+        if lock(&self.shared.problem).take().is_some() {
+            self.ends = [None; CHANNELS];
+        }
         let now = Instant::now();
         let from = self.ends[channel as usize].map_or(now, |t| t.max(now));
         self.ends[channel as usize] =
@@ -77,8 +82,6 @@ impl Audio {
             self.played.push((channel, steps));
             return;
         }
-        // Nothing is wrong until this one fails too.
-        *lock(&self.shared.problem) = None;
         lock(&self.shared.mixer).play(channel, steps);
         let awake = self.wake.as_ref().is_some_and(|w| w.send(()).is_ok());
         if !awake {
@@ -94,6 +97,9 @@ impl Audio {
 
     /// How long the sounds on this channel still take, in seconds.
     pub fn left(&self, channel: Channel) -> f32 {
+        if lock(&self.shared.problem).is_some() {
+            return 0.0;
+        }
         self.ends[channel as usize].map_or(0.0, |t| {
             t.saturating_duration_since(Instant::now()).as_secs_f32()
         })
@@ -103,6 +109,13 @@ impl Audio {
     pub fn playing(&self, channel: Channel) -> bool {
         self.ends[channel as usize].is_some_and(|t| Instant::now() < t)
             && lock(&self.shared.problem).is_none()
+    }
+
+    /// As the playing thread does when the sound system fails.
+    #[cfg(test)]
+    pub fn fail(&self, why: &str) {
+        lock(&self.shared.mixer).stop_all();
+        *lock(&self.shared.problem) = Some(why.into());
     }
 
     /// Why there's no sound, if the last one couldn't be played.

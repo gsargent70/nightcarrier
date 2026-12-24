@@ -108,6 +108,8 @@ pub struct Interpreter {
     /// Which introducers start a music string (CTerm's `CSI = Ps M`): 0 is
     /// `CSI |` only, 1 adds `CSI N`, 2 adds `CSI M`.
     music_codes: u16,
+    /// Music strings begun, so one can be told from the next.
+    pub strings_begun: u32,
     /// A music string has just ended: a shift-in straight after it, which
     /// boards send for terminals that don't know the music, isn't shown.
     music_ended: bool,
@@ -152,6 +154,7 @@ impl Interpreter {
             string: Vec::new(),
             music: Vec::new(),
             music_codes: 2,
+            strings_begun: 0,
             music_ended: false,
             cell_size: (8, 16),
         }
@@ -595,6 +598,7 @@ impl Interpreter {
                     } =>
             {
                 self.string.clear();
+                self.strings_begun = self.strings_begun.wrapping_add(1);
                 self.state = State::Music(f);
             }
             (Some(b'='), b'M') if !self.amiga => {

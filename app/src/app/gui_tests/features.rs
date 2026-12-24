@@ -310,6 +310,51 @@ fn ansi_music_plays_until_stopped() {
     assert!(!playing(&h));
 }
 
+/// Sound that failed stopped the queue: nothing is left to wait for, and
+/// the next bell doesn't bring the old tune's button back.
+#[test]
+fn a_sound_failure_forgets_what_was_waiting() {
+    use nightcarrier_sound::Channel;
+    let (s, _board, config) = board_with("ansi", b"Ready.");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let audio = &mut h.state_mut().audio;
+    let note = nightcarrier_sound::bell();
+    audio.play(Channel::Music, vec![note.clone(); 500].concat());
+    assert!(audio.left(Channel::Music) > 10.0);
+    audio.fail("the server went away");
+    assert_eq!(audio.left(Channel::Music), 0.0);
+    audio.play(Channel::Bell, note);
+    assert!(!audio.playing(Channel::Music));
+    assert_eq!(audio.left(Channel::Music), 0.0);
+}
+
+/// Text held after a second `CSI M` waits its own half second, even when
+/// it's as long as what the first one held.
+#[test]
+fn each_possible_tune_waits_its_own_time() {
+    let (s, board, config) = board_with("ansi", b"Ready.");
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Ready.");
+    board.send(b"\x1b[=2M\x1b[M");
+    wait_for(&mut h, 3.0, "the first", |h| {
+        h.state().machine.held().is_some()
+    });
+    h.step();
+    // As if the first had waited nearly its whole time.
+    let long_ago = std::time::Instant::now() - std::time::Duration::from_millis(400);
+    h.state_mut().held.1 = long_ago;
+    board.send(b"FC\x0eNext\x1b[M");
+    wait_for(&mut h, 3.0, "the second", |h| {
+        screen_text(h.state()).contains("Next")
+    });
+    assert!(
+        h.state().held.1 > long_ago,
+        "the second took the first's time"
+    );
+}
+
 /// Modem sounds (CONN-14): off to start with; turned on, a call dials
 /// and then shakes hands, or is busy, or rings until it's given up.
 #[test]

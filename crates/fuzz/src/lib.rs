@@ -364,8 +364,10 @@ fn machine(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
                 mixer.play(nightcarrier_sound::Channel::Music, steps);
                 mixer.fill(&mut [0.0; 256], 8000);
             }
-            if m.held() > 5000 {
-                return Err(format!("{} bytes held", m.held()));
+            if let Some((_, held)) = m.held()
+                && held > 5000
+            {
+                return Err(format!("{held} bytes held"));
             }
         }
         m.show_held(&mut s);

@@ -338,9 +338,9 @@ pub struct App {
     dialling: modem::Dialling,
     /// Where the board's tune stands (MACH-21).
     tune: Tune,
-    /// Received text held back because it may be a tune: how much, and
-    /// since when it's been that much.
-    held: (usize, Instant),
+    /// Received text held back because it may be a tune: which and how
+    /// much, and since when it's been that much.
+    held: (Option<(u32, usize)>, Instant),
     /// Bells rung this run (for the control socket).
     bells: u64,
     /// Scroll the terminal to show this absolute row on the next frame.
@@ -508,7 +508,7 @@ impl App {
             audio,
             dialling: Default::default(),
             tune: Tune::default(),
-            held: (0, Instant::now()),
+            held: (None, Instant::now()),
             bells: 0,
             scroll_to_row: None,
             drag_hover: false,
@@ -536,13 +536,25 @@ impl App {
                 }) = parse_target(&arg)
             {
                 let host = host.as_str();
+                // The board may be one of those lost from the settings file
+                // (SET-21), and need its encryption.
+                let known = |e: &Entry| e.address.eq_ignore_ascii_case(host) && e.port == port;
+                if app.windows.rescue.is_some()
+                    && protocol.is_none()
+                    && !app.config.address_book.iter().any(known)
+                {
+                    app.status = format!(
+                        "Not calling {arg}: its settings may be among those that couldn't be read"
+                    );
+                    return app;
+                }
                 // An address-book entry for the same board brings its
                 // machine, Telnet and colour settings.
                 let mut entry = app
                     .config
                     .address_book
                     .iter()
-                    .find(|e| e.address.eq_ignore_ascii_case(host) && e.port == port)
+                    .find(|e| known(e))
                     .cloned()
                     .unwrap_or_else(|| Entry::new(host, host, port));
                 if let Some(p) = protocol {
@@ -1222,7 +1234,7 @@ impl App {
         if held != self.held.0 {
             self.held = (held, now);
         }
-        if held == 0 {
+        if held.is_none() {
             return;
         }
         let waited = now - self.held.1;
@@ -1230,7 +1242,7 @@ impl App {
             ctx.request_repaint_after(HOLD - waited);
         } else {
             self.machine.show_held(&mut self.screen);
-            self.held.0 = 0;
+            self.held.0 = None;
         }
     }
 

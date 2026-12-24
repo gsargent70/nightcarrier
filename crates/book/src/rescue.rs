@@ -5,7 +5,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value, json};
+use serde::de::{DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde_json::{Map, Number, Value, json};
 
 use crate::{Config, file_time};
 
@@ -20,6 +21,8 @@ pub enum Trouble {
 
 /// Put together wrongly, these send a password too early: all or nothing.
 const WHOLE: &str = "loginSteps";
+/// What `{user}` in those steps stands for: they go when it does.
+const LOGIN_NAME: &str = "loginUser";
 /// An entry that lost one of these would be called another way, perhaps
 /// without its encryption: it's left out instead.
 const HOW_TO_CALL: [&str; 3] = ["ssh", "tls", "telnet"];
@@ -52,7 +55,10 @@ impl Config {
         {
             return (config, None);
         }
-        let value: Value = match serde_json::from_str(&text) {
+        let mut twice = Vec::new();
+        let mut json = serde_json::Deserializer::from_str(&text);
+        let read = Reader(&mut twice).deserialize(&mut json);
+        let value = match read.and_then(|v| json.end().map(|()| v)) {
             Ok(v) => v,
             Err(e) => {
                 let why = format!("Line {}, column {}: {e}.", e.line(), e.column());
@@ -64,12 +70,14 @@ impl Config {
         };
         let fits = |v: &Value| v.is_object() && Config::deserialize_value(v).is_some();
         match mend(value, "", &fits, &mut lost).and_then(|v| Config::deserialize_value(&v)) {
-            // Only a value given twice, where the last one counts.
-            Some(config) if lost.is_empty() => {
-                lost.push("a setting given twice".into());
+            Some(config) => {
+                lost.extend(
+                    twice
+                        .into_iter()
+                        .map(|key| format!("{key} (given twice: the last one is used)")),
+                );
                 (config, Some(Trouble::Lost(lost)))
             }
-            Some(config) => (config, Some(Trouble::Lost(lost))),
             None => (
                 Config::default(),
                 Some(Trouble::Unreadable("It doesn't hold settings.".into())),
@@ -79,6 +87,75 @@ impl Config {
 
     fn deserialize_value(v: &Value) -> Option<Config> {
         serde::Deserialize::deserialize(v).ok()
+    }
+}
+
+/// Reads JSON as [`Value`] does, the last of two values with one name
+/// winning, and notes those names. Where the wrong one of the two could do
+/// harm neither counts: `null` takes their place, which doesn't fit.
+struct Reader<'a>(&'a mut Vec<String>);
+
+impl<'de> DeserializeSeed<'de> for Reader<'_> {
+    type Value = Value;
+
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Reader<'_> {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("any JSON value")
+    }
+
+    fn visit_unit<E>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_bool<E>(self, v: bool) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_i64<E>(self, v: i64) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_u64<E>(self, v: u64) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_f64<E>(self, v: f64) -> Result<Value, E> {
+        Ok(Number::from_f64(v).map_or(Value::Null, Value::Number))
+    }
+
+    fn visit_str<E>(self, v: &str) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        let mut items = Vec::new();
+        while let Some(item) = seq.next_element_seed(Reader(&mut *self.0))? {
+            items.push(item);
+        }
+        Ok(Value::Array(items))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let mut read = Map::new();
+        while let Some(key) = map.next_key::<String>()? {
+            let mut value = map.next_value_seed(Reader(&mut *self.0))?;
+            if read.contains_key(&key) {
+                if key == WHOLE || HOW_TO_CALL.contains(&key.as_str()) {
+                    value = Value::Null;
+                } else if !self.0.contains(&key) {
+                    self.0.push(key.clone());
+                }
+            }
+            read.insert(key, value);
+        }
+        Ok(Value::Object(read))
     }
 }
 
@@ -144,6 +221,7 @@ fn mend_object(
     let base = [json!({}), entry].into_iter().find(|b| fits(b))?;
     let is_entry = !fits(&json!({}));
     let mut kept = Map::new();
+    let mut no_name = false;
     for (key, value) in map {
         let name = match at {
             "" => key.clone(),
@@ -163,8 +241,11 @@ fn mend_object(
                 kept.insert(key, value);
             }
             None if is_entry && HOW_TO_CALL.contains(&key.as_str()) => return None,
-            None => {}
+            None => no_name |= is_entry && key == LOGIN_NAME,
         }
+    }
+    if no_name && kept.remove(WHOLE).is_some() {
+        lost.push(format!("{at}: {WHOLE}"));
     }
     Some(Value::Object(kept))
 }
@@ -182,11 +263,31 @@ pub fn keep_copy(path: &Path, now: u64) -> io::Result<PathBuf> {
         };
         let copy = path.with_file_name(format!("{stem}-kept-{time}{again}.json"));
         if !copy.try_exists()? {
-            std::fs::copy(path, &copy)?;
+            // Half a copy must not look like a good one, and a good one is
+            // on the disk before the file itself is replaced.
+            let copied = std::fs::copy(path, &copy).and_then(|_| flush(&copy));
+            if let Err(e) = copied {
+                let _ = std::fs::remove_file(&copy);
+                return Err(e);
+            }
             return Ok(copy);
         }
     }
     Err(io::Error::other("too many copies"))
+}
+
+/// Wait until `path` is on the disk. A copy that can't be opened for
+/// writing (its settings file is read-only) is still a good copy.
+fn flush(path: &Path) -> io::Result<()> {
+    use io::ErrorKind::{InvalidInput, Unsupported};
+    match std::fs::OpenOptions::new().append(true).open(path) {
+        Ok(file) => match file.sync_all() {
+            // Some network and USB filesystems can't be asked.
+            Err(e) if matches!(e.kind(), InvalidInput | Unsupported) => Ok(()),
+            done => done,
+        },
+        Err(_) => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -304,6 +405,58 @@ mod tests {
         assert_eq!(lost, ["address book entry “First”: loginSteps"]);
     }
 
+    /// Without its name, `{user}` would answer the board with a blank line.
+    #[test]
+    fn login_steps_go_with_a_lost_user_name() {
+        let mut v = good();
+        v["addressBook"][0]["loginSteps"] = json!([{"wait": "name", "send": "{user}\n"}]);
+        v["addressBook"][0]["loginUser"] = json!(1234);
+        let (c, lost) = rescue(&v);
+        assert_eq!(names(&c), ["First", "Second", "Third"]);
+        assert!(c.address_book[0].login_steps.is_empty());
+        assert_eq!(
+            lost,
+            [
+                "address book entry “First”: loginUser",
+                "address book entry “First”: loginSteps"
+            ]
+        );
+    }
+
+    /// Each setting given twice is named, whatever else is wrong, and a
+    /// board's way of connecting is never taken from the second one.
+    #[test]
+    fn settings_given_twice_are_named() {
+        let whole = good().to_string();
+        let lost = |text: &str| match Config::rescue(text.as_bytes()) {
+            (c, Some(Trouble::Lost(lost))) => (c, lost),
+            other => panic!("{other:?}"),
+        };
+        let twice = whole.replacen('{', "{\"addressBook\":[],", 1);
+        let (c, l) = lost(&twice);
+        assert_eq!(names(&c), ["First", "Second", "Third"]);
+        assert_eq!(l, ["addressBook (given twice: the last one is used)"]);
+        // Something else wrong too.
+        let both = twice
+            .replacen('{', "{\"scale\":999,", 1)
+            .replace("\"scale\":2", "\"scale\":999");
+        let (_, l) = lost(&both);
+        assert!(l.iter().any(|n| n.starts_with("addressBook (")), "{l:?}");
+        assert!(l.iter().any(|n| n.starts_with("scale")), "{l:?}");
+        // In an entry, whichever comes last.
+        for (first, last) in [(true, false), (false, true)] {
+            let ssh = whole.replacen(
+                "\"address\":\"first.example\"",
+                &format!("\"address\":\"first.example\",\"ssh\":{first},\"ssh\":{last}"),
+                1,
+            );
+            assert_ne!(ssh, whole);
+            let (c, l) = lost(&ssh);
+            assert_eq!(names(&c), ["Second", "Third"]);
+            assert_eq!(l, ["address book entry “First”"]);
+        }
+    }
+
     #[test]
     fn macros_keep_their_numbers() {
         let mut v = good();
@@ -374,6 +527,15 @@ mod tests {
         assert!(second.ends_with("config-kept-1970-01-01_000000-2.json"));
         assert_eq!(std::fs::read(first).unwrap(), b"one \xFF");
         assert_eq!(std::fs::read(second).unwrap(), b"two");
+        // A copy that fails partway isn't left looking like a good one.
+        // This file opens, and fails when it's read.
+        #[cfg(target_os = "linux")]
+        {
+            let broken = dir.join("broken.json");
+            std::os::unix::fs::symlink("/proc/self/mem", &broken).unwrap();
+            assert!(keep_copy(&broken, 0).is_err());
+            assert!(!dir.join("broken-kept-1970-01-01_000000.json").exists());
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -99,3 +99,41 @@ fn a_good_or_missing_file_says_nothing() {
     assert!(app(&s.config_path()).state().windows.rescue.is_none());
     assert!(copies(&s).is_empty());
 }
+
+/// `nightcarrier host:port` for a board that may have been in the part of
+/// the address book that was lost: it isn't called as a plain one.
+#[test]
+fn a_board_that_may_have_been_lost_is_not_called() {
+    let s = Scratch::new("rescue-call");
+    let board = FakeBoard::start(Behaviour::Answer(b"Ready.".to_vec()));
+    let entry = board.entry("Mine", "ansi");
+    let target = format!("{}:{}", entry.address, entry.port);
+    let with = |tls: Value| {
+        write(&s, |v| {
+            v["addressBook"] = json!([entry]);
+            v["addressBook"][0]["tls"] = tls.clone();
+        })
+    };
+    with(json!("yes"));
+    let mut h = app_given(&s.config_path(), &target);
+    idle(&mut h, 0.5);
+    assert_eq!(board.calls(), 0);
+    let status = &h.state().status;
+    assert!(
+        status.starts_with(&format!("Not calling {target}")),
+        "{status}"
+    );
+    drop(h);
+
+    // With a protocol asked for, or the board still in the book, it is.
+    with(json!("yes"));
+    let mut h = app_given(&s.config_path(), &format!("telnet://{target}"));
+    wait_for(&mut h, 3.0, "the call", |_| board.calls() == 1);
+    drop(h);
+    write(&s, |v| {
+        v["addressBook"] = json!([entry]);
+        v["scale"] = json!(999);
+    });
+    let mut h = app_given(&s.config_path(), &target);
+    wait_for(&mut h, 3.0, "the call", |_| board.calls() == 2);
+}

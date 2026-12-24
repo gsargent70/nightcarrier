@@ -64,10 +64,23 @@ pub fn app(config_path: &Path) -> Harness<'static, App> {
 }
 
 pub fn app_sized(config_path: &Path, size: egui::Vec2) -> Harness<'static, App> {
+    start(config_path, size, None)
+}
+
+/// The app started with `argument` on its command line.
+pub fn app_given(config_path: &Path, argument: &str) -> Harness<'static, App> {
+    start(
+        config_path,
+        egui::vec2(1100.0, 760.0),
+        Some(argument.into()),
+    )
+}
+
+fn start(config_path: &Path, size: egui::Vec2, argument: Option<PathBuf>) -> Harness<'static, App> {
     let path = config_path.to_path_buf();
     let mut h = Harness::builder()
         .with_size(size)
-        .build_eframe(move |cc| App::with_config_path(cc, None, Some(path)));
+        .build_eframe(move |cc| App::with_config_path(cc, argument, Some(path)));
     h.run_steps(2);
     h
 }

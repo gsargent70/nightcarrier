@@ -822,8 +822,11 @@ the window then says which line to look at. To use a kept file again, close
 NightCarrier, correct it and rename it to `config.json`. Two things are left
 out rather than guessed: a board whose way of connecting (`ssh`, `tls` or
 `telnet`) can't be read, so it's never called without its encryption, and a
-board's auto-login steps when one of them is wrong, so a password is never
-sent at the wrong moment.
+board's auto-login steps when one of them (or the user name they send) is
+wrong, so a password is never sent at the wrong moment. On that
+start, `nightcarrier host:port` doesn't call a board that isn't in the
+address book, as it may be one that was left out; naming the protocol
+(`telnet://host:port`) does.
 
 **Portable copy:** to carry NightCarrier on a USB stick, unpack the
 Windows zip (or the Linux release; not the Mac app) onto it and make an empty file named

@@ -178,8 +178,9 @@ impl Machine for Ansi {
         std::mem::take(&mut self.interp.music)
     }
 
-    fn held(&self) -> usize {
-        self.interp.held()
+    fn held(&self) -> Option<(u32, usize)> {
+        let held = self.interp.held();
+        (held > 0).then_some((self.interp.strings_begun, held))
     }
 
     fn show_held(&mut self, screen: &mut Screen) {

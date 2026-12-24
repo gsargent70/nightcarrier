@@ -237,10 +237,11 @@ pub trait Machine: Send {
         Vec::new()
     }
 
-    /// How much received text waits unshown because it may be the start of
-    /// a tune. When this stops changing, [`Machine::show_held`] shows it.
-    fn held(&self) -> usize {
-        0
+    /// Received text that waits unshown because it may be the start of a
+    /// tune: a number that differs from the last such text's, and how many
+    /// bytes. When this stops changing, [`Machine::show_held`] shows it.
+    fn held(&self) -> Option<(u32, usize)> {
+        None
     }
 
     /// Show the text [`Machine::held`] counts, or drop it if it can only
