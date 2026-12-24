@@ -276,6 +276,8 @@ Use the **Transfer** menu, or these shortcuts:
 | Alt+T | Ymodem Send… (choose one or more files) |
 | Alt+Z | Zmodem Receive (usually starts by itself; see below) |
 | Alt+Y | Zmodem Send… |
+| (menu only) | Kermit Receive (usually starts by itself; see below) |
+| (menu only) | Kermit Send… (choose one or more files) |
 | Alt+X or Esc | Cancel transfer |
 | Alt+W | Save received file… |
 
@@ -331,6 +333,18 @@ instead of being sent again. To upload, start the board's YMODEM upload,
 then **Ymodem Send…** (Alt+T) and pick the files; NightCarrier follows the
 board's choice of YMODEM or YMODEM-G. YMODEM has been checked against
 `lrzsz` (`sb` / `rb`), both ways and in both modes.
+
+**Kermit** is offered by many CP/M, Atari ST, Apple and Unix boards. Start
+the board's Kermit download and NightCarrier receives it by itself: every
+file goes into your Downloads folder like ZMODEM's. Turn this off in
+Settings → Transfers to start it yourself with **Kermit Receive**. To
+upload, start the board's Kermit upload (often `RECEIVE`), then choose
+**Kermit Send…** and pick the files. If the board refuses a file, the rest
+still go, and the status bar says how many it took. Files travel exactly as
+they are, so if the board asks, choose **binary** rather than text; a text
+file sent as text arrives with CR LF line ends. NightCarrier uses long
+packets when the board can, and copes with 7-bit lines. Kermit has been
+checked against C-Kermit and G-Kermit, both ways.
 
 **Multi-Punter**, the batch version of Punter that many C64 boards' file
 sections use, sends several files in one go. When a C64 board starts a

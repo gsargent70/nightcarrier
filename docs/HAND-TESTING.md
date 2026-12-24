@@ -144,6 +144,11 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       v1.0.3)
 - [ ] **12.** Upload two files with **Multi-Punter Send…** to a board that
       accepts Multi-Punter uploads. (XFER-10, #17, v1.0.3)
+- [ ] **45.** On a board that offers Kermit (many CP/M and Unix boards),
+      download a file, choosing binary if it asks: NightCarrier starts by
+      itself and the file opens. Then upload one with **Transfer → Kermit
+      Send…**. By hand because the tests use C-Kermit and G-Kermit on this
+      PC, not a board's own older Kermit. (XFER-14, #69)
 
 ### At this PC: ROMs and files of your own
 

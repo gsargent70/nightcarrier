@@ -34,8 +34,8 @@ running in emulators; the ANSI screen against tmux.
   ROMs (for example VICE's) or font files can be chosen in Settings for the
   original look.
 - **File transfers:** XMODEM (CRC, checksum and 1K), YMODEM and YMODEM-G,
-  Punter and Multi-Punter for the C64, and ZMODEM; ZMODEM and
-  Multi-Punter downloads start by themselves.
+  Punter and Multi-Punter for the C64, ZMODEM and Kermit; ZMODEM, Kermit
+  and Multi-Punter downloads start by themselves.
 - **Address book** with screenshot previews, one group per machine, a
   filter, and import/export of one entry, a machine's group or the whole
   book (NightCarrier's `.ncbook` files, or `.ccgbbs` for C64 entries).
@@ -199,7 +199,7 @@ MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
 | `crates/vt52` (`nightcarrier-vt52`) | VT52, CP/M (ADM-3A / Kaypro), Atari ST and MSX profiles: one interpreter with flavours, keymaps, text export, TOS and MSX BIOS font loading (`docs/vt52-spec.md`) | core |
 | `crates/apple2` (`nightcarrier-apple2`) | Apple II profile (40 and 80 columns): IIe / IIc firmware text output with inverse and MouseText, keymap, text export, video-ROM loading (`docs/apple2-spec.md`) | core |
 | `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
-| `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), YMODEM / YMODEM-G, Punter, Multi-Punter and ZMODEM (batch receive, send) | none |
+| `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), YMODEM / YMODEM-G, Punter, Multi-Punter, ZMODEM (batch receive, send) and Kermit | none |
 | `crates/sound` (`nightcarrier-sound`) | Sounds worked out as samples, and their mixer; no sound device | none |
 | `crates/telnet` (`nightcarrier-telnet`) | Sans-IO Telnet client codec: IAC escaping, option negotiation (BINARY, SGA, ECHO, TTYPE, NAWS) | none |
 | `crates/book` (`nightcarrier-book`) | Address book (`.ccgbbs`-compatible, and `.ncbook` files of many entries), config | serde, base64 |

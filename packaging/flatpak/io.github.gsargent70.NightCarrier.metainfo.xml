@@ -18,7 +18,7 @@
     </p>
     <ul>
       <li>Every machine has a built-in font; your own ROMs give the original look</li>
-      <li>XMODEM, YMODEM, Punter, Multi-Punter and ZMODEM file transfers</li>
+      <li>XMODEM, YMODEM, Punter, Multi-Punter, ZMODEM and Kermit file transfers</li>
       <li>Raw, Telnet or SSH connections, with an address book and auto-login</li>
       <li>Scrollback, find, copy and paste, session logs and an art viewer</li>
     </ul>

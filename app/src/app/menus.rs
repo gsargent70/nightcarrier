@@ -223,6 +223,10 @@ impl App {
                         self.start_receive(Kind::ZmodemReceive);
                         ui.close();
                     }
+                    if item(ui, idle, "Kermit Receive", "") {
+                        self.start_receive(Kind::KermitReceive);
+                        ui.close();
+                    }
                     ui.separator();
                     if item(ui, idle, "Xmodem Send…", "Alt+S") {
                         self.choose_send_file(ctx, Kind::XmodemSend);
@@ -246,6 +250,10 @@ impl App {
                     }
                     if item(ui, idle, "Zmodem Send…", "Alt+Y") {
                         self.choose_send_file(ctx, Kind::ZmodemSend);
+                        ui.close();
+                    }
+                    if item(ui, idle, "Kermit Send…", "") {
+                        self.choose_send_file(ctx, Kind::KermitSend);
                         ui.close();
                     }
                     ui.separator();

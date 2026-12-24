@@ -4,10 +4,12 @@
 
 use std::time::{Duration, Instant};
 
-use crate::{Status, TIMEOUT_MS, multi, punter, xmodem, ymodem, zmodem};
+use crate::{Status, TIMEOUT_MS, kermit, multi, punter, xmodem, ymodem, zmodem};
 
 /// ZMODEM waits longer before re-asking: senders may pause between files.
 const ZMODEM_TIMEOUT_MS: u64 = 5000;
+/// So does Kermit, whose other end keeps time as well.
+const KERMIT_TIMEOUT_MS: u64 = 5000;
 
 /// What the user asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +26,8 @@ pub enum Kind {
     YmodemSend,
     ZmodemReceive,
     ZmodemSend,
+    KermitReceive,
+    KermitSend,
 }
 
 impl Kind {
@@ -41,6 +45,8 @@ impl Kind {
             Kind::YmodemSend => "Ymodem send",
             Kind::ZmodemReceive => "Zmodem receive",
             Kind::ZmodemSend => "Zmodem send",
+            Kind::KermitReceive => "Kermit receive",
+            Kind::KermitSend => "Kermit send",
         }
     }
 
@@ -52,6 +58,7 @@ impl Kind {
             Kind::YmodemReceive | Kind::YmodemSend => "Ymodem",
             Kind::YmodemGReceive => "Ymodem-G",
             Kind::ZmodemReceive | Kind::ZmodemSend => "Zmodem",
+            Kind::KermitReceive | Kind::KermitSend => "Kermit",
             _ => "Xmodem",
         }
     }
@@ -65,6 +72,20 @@ impl Kind {
                 | Kind::YmodemReceive
                 | Kind::YmodemGReceive
                 | Kind::ZmodemReceive
+                | Kind::KermitReceive
+        )
+    }
+
+    /// Receives any number of files, each saved as it arrives.
+    pub fn is_batch_receive(self) -> bool {
+        self.is_receive() && !matches!(self, Kind::XmodemReceive | Kind::PunterReceive)
+    }
+
+    /// Sends any number of files.
+    pub fn is_batch_send(self) -> bool {
+        matches!(
+            self,
+            Kind::MultiPunterSend | Kind::YmodemSend | Kind::KermitSend
         )
     }
 
@@ -92,6 +113,8 @@ enum Engine {
     YmodemSend(ymodem::Sender),
     ZmodemReceive(zmodem::Receiver),
     ZmodemSend(zmodem::Sender),
+    KermitReceive(kermit::Receiver),
+    KermitSend(kermit::Sender),
 }
 
 /// Dispatch a method call to whichever engine is running.
@@ -108,6 +131,8 @@ macro_rules! each {
             Engine::YmodemSend($e) => $body,
             Engine::ZmodemReceive($e) => $body,
             Engine::ZmodemSend($e) => $body,
+            Engine::KermitReceive($e) => $body,
+            Engine::KermitSend($e) => $body,
         }
     };
 }
@@ -219,9 +244,25 @@ impl Transfer {
         (t, out)
     }
 
+    /// Start a Kermit receive (batch). Nothing is sent until the sender
+    /// speaks or a while passes. Files come out of [`Transfer::take_files`].
+    pub fn kermit_receive(now: Instant) -> (Transfer, Vec<u8>) {
+        let engine = Engine::KermitReceive(kermit::Receiver::new());
+        (Transfer::new(Kind::KermitReceive, engine, now), Vec::new())
+    }
+
+    /// Start a Kermit batch send. Returns the transfer and the first packet.
+    pub fn kermit_send(files: Vec<kermit::OutgoingFile>, now: Instant) -> (Transfer, Vec<u8>) {
+        let mut tx = kermit::Sender::new(files);
+        let out = tx.start();
+        let t = Transfer::new(Kind::KermitSend, Engine::KermitSend(tx), now);
+        (t, out)
+    }
+
     fn new(kind: Kind, engine: Engine, now: Instant) -> Transfer {
         let ms = match kind {
             Kind::ZmodemReceive | Kind::ZmodemSend => ZMODEM_TIMEOUT_MS,
+            Kind::KermitReceive | Kind::KermitSend => KERMIT_TIMEOUT_MS,
             _ => TIMEOUT_MS,
         };
         Transfer {
@@ -232,12 +273,20 @@ impl Transfer {
         }
     }
 
-    /// ZMODEM and YMODEM files finished since the last call (each has a
+    /// ZMODEM, YMODEM and Kermit files finished since the last call (each has a
     /// safe name).
     pub fn take_files(&mut self) -> Vec<zmodem::ReceivedFile> {
         match &mut self.engine {
             Engine::ZmodemReceive(r) => r.take_completed(),
             Engine::YmodemReceive(r) => r
+                .take_completed()
+                .into_iter()
+                .map(|f| zmodem::ReceivedFile {
+                    name: f.name,
+                    data: f.data,
+                })
+                .collect(),
+            Engine::KermitReceive(r) => r
                 .take_completed()
                 .into_iter()
                 .map(|f| zmodem::ReceivedFile {
@@ -337,6 +386,7 @@ impl Transfer {
             Engine::MultiSend(s) => (s.sent(), s.progress().3),
             Engine::YmodemSend(s) => (s.sent(), s.progress().3),
             Engine::ZmodemSend(s) => (s.sent(), s.remaining()),
+            Engine::KermitSend(s) => (s.sent().1, s.progress().3),
             _ => (0, 0),
         }
     }
@@ -347,7 +397,25 @@ impl Transfer {
             Engine::ZmodemReceive(r) => return zmodem_receive_text(r),
             Engine::MultiReceive(r) => return multi_receive_text(r),
             Engine::MultiSend(s) => return multi_send_text(s),
-            Engine::YmodemReceive(r) => return ymodem_receive_text(self.kind.protocol(), r),
+            Engine::YmodemReceive(r) => {
+                return batch_receive_text(
+                    self.kind.protocol(),
+                    r.status(),
+                    r.totals(),
+                    r.progress(),
+                    None,
+                );
+            }
+            Engine::KermitReceive(r) => {
+                return batch_receive_text(
+                    "Kermit",
+                    r.status(),
+                    r.totals(),
+                    r.progress(),
+                    r.message(),
+                );
+            }
+            Engine::KermitSend(s) => return kermit_send_text(s),
             Engine::YmodemSend(s) => return ymodem_send_text(s),
             _ => {}
         }
@@ -425,14 +493,27 @@ fn multi_send_text(s: &multi::Sender) -> String {
     }
 }
 
-fn ymodem_receive_text(p: &str, r: &ymodem::Receiver) -> String {
-    let (files, bytes) = r.totals();
+/// A batch receive's text. `message`: why the other end stopped, in its
+/// own words.
+fn batch_receive_text(
+    p: &str,
+    status: &Status,
+    (files, bytes): (usize, usize),
+    progress: Option<(&str, usize, Option<usize>)>,
+    message: Option<&str>,
+) -> String {
     let done = if files > 0 {
         format!(" ({} done, {bytes} bytes)", files_text(files))
     } else {
         String::new()
     };
-    match (r.status(), r.progress()) {
+    match (status, progress) {
+        (Status::CancelledByRemote, _) if message.is_some() => {
+            format!(
+                "{p} stopped by endpoint: {}{done}",
+                message.unwrap_or_default()
+            )
+        }
         (Status::CancelledByRemote, _) => format!("{p} cancelled by endpoint{done}"),
         (Status::CancelledByUser, _) => format!("{p} cancelled by user{done}"),
         (Status::Failed(why), _) => format!("{p} failed: {why}{done}"),
@@ -458,6 +539,29 @@ fn ymodem_send_text(s: &ymodem::Sender) -> String {
             sent + 1
         ),
         (_, None) => format!("Ymodem send; {sent} of {total} sent"),
+    }
+}
+
+fn kermit_send_text(s: &kermit::Sender) -> String {
+    let (index, total, name, left) = s.progress();
+    let (sent, bytes) = s.sent();
+    match (s.status(), name) {
+        (Status::CancelledByRemote, _) => match s.message() {
+            Some(why) => format!("Kermit stopped by endpoint: {why} ({sent} of {total} sent)"),
+            None => format!("Kermit cancelled by endpoint ({sent} of {total} sent)"),
+        },
+        (Status::CancelledByUser, _) => "Kermit cancelled by user".into(),
+        (Status::Failed(why), _) => format!("Kermit failed: {why} ({sent} of {total} sent)"),
+        (Status::Complete, _) if sent < total => {
+            format!("Kermit sent {sent} of {total} files; the board refused the rest")
+        }
+        (Status::Complete, _) => format!("Kermit sent {}, {bytes} bytes", files_text(sent)),
+        (Status::Handshaking, _) => "Kermit send; waiting for the receiver".into(),
+        (_, Some(name)) => format!(
+            "Kermit sending {name} ({} of {total}): {left} bytes left",
+            index + 1
+        ),
+        (_, None) => format!("Kermit send; {sent} of {total} sent"),
     }
 }
 
@@ -654,6 +758,41 @@ mod tests {
             assert_eq!(got[0].data, data(3000));
             assert_eq!(got[1].name, "B.TXT");
         }
+    }
+
+    #[test]
+    fn kermit_sessions_complete() {
+        let t0 = Instant::now();
+        let file = |name: &str, n| kermit::OutgoingFile {
+            name: name.into(),
+            data: data(n),
+        };
+        let (mut rx, first) = Transfer::kermit_receive(t0);
+        assert!(first.is_empty());
+        let (mut tx, mut to_rx) =
+            Transfer::kermit_send(vec![file("A.BIN", 30_000), file("B.TXT", 5)], t0);
+        assert_eq!(rx.progress_text(), "Kermit receive; waiting for the sender");
+        assert_eq!(tx.progress_text(), "Kermit send; waiting for the receiver");
+        let (mut got, mut seen) = (Vec::new(), Vec::new());
+        while !(rx.is_finished() && tx.is_finished()) {
+            let to_tx = rx.on_bytes(&to_rx, t0);
+            to_rx = tx.on_bytes(&to_tx, t0);
+            got.extend(rx.take_files());
+            seen.extend([rx.progress_text(), tx.progress_text()]);
+        }
+        assert_eq!(tx.progress_text(), "Kermit sent 2 files, 30005 bytes");
+        assert_eq!(rx.progress_text(), "Kermit received 2 files, 30005 bytes");
+        assert_eq!((got[0].data.len(), got[1].name.as_str()), (30_000, "B.TXT"));
+        for want in [
+            "Kermit receiving A.BIN: 0 of 30000 bytes",
+            "Kermit sending B.TXT (2 of 2): 5 bytes left",
+        ] {
+            assert!(seen.iter().any(|s| s == want), "{want}: {seen:?}");
+        }
+        // The board's own words when it stops.
+        let (mut rx, _) = Transfer::kermit_receive(t0);
+        rx.on_bytes(&Transfer::kermit_send(Vec::new(), t0).0.cancel(), t0);
+        assert_eq!(rx.progress_text(), "Kermit stopped by endpoint: Cancelled");
     }
 
     #[test]

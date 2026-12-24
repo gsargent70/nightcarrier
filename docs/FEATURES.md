@@ -30,7 +30,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 |---|---|---|
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
-| IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
@@ -43,6 +42,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
 | IDEA-68 | Open with: the emulator that suits the board's machine (`xvic`, `xplus4`, `xpet`, `x128`, fs-uae for the Amiga, Hatari for the ST) | From XFER-13. Today every `.prg` and Commodore disk goes to one program |
 | IDEA-69 | Open with: look inside a downloaded `.zip` for a file that opens | From XFER-13. Many boards zip their files; it means unpacking somewhere |
+| IDEA-70 | Kermit sliding windows: send the next packets before the answers to the last arrive | From XFER-14. Only faster on a line with a long delay; today each packet (up to 9,000 characters) waits for its answer |
 
 ---
 
@@ -188,6 +188,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Done v1.0.3 (#19) | Was IDEA-18. Checked against lrzsz `sb` / `rb` (128 and 1K blocks, YMODEM and YMODEM-G, empty and exact-1K files); a sender that hangs up after the last file ends the batch |
 | XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done v1.0.3 (#16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
 | XFER-13 | Open a finished download in another program: C64 programs and disks in VICE, C64 archives in Sector64, Atari programs and disks in atari800 | S | Done (unreleased, #68) | Was IDEA-48. A status-bar button for a minute, and Transfer → Open Downloaded File; programs are found or chosen in Settings → Transfers. Nothing starts without a click. Not in the Flatpak, whose sandbox can't start other programs |
+| XFER-14 | Kermit transfers, both ways: batches, long packets, a download starts by itself | M | Done (unreleased, #69) | Was IDEA-36. Checked against C-Kermit 9.0.302 and G-Kermit 2.01, 32 runs (`tools/kermit-test/run.sh`): each block check, short and long packets, 7-bit lines, no attributes, no repeat counts, damaged lines. Files travel byte for byte; no sliding windows (IDEA-70) or server commands |
 
 ## 7. Keyboard (KEY)
 
@@ -278,9 +279,9 @@ items inside a wave can come in any order.
    modem sounds), and SET-21 (was IDEA-67: a mistake in the settings file
    no longer costs the address book). **Decided 2026-12-19:** the beep and ANSI music are on
    after updating, modem sounds off.
-5. **v1.6, more transfers and offline mail:** IDEA-36 (Kermit, checked
-   against gkermit), IDEA-37 (QWK mail reader and replies), XFER-13 (was
-   IDEA-48: open a download in VICE, atari800 or Sector64; done first).
+5. **v1.6, more transfers and offline mail:** XFER-13 (was IDEA-48:
+   open a download in VICE, atari800 or Sector64; done) and XFER-14 (was
+   IDEA-36: Kermit; done), then IDEA-37 (QWK mail reader and replies).
 6. **v1.7, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
    MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
    what its boards really send.

@@ -280,7 +280,7 @@ impl App {
                 });
                 self.status.clone()
             }
-            ("send-ymodem", _) => {
+            ("send-ymodem" | "send-kermit", _) => {
                 let paths: Vec<PathBuf> = command
                     .split_once(' ')
                     .map_or("", |(_, p)| p)
@@ -288,7 +288,12 @@ impl App {
                     .filter(|p| !p.is_empty())
                     .map(PathBuf::from)
                     .collect();
-                self.start_batch_send(Kind::YmodemSend, &paths);
+                let kind = if verb == "send-ymodem" {
+                    Kind::YmodemSend
+                } else {
+                    Kind::KermitSend
+                };
+                self.start_batch_send(kind, &paths);
                 self.status.clone()
             }
             ("send-multi", _) => {
@@ -308,6 +313,10 @@ impl App {
                 .map(|p| p.display().to_string())
                 .collect::<Vec<_>>()
                 .join("|"),
+            ("recv", "kermit") => {
+                self.start_receive(Kind::KermitReceive);
+                self.status.clone()
+            }
             ("recv", "zmodem") => {
                 self.start_receive(Kind::ZmodemReceive);
                 self.status.clone()

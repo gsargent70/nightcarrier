@@ -8,7 +8,7 @@ use eframe::egui::{self, Color32, Sense, TextureHandle, Vec2, vec2};
 use nightcarrier_book::{Config, Entry, Protocol};
 use nightcarrier_core::{ExportFormat, Key, KeyEvent, Machine, Mods, Screen};
 use nightcarrier_sound::{Channel, music::Tune};
-use nightcarrier_transfer::{Kind, Status, Transfer, multi, punter};
+use nightcarrier_transfer::{Kind, Status, Transfer, kermit, multi, punter, ymodem};
 
 use crate::dialogs::{self, ExportScope, Pending, Purpose};
 use crate::downloads::{self, Autostart, Detector};
@@ -229,6 +229,8 @@ pub struct App {
     zmodem_detect: Detector,
     /// Spots a Multi-Punter header in screen output.
     punter_spot: multi::HeaderParser,
+    /// The start of what may be a Kermit sender's first packet.
+    kermit_spot: Vec<u8>,
     /// The BBS is waiting for a ZMODEM upload: ask for a file.
     zmodem_upload_wanted: bool,
     /// ZMODEM downloads saved during the current transfer, and the last
@@ -451,6 +453,7 @@ impl App {
             received_name: "download.prg",
             zmodem_detect: Detector::default(),
             punter_spot: multi::HeaderParser::default(),
+            kermit_spot: Vec::new(),
             zmodem_upload_wanted: false,
             saved_files: Vec::new(),
             open_with: Default::default(),
@@ -901,6 +904,16 @@ impl App {
                             shown = at;
                             batch = Some(header);
                         }
+                        // A Kermit sender's first packet (XFER-14).
+                        let mut kermit = None;
+                        if found.is_none()
+                            && batch.is_none()
+                            && self.config.kermit_auto
+                            && let Some((rest, at)) = kermit::spot(&mut self.kermit_spot, &bytes)
+                        {
+                            shown = at;
+                            kermit = Some(rest);
+                        }
                         self.active.extend_from_slice(&bytes[..shown]);
                         if let Some(log) = &mut self.log
                             && let Err(e) = log.write(&bytes[..shown])
@@ -928,6 +941,14 @@ impl App {
                             let (mut t, out) = Transfer::multi_punter_from_header(header, now);
                             outgoing.extend(out);
                             outgoing.extend(t.on_bytes(&bytes[shown..], now));
+                            self.status = t.progress_text();
+                            self.saved_files.clear();
+                            self.save_error = None;
+                            self.transfer = Some(t);
+                        }
+                        if let Some(rest) = kermit {
+                            let (mut t, _) = Transfer::kermit_receive(now);
+                            outgoing.extend(t.on_bytes(&rest, now));
                             self.status = t.progress_text();
                             self.saved_files.clear();
                             self.save_error = None;

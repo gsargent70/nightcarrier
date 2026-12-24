@@ -25,10 +25,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      # lrzsz plays the board in the YMODEM and ZMODEM app tests; gio and
+      # lrzsz plays the board in the YMODEM and ZMODEM app tests, G-Kermit
+      # in the Kermit one; gio and
       # shared-mime-info answer the "Open with" check.
       - name: System libraries for eframe, and test tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev lrzsz libglib2.0-bin shared-mime-info desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev lrzsz gkermit libglib2.0-bin shared-mime-info desktop-file-utils
       # MSRV: the same Rust the project builds with (see CLAUDE.md).
       - uses: dtolnay/rust-toolchain@1.90.0
         with:

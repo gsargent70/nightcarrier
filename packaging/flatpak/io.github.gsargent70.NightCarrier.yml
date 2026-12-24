@@ -14,7 +14,7 @@ finish-args:
   - --socket=fallback-x11
   - --device=dri                    # OpenGL
   - --socket=pulseaudio             # the bell and other sounds
-  - --filesystem=xdg-download       # ZMODEM / Multi-Punter / YMODEM downloads
+  - --filesystem=xdg-download       # ZMODEM / Multi-Punter / YMODEM / Kermit downloads
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.secrets   # auto-login passwords (keyring)
 modules:
