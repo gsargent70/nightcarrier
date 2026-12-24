@@ -36,6 +36,7 @@ mod login;
 mod menus;
 mod modem;
 mod notes;
+mod open_with;
 mod palette;
 mod preview_offer;
 mod rescue;
@@ -233,6 +234,8 @@ pub struct App {
     /// ZMODEM downloads saved during the current transfer, and the last
     /// save error.
     saved_files: Vec<PathBuf>,
+    /// Opening them in other programs (XFER-13).
+    open_with: open_with::OpenWith,
     save_error: Option<String>,
     dialog: Option<Pending>,
     #[cfg(feature = "test-control")]
@@ -450,6 +453,7 @@ impl App {
             punter_spot: multi::HeaderParser::default(),
             zmodem_upload_wanted: false,
             saved_files: Vec::new(),
+            open_with: Default::default(),
             save_error: None,
             dialog: None,
             #[cfg(feature = "test-control")]
@@ -622,6 +626,7 @@ impl App {
         self.dial = None;
         // A new call: the last one's preview offer goes unanswered.
         self.windows.preview_offer = None;
+        self.open_with.withdraw();
         #[cfg(test)]
         {
             self.calls_made += 1;

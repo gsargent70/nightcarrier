@@ -28,6 +28,7 @@ mod machines;
 mod net;
 mod notify;
 mod open_folder;
+mod open_with;
 mod paste;
 mod probe;
 mod render;

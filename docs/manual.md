@@ -305,6 +305,23 @@ All transfer directions (Punter and XMODEM, both ways) have been verified
 against CCGMS 2017 running in VICE. See
 [docs/testing-with-vice.md](testing-with-vice.md).
 
+**Opening a download in another program:** when a download finishes and
+you have a program for it, the status bar offers it for a minute, such as
+**Open GAME.D64 in VICE**. **Transfer → Open Downloaded File** lists every
+such file from the last download. A file is only ever opened when you
+click, never by itself. NightCarrier looks for these programs, and
+Settings → Transfers lets you choose others:
+
+| Files | Program |
+|---|---|
+| C64 programs and disks: `.prg` `.p00` `.d64` `.d71` `.d81` `.g64` `.x64` `.t64` `.tap` `.crt` | VICE (`x64sc` or `x64`) |
+| C64 archives: `.arc` `.sda` `.sfx` `.lnx` `.lbr` `.lha` `.lzh` `.wr3` | Sector64 |
+| Atari programs and disks: `.atr` `.xex` `.xfd` `.atx` `.cas` | atari800 or Altirra |
+
+On Windows and the Mac you'll usually have to choose them, as emulators
+there are seldom where a program can find them. The Flatpak can't start
+other programs: use **Open Download Folder** instead.
+
 **YMODEM** sends several files in one go, each with its name and size, in
 1K blocks. Start the board's YMODEM download, then **Ymodem Receive**
 (Alt+B): every file goes into your Downloads folder like ZMODEM's. Over

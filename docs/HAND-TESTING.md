@@ -213,6 +213,11 @@ You need: a Windows PC and the Windows zip from the next release.
 - [ ] **39.** Settings > Sound > **Test** beeps (volume up). It reaches
       the sound system in Wine; real Windows sound devices need you.
       (TERM-28, #59, unreleased)
+- [ ] **43.** With VICE unpacked anywhere: Settings > Transfers > C64
+      programs and disks > **Choose…** its `x64sc.exe`, download a `.prg`
+      or `.d64`, and click **Open … in VICE** in the status bar: VICE
+      starts with it. No emulator runs on CI's Windows. (XFER-13, #68,
+      unreleased)
 - [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
       (CONN-06, #11, v1.0.3)
 - [ ] **21.** Window size: resize the window, quit, start again: it opens
@@ -260,6 +265,9 @@ release.
       (SET-17, #36, v1.4.0)
 - [ ] **40.** Settings > Sound > **Test** beeps (volume up). CI's Macs
       have no speakers. (TERM-28, #59, unreleased)
+- [ ] **44.** The same as 43 with VICE's `x64sc.app`: the file chooser
+      lets you pick an application, and it starts with the file. Needs a
+      Mac's own file chooser. (XFER-13, #68, unreleased)
 
 ## Done
 

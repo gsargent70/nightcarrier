@@ -219,7 +219,13 @@ impl App {
     pub(super) fn save_received(&mut self, path: &std::path::Path) {
         let Some(data) = &self.received else { return };
         self.status = match std::fs::write(path, data) {
-            Ok(()) => format!("Saved {} bytes to {}", data.len(), path.display()),
+            Ok(()) => {
+                if !self.saved_files.iter().any(|p| p == path) {
+                    self.saved_files.push(path.to_path_buf());
+                }
+                self.open_with.offer();
+                format!("Saved {} bytes to {}", data.len(), path.display())
+            }
             Err(e) => format!("{}: {e}", path.display()),
         };
     }
@@ -285,6 +291,7 @@ impl App {
             // Files were saved as they arrived (save_zmodem_files,
             // save_punter_files).
             self.status = self.zmodem_summary(&t);
+            self.open_with.offer();
             return;
         }
         self.received_name = match t.file_type() {

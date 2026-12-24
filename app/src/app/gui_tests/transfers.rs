@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 
-use super::support::{Behaviour, FakeBoard, Scratch, app, click, click_item, wait_for};
+use super::support::{Behaviour, FakeBoard, Scratch, app, click, click_item, shows, wait_for};
 use crate::dialogs::script;
 
 /// lrzsz's `name` (`sz`, `rz`, `sb`, `rb`): its path and the options that
@@ -232,4 +232,117 @@ fn the_download_and_log_folders_open() {
     }
     let log_dir = h.state().log_dir();
     assert_eq!(opened(), vec![downloads.clone(), downloads, log_dir]);
+}
+
+/// Open with (XFER-13): a finished download is offered in the status bar
+/// and the Transfer menu, and nothing starts until one is clicked.
+#[test]
+fn a_download_opens_in_a_program_when_asked() {
+    use crate::open_with::{FOLDERS, STARTED};
+    let Some(sz) = lrzsz("sz") else {
+        eprintln!("lrzsz isn't installed: skipped");
+        return;
+    };
+    let started = || STARTED.with(|s| s.borrow().clone());
+    let s = Scratch::new("openwith");
+    let programs = s.dir.join("programs");
+    std::fs::create_dir_all(&programs).unwrap();
+    let exe = |n: &str| programs.join(format!("{n}{}", std::env::consts::EXE_SUFFIX));
+    std::fs::write(exe("x64sc"), "").unwrap();
+    std::fs::write(exe("mine"), "").unwrap();
+    FOLDERS.with(|f| *f.borrow_mut() = vec![programs.clone()]);
+    let board_dir = s.dir.join("board");
+    std::fs::create_dir_all(&board_dir).unwrap();
+    let names = ["GAME.D64", "NEWS.TXT", "STAR.XEX"];
+    for n in names {
+        std::fs::write(board_dir.join(n), n).unwrap();
+    }
+    let args = names.map(String::from).to_vec();
+    let board = FakeBoard::start(Behaviour::Program(sz, args, board_dir));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Files board", "ansi")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    click(&mut h, "Transfer");
+    assert!(
+        h.get_by_label("Open Downloaded File")
+            .accesskit_node()
+            .is_disabled()
+    );
+    super::support::press(&mut h, Default::default(), eframe::egui::Key::Escape);
+    super::keys::open_and_connect(&mut h, "Files board");
+    let downloads = s.dir.join("downloads");
+    wait_for(&mut h, 30.0, "the files", |h| {
+        h.state().transfer.is_none() && h.state().saved_files.len() == 3
+    });
+    h.run_steps(3);
+
+    // Only the C64 disk has a program; nothing has been started.
+    assert_eq!(started(), []);
+    let game = downloads.join("GAME.D64");
+    click_item(&mut h, "Open GAME.D64 in VICE");
+    assert_eq!(started(), [(exe("x64sc"), game.clone())]);
+    assert_eq!(h.state().status, "Opening GAME.D64 in VICE");
+    assert!(h.query_by_label("Open GAME.D64 in VICE").is_none());
+
+    // Settings: choose one for Atari files; it's saved.
+    h.state_mut().windows.show_settings = true;
+    h.run_steps(3);
+    script::answer(vec![exe("mine")]);
+    let label = "Program for Atari programs and disks";
+    h.get_by_label(label).scroll_to_me();
+    super::support::idle(&mut h, 0.3);
+    click(&mut h, label);
+    let saved = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+    assert_eq!(saved.open_with.get("atari"), Some(&exe("mine")));
+    h.state_mut().windows.show_settings = false;
+    h.run_steps(3);
+
+    // Both from the menu now.
+    click(&mut h, "Transfer");
+    click_item(&mut h, "Open Downloaded File");
+    assert!(shows(&h, "GAME.D64 in VICE"));
+    click_item(&mut h, "STAR.XEX in mine");
+    assert_eq!(
+        started().last(),
+        Some(&(exe("mine"), downloads.join("STAR.XEX")))
+    );
+
+    // A file that has gone says so.
+    std::fs::remove_file(&game).unwrap();
+    click(&mut h, "Transfer");
+    click_item(&mut h, "Open Downloaded File");
+    click_item(&mut h, "GAME.D64 in VICE");
+    assert_eq!(started().len(), 2);
+    assert!(h.state().status.ends_with("isn't there any more"));
+}
+
+/// A file saved by hand (Xmodem, Punter) is offered too, until the next
+/// call; without a program there's no button.
+#[test]
+fn a_saved_file_is_offered_until_the_next_call() {
+    use crate::open_with::FOLDERS;
+    let s = Scratch::new("openwith-one");
+    let board = FakeBoard::start(Behaviour::Answer(b"Ready.".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Test board", "c64")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let file = s.dir.join("demo.prg");
+    let label = "Open demo.prg in VICE";
+    h.state_mut().received = Some(b"x".to_vec());
+    h.state_mut().save_received(&file);
+    h.run_steps(3);
+    assert!(h.query_by_label(label).is_none());
+
+    let exe = s.dir.join(format!("x64sc{}", std::env::consts::EXE_SUFFIX));
+    std::fs::write(exe, "").unwrap();
+    FOLDERS.with(|f| *f.borrow_mut() = vec![s.dir.clone()]);
+    h.state_mut().save_received(&file);
+    h.run_steps(3);
+    assert_eq!(h.state().saved_files, [file]);
+    assert!(h.query_by_label(label).is_some());
+    super::keys::open_and_connect(&mut h, "Test board");
+    h.run_steps(3);
+    assert!(h.query_by_label(label).is_none());
 }

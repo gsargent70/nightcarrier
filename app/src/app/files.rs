@@ -31,6 +31,7 @@ impl App {
             Purpose::PickFont(m) => self.choose_font(m, &path),
             Purpose::PickDownloadDir => self.choose_download_dir(&path),
             Purpose::PickLogDir => self.choose_log_dir(&path),
+            Purpose::PickProgram(group) => self.choose_program(group, &path),
         }
     }
 
@@ -107,6 +108,9 @@ impl App {
                 "Choose the session-log folder",
                 Some(self.log_dir()),
             ),
+            Purpose::PickProgram(_) => {
+                dialogs::open_file(ctx, purpose, "Choose a program to open downloads in", &[])
+            }
             Purpose::PickFont(m) => dialogs::open_file(
                 ctx,
                 purpose,

@@ -685,6 +685,10 @@ pub struct Config {
     /// Where session logs go (otherwise `logs` in the data folder).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log_dir: Option<PathBuf>,
+    /// Programs chosen to open downloads in (XFER-13), by kind of file;
+    /// a kind that isn't here uses one that's found.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub open_with: std::collections::BTreeMap<String, PathBuf>,
     #[serde(default = "default_book")]
     pub address_book: Vec<Entry>,
     /// When each board was last called, in seconds since 1970 (UTC), keyed
@@ -902,6 +906,7 @@ impl Default for Config {
             motion: motion_default(),
             log_sessions: false,
             log_dir: None,
+            open_with: Default::default(),
             address_book: default_book(),
             last_called: Default::default(),
             call_stats: Default::default(),
@@ -1528,6 +1533,7 @@ mod tests {
         c.sound_volume = 0;
         c.log_sessions = true;
         c.log_dir = Some("/logs".into());
+        c.open_with.insert("c64".into(), "/opt/x64sc".into());
         let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(back, c);
     }

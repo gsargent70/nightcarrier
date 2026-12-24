@@ -18,6 +18,7 @@ impl App {
         let mut pick_font = None;
         let mut pick_dir = false;
         let mut pick_log_dir = false;
+        let mut pick_program = None;
         egui::Window::new("Settings")
             .open(&mut open)
             .min_width(480.0)
@@ -41,7 +42,8 @@ impl App {
                             pick_font = self.machine_settings(ui, &mut changed)
                         });
                         section(ui, "Transfers", |ui| {
-                            changed |= self.transfer_settings(ui, &mut pick_dir)
+                            changed |= self.transfer_settings(ui, &mut pick_dir);
+                            pick_program = self.open_with_settings(ui, &mut changed);
                         });
                         section(ui, "Paste to BBS", |ui| changed |= self.paste_settings(ui));
                         section(ui, "Macros", |ui| {
@@ -80,8 +82,12 @@ impl App {
         if pick_log_dir {
             self.open_dialog(ctx, Purpose::PickLogDir);
         }
+        if let Some(group) = pick_program {
+            self.open_dialog(ctx, Purpose::PickProgram(group));
+        }
         self.windows.show_settings = open;
         if !open {
+            self.open_with.look_again(); // one may be installed by next time
             self.settings_machine = None; // next time, start at the current one
         }
     }
@@ -671,6 +677,8 @@ impl App {
         self.audio.set_volume(d.sound_volume);
         self.config.log_sessions = d.log_sessions;
         self.config.log_dir = d.log_dir;
+        self.config.open_with = d.open_with;
+        self.open_with.look_again();
         self.config.notify_downloads = d.notify_downloads;
         for &(id, _) in machines::AVAILABLE {
             if self.config.font_choice(id) != FontChoice::Auto {

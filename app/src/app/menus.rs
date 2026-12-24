@@ -272,6 +272,7 @@ impl App {
                         self.open_folder(&self.download_dir());
                         ui.close();
                     }
+                    self.open_download_menu(ui);
                     let a = ui
                         .checkbox(
                             &mut self.config.prompt_after_receive,
@@ -406,6 +407,7 @@ impl App {
                         let left = self.audio.left(Channel::Music);
                         ctx.request_repaint_after(Duration::from_secs_f32(left));
                     }
+                    self.open_offer(ui);
                     let g = self.machine.geometry();
                     ui.label(format!("{} {}:{}", self.machine.name(), g.cols, g.rows));
                     if let Some(t) = self.online_for() {
