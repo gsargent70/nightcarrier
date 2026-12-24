@@ -33,7 +33,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-36 | Kermit transfers | From the 2026-12-03 ideas round. CP/M, Atari ST and Apple boards often offer Kermit; check against C-Kermit or gkermit, as YMODEM was against lrzsz |
 | IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
-| IDEA-48 | Open downloads with another program: `.prg` / `.d64` in VICE, `.atr` / `.xex` in atari800, C64 archives in Sector64 | An "Open with…" per file type after a download, set in Settings |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
@@ -42,6 +41,8 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-62 | Follow Windows' own **Show animations** setting for reduced motion | From TERM-25. Reading it needs `SystemParametersInfoW`, an `unsafe` call the app forbids (`#![forbid(unsafe_code)]`); needs a safe crate that wraps it, or the user's OK for one small exception. Until then Windows users choose Reduce in Settings |
 | IDEA-63 | Character palette: a **display only** section for characters a board can show but no key sends (the Apple II's MouseText, inverse and flashing letters), for reference | From KEY-04 (2026-12-14). The palette offers what one byte sends; MouseText needs the board to switch modes, so it isn't there |
 | IDEA-64 | Character palette: name keys by the user's own keyboard layout (it names US-layout keys, so on a UK or German layout in the Hybrid keymap "Shift+2" for `@` types something else) | From the wave 3 review (2026-12-14). egui doesn't say which character a key gives on the user's layout |
+| IDEA-68 | Open with: the emulator that suits the board's machine (`xvic`, `xplus4`, `xpet`, `x128`, fs-uae for the Amiga, Hatari for the ST) | From XFER-13. Today every `.prg` and Commodore disk goes to one program |
+| IDEA-69 | Open with: look inside a downloaded `.zip` for a file that opens | From XFER-13. Many boards zip their files; it means unpacking somewhere |
 
 ---
 
@@ -186,6 +187,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Done v1.0.3 (#17) | Was IDEA-17. The CCGMS framing (TAB header, `NAME,P`, Ctrl-D end), taken from CCGMS's published source; downloads start on a header. Not yet checked against a real C64 terminal |
 | XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Done v1.0.3 (#19) | Was IDEA-18. Checked against lrzsz `sb` / `rb` (128 and 1K blocks, YMODEM and YMODEM-G, empty and exact-1K files); a sender that hangs up after the last file ends the batch |
 | XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done v1.0.3 (#16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
+| XFER-13 | Open a finished download in another program: C64 programs and disks in VICE, C64 archives in Sector64, Atari programs and disks in atari800 | S | Done (unreleased, #68) | Was IDEA-48. A status-bar button for a minute, and Transfer → Open Downloaded File; programs are found or chosen in Settings → Transfers. Nothing starts without a click. Not in the Flatpak, whose sandbox can't start other programs |
 
 ## 7. Keyboard (KEY)
 
@@ -277,8 +279,8 @@ items inside a wave can come in any order.
    no longer costs the address book). **Decided 2026-12-19:** the beep and ANSI music are on
    after updating, modem sounds off.
 5. **v1.6, more transfers and offline mail:** IDEA-36 (Kermit, checked
-   against gkermit), IDEA-37 (QWK mail reader and replies), IDEA-48 (open
-   a download in VICE, atari800 or Sector64).
+   against gkermit), IDEA-37 (QWK mail reader and replies), XFER-13 (was
+   IDEA-48: open a download in VICE, atari800 or Sector64; done first).
 6. **v1.7, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
    MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
    what its boards really send.

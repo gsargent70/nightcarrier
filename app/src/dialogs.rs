@@ -42,6 +42,8 @@ pub enum Purpose {
     PickDownloadDir,
     /// Choose the session-log folder (Settings).
     PickLogDir,
+    /// Choose the program a kind of download opens in (Settings).
+    PickProgram(&'static str),
 }
 
 /// Which address-book entries an export writes (BOOK-10 / BOOK-11).
