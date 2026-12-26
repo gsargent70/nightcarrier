@@ -175,17 +175,17 @@ You need: your speakers or headphones.
       volume you'd want; move the slider and try again. Then call a board
       that rings the bell. Only your ears can judge the sound; that it
       reaches the sound system, and one beep per burst, are tested.
-      (TERM-28, #59, unreleased)
+      (TERM-28, #59, v1.5.0)
 - [ ] **41.** ANSI music: call a PC board that plays a tune (often the
       logon screen, or a door such as LORD) and listen: the tune is
       recognisable, at a comfortable speed and volume, and **♪ Stop
       music** ends it. The notes' pitch and timing are measured in the
       tests; whether it sounds right needs ears. (MACH-21, #60,
-      unreleased)
+      v1.5.0)
 - [ ] **42.** Settings > Sound > **Sound like a modem**, then call a
       board, and one that's down: the dialling, handshake and busy signal
       sound right to someone who remembers them, and aren't too loud.
-      (CONN-14, #61, unreleased)
+      (CONN-14, #61, v1.5.0)
 
 ### At this PC: the Flatpak
 
@@ -209,10 +209,10 @@ You need: a Windows PC and the Windows zip from the next release.
       brings them back; then the same with **Alt+Enter** (Windows only).
       Try F11 on an X11 desktop too if you have one. Both pass in Wine,
       whose window handling isn't Windows' own. (TERM-21, #30, v1.4.0;
-      TERM-27, #58, unreleased)
+      TERM-27, #58, v1.5.0)
 - [ ] **39.** Settings > Sound > **Test** beeps (volume up). It reaches
       the sound system in Wine; real Windows sound devices need you.
-      (TERM-28, #59, unreleased)
+      (TERM-28, #59, v1.5.0)
 - [ ] **43.** With VICE unpacked anywhere: Settings > Transfers > C64
       programs and disks > **Choose…** its `x64sc.exe`, download a `.prg`
       or `.d64`, and click **Open … in VICE** in the status bar: VICE
@@ -264,7 +264,7 @@ release.
       (Help > About), still under its name. Needs a Mac's Gatekeeper.
       (SET-17, #36, v1.4.0)
 - [ ] **40.** Settings > Sound > **Test** beeps (volume up). CI's Macs
-      have no speakers. (TERM-28, #59, unreleased)
+      have no speakers. (TERM-28, #59, v1.5.0)
 - [ ] **44.** The same as 43 with VICE's `x64sc.app`: the file chooser
       lets you pick an application, and it starts with the file. Needs a
       Mac's own file chooser. (XFER-13, #68, unreleased)
