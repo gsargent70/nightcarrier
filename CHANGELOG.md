@@ -3,7 +3,7 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.5.0 — 2026-12-26
 
 - **ANSI music:** the tunes some PC boards and door games send now play,
   instead of showing as letters on the screen. **♪ Stop music** in the
