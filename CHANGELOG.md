@@ -5,6 +5,16 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Open a download in another program:** when a download finishes and
+  you have a program for it, the status bar offers it for a minute, such
+  as **Open GAME.D64 in VICE**, and **Transfer → Open Downloaded File**
+  lists the files from the last download. C64 programs and disks open in
+  VICE, C64 archives in Sector64, Atari programs and disks in atari800 or
+  Altirra; Settings → Transfers lets you choose others. Nothing opens
+  without a click. Not in the Flatpak, which can't start other programs.
+
+## 1.5.0 — 2026-12-26
+
 - **ANSI music:** the tunes some PC boards and door games send now play,
   instead of showing as letters on the screen. **♪ Stop music** in the
   status bar ends a tune, and Settings → Sound can turn them off.

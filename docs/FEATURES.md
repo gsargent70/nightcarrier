@@ -20,7 +20,7 @@ release) · `Dropped` (reason in Notes)
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
 
 Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
-1.0.3 (2026-12-01) and 1.4.0 (2026-12-19). 1.0.0's features were built before this repository was published, so they have no PR number.
+1.0.3 (2026-12-01), 1.4.0 (2026-12-19) and 1.5.0 (2026-12-26). 1.0.0's features were built before this repository was published, so they have no PR number.
 
 ---
 
@@ -73,7 +73,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
 | MACH-19 | RIPscrip: vector graphics on top of ANSI | L | Idea | About 1 board |
 | MACH-20 | An option to read the PET editor's own codes (`$60`–`$7F` as `$20`–`$3F`; `$95`/`$96`/`$99` as insert line, erase to start, scroll down) | S | Idea | Was IDEA-01. Only worth it if a board written for a real PET turns up. The PET profiles read C64 PETSCII instead. |
-| MACH-21 | ANSI music: the tunes some PC boards and doors send play in the background; stopped from the status bar, by hanging up, or turned off in Settings → Sound | M | Done (unreleased, #60) | Was IDEA-27. On after updating (decided 2026-12-19). All three of CTerm's codes; `CSI M` still deletes a line when no tune follows. At most five minutes wait to be played |
+| MACH-21 | ANSI music: the tunes some PC boards and doors send play in the background; stopped from the status bar, by hanging up, or turned off in Settings → Sound | M | Done v1.5.0 (#60) | Was IDEA-27. On after updating (decided 2026-12-19). All three of CTerm's codes; `CSI M` still deletes a line when no tune follows. At most five minutes wait to be played |
 | MACH-22 | Apple II: ProTERM Special Emulation (cursor positioning and repeats on top of MouseText) | M | Idea | Needs a description of the codes; none is published |
 | MACH-23 | Apple II: compare the profile with a real IIe in MAME, like the Atari and Commodore oracles | S | Idea | Needs the user's own Apple IIe ROMs |
 
@@ -94,7 +94,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-11 | Connect timeout: give up on a board that doesn't answer after 30 s (was 120), set in Settings → Calls (5 s to 5 min); over SSH it lasts until the host key, and the dial queue follows it | S | Done v1.4.0 (#33) | Was IDEA-34 (decided 2026-12-13: 30 s plus a setting) |
 | CONN-12 | Telnet over TLS ("telnets", usually port 992): a protocol of its own in the editor and Quick connect, `telnets://` on the command line; a certificate no authority vouches for is asked about once and remembered per board, as SSH host keys are | M | Done v1.4.0 (#43) | Was IDEA-39 |
 | CONN-13 | WebSocket addresses, for boards that only open a web port (fTelnet, Synchronet's and ENiGMA's WebSocket services): a WebSocket protocol whose address is a `ws://` or `wss://` URL, Telnet inside; `wss://` has CONN-12's certificate rules; offers the `binary` subprotocol and calls again without it if the server names none | M | Done v1.4.0 (#44) | Was IDEA-40 |
-| CONN-14 | Optional modem sounds while a board is called: dial tone, its number, ringing, then a handshake or a busy signal | S | Done (unreleased, #61) | Was IDEA-56. Off until turned on (Settings → Sound). Made from tones, not a recording; each board always has the same made-up 555 number; the call never waits for the sound |
+| CONN-14 | Optional modem sounds while a board is called: dial tone, its number, ringing, then a handshake or a busy signal | S | Done v1.5.0 (#61) | Was IDEA-56. Off until turned on (Settings → Sound). Made from tones, not a recording; each board always has the same made-up 555 number; the call never waits for the sound |
 
 ## 3. Address book (BOOK)
 
@@ -150,8 +150,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-24 | A **System** theme that follows the desktop's light or dark setting, live; the default for new settings | S | Done v1.4.0 (#47) | Was IDEA-33. On Linux the desktop portal's `color-scheme` over D-Bus (winit never asks under Wayland), elsewhere the window toolkit's report; then Dark. **Decided 2026-12-14:** new installs start on System, saved Dark or Light stays |
 | TERM-25 | Reduced motion: Settings → Display → **Motion** (Follow desktop, Reduce, Full). Reduced, flashing text and the cursor stay steady, egui doesn't animate, and the bell shows **🔔 Bell** in the status bar for 2 s instead of the flash (the status bar comes back in full screen) | S | Done v1.4.0 (#48) | Was IDEA-51. Linux: the portal's `reduced-motion`, GNOME's `enable-animations` or KDE's `AnimationDurationFactor`, live; the Mac: `defaults read com.apple.universalaccess reduceMotion` every 5 s; Windows: Settings only (IDEA-62) |
 | TERM-26 | Screen reader: what the board sends is read aloud once it stops sending (the newest 4,000 characters of a flood), **View → Read Screen Aloud** (Alt+L) reads the whole screen, the terminal hands its text to the screen reader row by row, and every control has a name | M | Done v1.4.0 (#49) | Was IDEA-52. Through egui's AccessKit (AT-SPI on Linux, UI Automation on Windows, the Mac's accessibility); nothing runs unless a screen reader asks. **Decided 2026-12-14:** new lines read as they arrive, the whole screen on request. `tools/a11y-test/run.sh` listens over real AT-SPI |
-| TERM-27 | **Alt+Enter** toggles full screen on Windows, as F11 does | S | Done (unreleased, #58) | Was IDEA-65. Windows only: elsewhere desktops use Alt+Enter themselves. Neither key reaches the board, and a held key toggles once |
-| TERM-28 | An audible bell: a short beep when the board rings the bell, as well as the flash; Settings → Sound has the volume and a switch | M | Done (unreleased, #59) | Was IDEA-30. On after updating (decided 2026-12-19) unless the bell is off; bells within 0.4 s of each other are one beep. No sound library is linked on Linux, so the program starts without one |
+| TERM-27 | **Alt+Enter** toggles full screen on Windows, as F11 does | S | Done v1.5.0 (#58) | Was IDEA-65. Windows only: elsewhere desktops use Alt+Enter themselves. Neither key reaches the board, and a held key toggles once |
+| TERM-28 | An audible bell: a short beep when the board rings the bell, as well as the flash; Settings → Sound has the volume and a switch | M | Done v1.5.0 (#59) | Was IDEA-30. On after updating (decided 2026-12-19) unless the bell is off; bells within 0.4 s of each other are one beep. No sound library is linked on Linux, so the program starts without one |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -222,8 +222,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-17 | Update checker, step 3: Download and install on macOS: the whole NightCarrier.app replaced in two renames (its signature stays whole), under whatever name it has | S | Done v1.4.0 (#36) | After SET-16 |
 | SET-18 | Code review (2026-12-13): the terminal view and keyboard moved out of `app.rs` (1,708 lines down to 1,370 with the update checker in); Transfer → Open Download Folder and Open buttons for the download and log folders; a batch download's notice says where the files went; the dial queue counts a started transfer as an answer and notifies when it gives up; a test that every character in the interface's text exists in its fonts (five "→" drew as boxes); the windows' state grouped so a new window must say whether it blocks typing; status, warning and error text readable in both themes (Light was 2:1) | M | Done v1.4.0 (#37) | Measured: 77 MB of ANSI fed in 0.27 s, Find over it 0.07 s, frames under 1 ms except the address book with 2,000 entries (5.8 ms; left alone, see the review report). |
 | SET-19 | Portable mode: an empty file named `portable` beside the program (or in the Linux release folder) keeps settings, the address book, logs and ROMs in a `data` folder beside it, for a USB stick; About says so | S | Done v1.4.0 (#52) | Was IDEA-53. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick. Download and Install leaves `portable` and `data` alone |
-| SET-20 | `nightcarrier --version` and `--help`, printed without opening a window; an unknown option or a second file is refused by name (exit code 2), and `--` ends the options | S | Done (unreleased, #57) | Was IDEA-66. `app/src/cli.rs`. A Windows release build has no console, so there the text is a message box. The release check runs `--version` on each Linux with no display |
-| SET-21 | A settings file with a mistake in it never costs the address book: everything readable is used, a window names the rest, and the file is kept as `config-kept-DATE.json` before anything is saved over it | S | Done (unreleased, #66, #67) | Was IDEA-67, from the v1.5 review. `crates/book/src/rescue.rs`. A board whose `ssh`, `tls` or `telnet` can't be read is left out (never called without its encryption), and login steps are kept whole or not at all, with the user name they send. On that start a `host:port` on the command line is called only if it's in the book. If the file can't be copied, nothing is saved that time |
+| SET-20 | `nightcarrier --version` and `--help`, printed without opening a window; an unknown option or a second file is refused by name (exit code 2), and `--` ends the options | S | Done v1.5.0 (#57) | Was IDEA-66. `app/src/cli.rs`. A Windows release build has no console, so there the text is a message box. The release check runs `--version` on each Linux with no display |
+| SET-21 | A settings file with a mistake in it never costs the address book: everything readable is used, a window names the rest, and the file is kept as `config-kept-DATE.json` before anything is saved over it | S | Done v1.5.0 (#66, #67) | Was IDEA-67, from the v1.5 review. `crates/book/src/rescue.rs`. A board whose `ssh`, `tls` or `telnet` can't be read is left out (never called without its encryption), and login steps are kept whole or not at all, with the user name they send. On that start a `host:port` on the command line is called only if it's in the book. If the file can't be copied, nothing is saved that time |
 
 ## 9. Test tools (TEST)
 
@@ -271,7 +271,7 @@ items inside a wave can come in any order.
    (was IDEA-51: reduced motion, plus a Settings choice), TERM-26 (was IDEA-52: screen
    reader through AccessKit), KEY-04 (was IDEA-47: character palette), TERM-09 (view buffer window, as
    Session Text), SET-19 (was IDEA-53: portable mode for the Windows zip).
-4. **v1.5, sound (started 2026-12-19, for Saturday 2026-12-26):** SET-20
+4. **v1.5.0, sound, released 2026-12-26:** SET-20
    (was IDEA-66: `--version` and `--help`), TERM-27 (was IDEA-65:
    Alt+Enter on Windows), then one audio library (it must not stop the app
    starting on a system without sound) with TERM-28 (was IDEA-30: a bell
@@ -298,6 +298,7 @@ items inside a wave can come in any order.
 
 ## Done by release
 
+- **v1.5.0 (2026-12-26):** MACH-21, CONN-14, TERM-27, TERM-28, SET-20, SET-21.
 - **v1.4.0 (2026-12-19):** CONN-09–13, BOOK-14–19, TERM-09, TERM-21–26,
   EDIT-12, EDIT-13, KEY-04, SET-13–19, TEST-10.
 - **v1.0.3 (2026-12-01):** CONN-05, CONN-06, CONN-08, MACH-11–15, BOOK-10–13,
