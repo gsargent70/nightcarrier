@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Kermit transfers:** start a board's Kermit download and NightCarrier
+  receives it by itself, into your Downloads folder; **Transfer → Kermit
+  Send…** uploads one file or several. Long packets are used when the
+  board can, and 7-bit lines work. Checked against C-Kermit and G-Kermit,
+  both ways. Settings → Transfers can turn the automatic start off.
 - **Open a download in another program:** when a download finishes and
   you have a program for it, the status bar offers it for a minute, such
   as **Open GAME.D64 in VICE**, and **Transfer → Open Downloaded File**
