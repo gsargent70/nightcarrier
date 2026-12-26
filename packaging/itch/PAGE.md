@@ -75,7 +75,8 @@ The Commodore and Atari 8-bit screens are checked against the real machines' ROM
 - **Screen readers and comfort:** works with Orca, NVDA, Narrator and VoiceOver, with reduced motion, larger menu text and full screen (F11).
 - **Character palette** and **Session Text:** click any character to send it, or read, copy and save the whole session as plain text.
 - **Art viewer** for `.seq`, `.ans` (with SAUCE and iCE colours) and `.vdt` files, and **Save screen as PNG**.
-- **The old feel:** a CRT look (scanlines, glow, darker edges), modem-speed emulation from 300 baud, a blinking cursor and a flashing bell.
+- **The old feel:** a CRT look (scanlines, glow, darker edges), modem-speed emulation from 300 baud, a blinking cursor and a bell that flashes and beeps.
+- **Sound:** the ANSI music some PC boards and door games send plays as they meant it, and calls can sound like a modem, with a dial tone, ringing and a handshake or a busy signal.
 - **Scrollback** of the last 100,000 rows with **Find**, mouse selection, **copy** as text or as the machine's own bytes, paced **Paste to BBS**, and optional session logs.
 - **Desktop notifications** in the background: a download finished, or a board sent words you chose.
 - **Settings** per machine (scale up to 8×, keyboard map, font), and a theme that's dark, light or follows your desktop.
