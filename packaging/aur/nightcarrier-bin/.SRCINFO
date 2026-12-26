@@ -1,6 +1,6 @@
 pkgbase = nightcarrier-bin
 	pkgdesc = Dial into today's retro BBSes like it's 1987: a terminal for Commodore, Atari 8-bit, ANSI / PC, Amiga and Viewdata boards (prebuilt)
-	pkgver = 1.4.0
+	pkgver = 1.5.0
 	pkgrel = 1
 	url = https://github.com/gsargent70/nightcarrier
 	arch = x86_64
@@ -24,7 +24,7 @@ pkgbase = nightcarrier-bin
 	conflicts = nightcarrier
 	options = !strip
 	options = !debug
-	source = https://github.com/gsargent70/nightcarrier/releases/download/v1.4.0/nightcarrier-1.4.0-x86_64-linux.tar.gz
-	sha256sums = cd6dbd0c0b290f80ef799e35cde3fe9e7aeb1b40ce235108431a15bbc346115e
+	source = https://github.com/gsargent70/nightcarrier/releases/download/v1.5.0/nightcarrier-1.5.0-x86_64-linux.tar.gz
+	sha256sums = 9766ac9c436bff492ac206dee7124fcaea209a22c04ca6502604d061781f89e5
 
 pkgname = nightcarrier-bin
