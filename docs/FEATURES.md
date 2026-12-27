@@ -66,6 +66,14 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-92 | A Linux build for ARM (Raspberry Pi 4 and 5): tarball and AppImage | Asked for ideas 2026-12-26. Many retro set-ups are a Pi beside the real machine; needs an ARM runner in CI |
 | IDEA-93 | Save the session or the selection as a web page (HTML) in the machine's colours and font | Asked for ideas 2026-12-26. Beside the PNG (EDIT-10) and the text; for posting a screen where it stays selectable |
 | IDEA-94 | Host mode: NightCarrier answers one incoming call and shows a small menu (chat, send and receive files) | Asked for ideas 2026-12-26. Large, and it opens a port: off unless asked for, with a password |
+| IDEA-95 | VT100 / VT220 profile: DEC line-drawing characters, 80 and 132 columns, the keypad and function keys, for boards and public systems run on Unix | Asked about more machines 2026-12-26. ANSI / PC draws these boards with PC characters today; shares the ANSI interpreter |
+| IDEA-96 | PLATO terminal: the 512×512 graphics screen of the PLATO services still running on the internet | Asked about more machines 2026-12-26. Large: vector and character graphics, a touch screen, its own keys. First record what the services send |
+| IDEA-97 | Bildschirmtext (CEPT): the German videotex standard, for the services that have been brought back | Asked about more machines 2026-12-26. Large: close to Viewdata and Minitel but with redefinable characters and more colours. First find which services are reachable |
+| IDEA-98 | NAPLPS: the North American videotex graphics (Telidon, early Prodigy-style pages) | Asked about more machines 2026-12-26. Large, like RIPscrip: drawn shapes. First find boards that send it |
+| IDEA-99 | Heath H19 / Z19: VT52 plus its own graphics characters and extra codes, used by CP/M and HDOS boards | Asked about more machines 2026-12-26. A flavour of the VT52 interpreter |
+| IDEA-100 | Tandy Model 100: the 40×8 laptop screen and its codes | Asked about more machines 2026-12-26. Small; a few boards keep a Model 100 door. First record what they send |
+| IDEA-101 | Teletype: plain upper-case ASCII on an endless roll, 72 columns, with the slow speed to match | Asked about more machines 2026-12-26. Small: the scrollback is the paper; pairs with baud-rate emulation (TERM-17) |
+| IDEA-102 | MEGA65: 80×50 PETSCII with its larger palette | Asked about more machines 2026-12-26. Another Commodore model; first check what boards written for it send |
 
 ---
 
@@ -344,15 +352,20 @@ items inside a wave can come in any order.
     (Blue Wave packets), IDEA-71 (packets packed with ARJ or LHA),
     IDEA-73 (colours in mail), IDEA-75 (choose conferences from the mail
     window), IDEA-76 (UTF-8 replies, local time).
-12. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
+12. **More machines, second pass (not dated):** IDEA-95 (VT100 /
+    VT220), IDEA-99 (Heath H19), IDEA-100 (Tandy Model 100), IDEA-101
+    (Teletype), IDEA-102 (MEGA65). Each starts by recording what its
+    boards really send.
+13. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
     own Amiga scene fonts), IDEA-62 (Windows' Show animations setting).
-13. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+14. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
     CONN-07 (serial port: real and WiFi modems), IDEA-85 (Sixel
     pictures), IDEA-94 (host mode), IDEA-49 (animated GIF or video of a
     session), IDEA-32 (CRT curvature shader), IDEA-57 (translations),
-    MACH-19 (RIPscrip, about one board).
-14. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+    MACH-19 (RIPscrip, about one board), IDEA-96 (PLATO), IDEA-97
+    (Bildschirmtext), IDEA-98 (NAPLPS).
+15. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
     own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
