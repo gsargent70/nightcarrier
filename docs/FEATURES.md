@@ -74,6 +74,36 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-100 | Tandy Model 100: the 40×8 laptop screen and its codes | Asked about more machines 2026-12-26. Small; a few boards keep a Model 100 door. First record what they send |
 | IDEA-101 | Teletype: plain upper-case ASCII on an endless roll, 72 columns, with the slow speed to match | Asked about more machines 2026-12-26. Small: the scrollback is the paper; pairs with baud-rate emulation (TERM-17) |
 | IDEA-102 | MEGA65: 80×50 PETSCII with its larger palette | Asked about more machines 2026-12-26. Another Commodore model; first check what boards written for it send |
+| IDEA-103 | A scripting language for sessions (wait for text, send, branch, notify), and triggers: text from the board runs a macro or sends a reply | Survey of other terminal programs 2026-12-26: Qodem, ZOC (REXX), Icy Term (Lua), BadTerm (Rhai), SyncTERM (Wren), NetRunner. Today: auto-login steps and macros. Large |
+| IDEA-104 | ANSI boards in all 256 colours and in 24-bit colour | Survey of other terminal programs 2026-12-26: NetRunner, Icy Term, BadTerm, SyncTERM. Today these are drawn with the nearest of the 16 |
+| IDEA-105 | Pictures and sounds a board sends through SyncTERM's extensions (JPEG XL and PPM pictures, sampled sound), kept per board | Survey of other terminal programs 2026-12-26: SyncTERM, Icy Term, BadTerm. Large; goes with IDEA-85 (Sixel) |
+| IDEA-106 | IEMSI auto-login: name and password given to boards that ask the IEMSI way | Survey of other terminal programs 2026-12-26: Icy Term. Beside the auto-login steps |
+| IDEA-107 | A SOCKS5 proxy per entry, for boards reached through Tor or I2P | Survey of other terminal programs 2026-12-26: Icy Term; Qodem by command line |
+| IDEA-108 | SSH sign-in with a key file or the SSH agent | Survey of other terminal programs 2026-12-26: BadTerm, ZOC, SyncTERM. Today: password and keyboard-interactive |
+| IDEA-109 | SkyPix: the Amiga boards' graphics and fonts | Survey of other terminal programs 2026-12-26: Icy Term, BadTerm. First find boards that send it |
+| IDEA-110 | IGS (Instant Graphics and Sound) on Atari ST boards | Survey of other terminal programs 2026-12-26: Icy Term, BadTerm, SyncTERM. On top of the Atari ST profile |
+| IDEA-111 | Atari XEP80: 80-column ATASCII | Survey of other terminal programs 2026-12-26: SyncTERM, Icy Term. Another size of the Atari profile |
+| IDEA-112 | BBC Micro Mode 7 as a choice of its own (its keys and font) beside Viewdata | Survey of other terminal programs 2026-12-26: SyncTERM, BadTerm, Icy Term. The screen is Viewdata's; first check what differs |
+| IDEA-113 | Doorway mode: every key, function and Alt keys too, sent as PC scan codes for door programs | Survey of other terminal programs 2026-12-26: Qodem, SyncTERM. Needs a key to leave it |
+| IDEA-114 | The special screens of door games that have their own terminals (Operation Overkill II and others) | Survey of other terminal programs 2026-12-26: SyncTERM. First find boards that run them |
+| IDEA-115 | Import address books from other programs (NetRunner, EtherTerm, MagiTerm, Qodem) and from CSV or JSON | Survey of other terminal programs 2026-12-26: BadTerm, NetRunner. SyncTERM's list is read already (BOOK-13) |
+| IDEA-116 | A shared address book: a list read from a web address at start, or the book kept in a synced folder | Survey of other terminal programs 2026-12-26: SyncTERM's web lists, Icy Term, MuffinTerm (iCloud). Read-only entries from the web; nothing sent |
+| IDEA-117 | A download folder and an upload folder per board | Survey of other terminal programs 2026-12-26: BadTerm |
+| IDEA-118 | Hayes commands when off line: type ATDT and an address to call, with the modem's lights in the status bar | Survey of other terminal programs 2026-12-26: MuffinTerm. For the feel; pairs with the modem sounds (CONN-14) |
+| IDEA-119 | Call boards on real phone lines through a software modem over internet telephone (SIP) | Survey of other terminal programs 2026-12-26: SyncTERM's D-Modem. Large; needs a telephone account; beside CONN-07 |
+| IDEA-120 | More looks for the screen: the machine's border, PAL or NTSC shape, 9-dot VGA cells, green and amber PC monitors, a monitor bezel, and scale to fit the window | Survey of other terminal programs 2026-12-26: MuffinTerm, BadTerm, SyncTERM. Beside the CRT look (TERM-18) |
+| IDEA-121 | Any screen size for ANSI: columns and rows typed in | Survey of other terminal programs 2026-12-26: SyncTERM, Qodem, NetRunner. TERM-22 offers a fixed list |
+| IDEA-122 | A hex view of what the board sends, for working out a board that looks wrong | Survey of other terminal programs 2026-12-26: Qodem, ZOC |
+| IDEA-123 | Code pages and translation tables per entry (CP850, CP866, KOI8-R and others), in both directions | Survey of other terminal programs 2026-12-26: Qodem, ZOC, Kermit 95. The fonts are IDEA-60; this is which character each byte is, and what your keys send |
+| IDEA-124 | Highlight words you choose wherever they appear on the screen | Survey of other terminal programs 2026-12-26: ZOC. The words that notify (TERM-20) could share the list |
+| IDEA-125 | Select a block with Alt+drag, and copy the selection as a picture | Survey of other terminal programs 2026-12-26: Icy Term |
+| IDEA-126 | Change NightCarrier's own shortcuts | Survey of other terminal programs 2026-12-26: BadTerm, ZOC, Kermit 95 |
+| IDEA-127 | Turn an art file into a PNG from the command line, without a window | Survey of other terminal programs 2026-12-26: BadTerm. Uses EDIT-10's drawing |
+| IDEA-128 | A kiosk mode for shows: no settings can be changed, nothing saved, one board or a short list | Survey of other terminal programs 2026-12-26: SyncTERM, Qodem's read-only mode |
+| IDEA-129 | More transfer choices: ZMODEM with 8K blocks, XMODEM-1K-G, sending a text file line by line, and a transfer run by another program | Survey of other terminal programs 2026-12-26: Icy Term, NetRunner, Qodem, ZOC |
+| IDEA-130 | Print the screen or the session | Survey of other terminal programs 2026-12-26: ZOC, Kermit 95 |
+| IDEA-131 | An automation door: other programs on this computer (a script, an assistant) can read the screen and send keys, off unless turned on | Survey of other terminal programs 2026-12-26: Icy Term's MCP server, ZOC's AppleScript and DDE. The test-control socket is test builds only |
+| IDEA-132 | Open a board's last session from the address book | Survey of other terminal programs 2026-12-26: SyncTERM. Session logs are kept already (EDIT-08) |
 
 ---
 
@@ -366,15 +396,21 @@ items inside a wave can come in any order.
 15. **v1.16, NAPLPS (planned for 2027-03-13):** IDEA-98. First find
     boards that send it; without one to check against it moves to
     "Waiting on something outside".
-16. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
+16. **Not placed yet (the survey of other terminal programs, 2026-12-26):**
+    IDEA-103, IDEA-104, IDEA-105, IDEA-106, IDEA-107, IDEA-108,
+    IDEA-109, IDEA-110, IDEA-111, IDEA-112, IDEA-113, IDEA-114,
+    IDEA-115, IDEA-116, IDEA-117, IDEA-118, IDEA-119, IDEA-120,
+    IDEA-121, IDEA-122, IDEA-123, IDEA-124, IDEA-125, IDEA-126,
+    IDEA-127, IDEA-128, IDEA-129, IDEA-130, IDEA-131, IDEA-132.
+17. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
     own Amiga scene fonts), IDEA-62 (Windows' Show animations setting).
-17. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+18. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
     CONN-07 (serial port: real and WiFi modems), IDEA-85 (Sixel
     pictures), IDEA-94 (host mode), IDEA-49 (animated GIF or video of a
     session), IDEA-32 (CRT curvature shader), IDEA-57 (translations),
     MACH-19 (RIPscrip, about one board).
-18. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+19. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
     own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
