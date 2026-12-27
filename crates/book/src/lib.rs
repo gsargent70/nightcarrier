@@ -804,6 +804,13 @@ pub fn file_time(secs: u64) -> String {
     )
 }
 
+/// `secs` (since 1970, UTC) as year, month, day, hour and minute.
+pub fn date_time(secs: u64) -> (u32, u32, u32, u32, u32) {
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    let t = (secs % 86_400) as u32;
+    (y as u32, m, d, t / 3600, t / 60 % 60)
+}
+
 /// The calendar date of a day number (days since 1970-01-01).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     // Howard Hinnant's algorithm.

@@ -29,6 +29,7 @@ impl App {
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
+        self.rep_upload = None;
         let (t, out) = match kind {
             Kind::PunterReceive => Transfer::punter_receive(Instant::now()),
             Kind::MultiPunterReceive => {
@@ -121,6 +122,7 @@ impl App {
         if paths.is_empty() || !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
+        self.rep_upload = None;
         let mut files = Vec::new();
         for path in paths {
             match std::fs::read(path) {
@@ -181,6 +183,7 @@ impl App {
     pub(super) fn cancel_transfer(&mut self) {
         self.save_zmodem_files();
         self.save_punter_files();
+        self.rep_upload = None;
         if let Some(mut t) = self.transfer.take() {
             let out = t.cancel();
             self.status = t.progress_text();
@@ -197,6 +200,7 @@ impl App {
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
+        self.rep_upload = None;
         match std::fs::read(path) {
             Ok(data) => {
                 let now = Instant::now();
@@ -239,7 +243,14 @@ impl App {
     /// Drive the transfer's retry timer and handle completion.
     pub(super) fn step_transfer(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.zmodem_upload_wanted) && self.transfer.is_none() {
-            self.choose_send_file(ctx, Kind::ZmodemSend);
+            // Mail replies waiting (MAIL-03) are offered before a file is
+            // asked for.
+            let waiting = self.mail_library().waiting();
+            if waiting.is_empty() {
+                self.choose_send_file(ctx, Kind::ZmodemSend);
+            } else {
+                self.windows.rep_offer = Some(waiting);
+            }
         }
         self.save_zmodem_files();
         self.save_punter_files();
@@ -267,6 +278,11 @@ impl App {
     /// A transfer has finished: report it, keep a received file.
     pub(super) fn finish_transfer(&mut self, t: Transfer) {
         self.status = t.progress_text();
+        // Mail replies that reached the board are sent (MAIL-03).
+        let replies_sent = self
+            .rep_upload
+            .take()
+            .filter(|_| t.status() == &Status::Complete);
         // Drain after an abort (packets in flight), and after any Punter
         // transfer: real CCGMS repeats its closing S/B / SYN codes, which
         // would otherwise print on the terminal.
@@ -307,6 +323,9 @@ impl App {
                 let ctx = self.ctx.clone();
                 self.choose_save_received(&ctx);
             }
+        }
+        if let Some(id) = replies_sent {
+            self.replies_sent(&id);
         }
     }
 

@@ -26,6 +26,7 @@ impl App {
             Purpose::SaveSessionText => self.save_session_text(&path),
             Purpose::OpenArt => self.open_art(&path),
             Purpose::OpenPacket => self.open_packet(&path),
+            Purpose::SaveRep => self.save_rep(&path),
             Purpose::ImportEntry => self.import_entry(&path),
             Purpose::ImportList => self.open_list(&path),
             Purpose::Export(scope) => self.export_entries(scope, &path),
@@ -85,6 +86,13 @@ impl App {
                 purpose,
                 "Open a QWK mail packet",
                 &[dialogs::QWK_FILES],
+            ),
+            Purpose::SaveRep => dialogs::save_file(
+                ctx,
+                purpose,
+                "Save Reply Packet As",
+                &self.rep_name(),
+                &[("QWK reply packets", &["rep", "REP"])],
             ),
             Purpose::SavePng => dialogs::save_file(
                 ctx,

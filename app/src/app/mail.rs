@@ -1,9 +1,17 @@
 //! Terminal → Offline Mail (MAIL-02): the QWK packets boards have sent,
 //! to read off line, in a window of its own. `crate::mail` keeps them on
 //! disk; this is the window, and the offer of a packet just downloaded.
+//!
+//! Replies (MAIL-03) are written here too, wait on disk, and go back to
+//! the board as a reply packet: from the window, or when the board asks
+//! for a ZMODEM upload ([`App::rep_offer_window`]).
 
 use super::*;
 use crate::mail::{Board, BoardName, Library};
+use nightcarrier_qwk::{Reply, SHORT_FIELD};
+
+/// The longest name or subject on a board that takes long ones.
+const LONG_FIELD: usize = 70;
 
 /// How long what's been read may go unsaved.
 const SAVE_AFTER: Duration = Duration::from_secs(2);
@@ -16,6 +24,17 @@ pub(super) enum View {
     Conference(u32),
     /// One of the board's text files.
     Bulletin(usize),
+    /// Your replies and new messages, waiting to be sent.
+    Waiting,
+    /// The ones sent.
+    Sent,
+}
+
+/// A reply or new message being written.
+pub(super) struct Draft {
+    /// The waiting reply it replaces, for one being changed.
+    at: Option<usize>,
+    pub(super) reply: Reply,
 }
 
 /// A conference in the list at the left.
@@ -35,10 +54,12 @@ pub(super) struct Mail {
     areas: Vec<Area>,
     /// Unread and all messages written to you.
     to_you: (usize, usize),
-    /// The messages listed, as places in the board's messages.
+    /// The messages listed, as places in the board's messages (or, for
+    /// your own, in its waiting or sent replies).
     pub(super) list: Vec<usize>,
-    /// The message shown, as a place in the board's messages.
+    /// The message shown, as a place in the same.
     pub(super) selected: Option<usize>,
+    pub(super) draft: Option<Draft>,
     /// Bring the selected row into view.
     reveal: bool,
     error: Option<String>,
@@ -66,6 +87,17 @@ enum Act {
     Copy,
     AskDelete(bool),
     Delete,
+    /// Answer the message shown.
+    Reply,
+    NewMessage,
+    /// Change the waiting reply shown.
+    EditReply,
+    DeleteReply,
+    KeepDraft,
+    DiscardDraft,
+    Upload(Kind),
+    SaveRep,
+    MarkSent,
 }
 
 impl Mail {
@@ -78,6 +110,7 @@ impl Mail {
             to_you: (0, 0),
             list: Vec::new(),
             selected: None,
+            draft: None,
             reveal: false,
             error: None,
             confirm_delete: false,
@@ -91,6 +124,7 @@ impl Mail {
             let _ = b.save();
         }
         self.selected = None;
+        self.draft = None;
         self.confirm_delete = false;
         match lib.load(id) {
             Ok(board) => {
@@ -151,12 +185,17 @@ impl Mail {
     fn fill(&mut self) {
         self.list.clear();
         let Some(board) = &self.board else { return };
+        match self.view {
+            View::Waiting => return self.list = (0..board.replies().len()).collect(),
+            View::Sent => return self.list = (0..board.sent().len()).rev().collect(),
+            _ => {}
+        }
         let messages = &board.packet.messages;
         self.list = (0..messages.len())
             .filter(|&i| match self.view {
                 View::ToYou => board.to_you(&messages[i].to),
                 View::Conference(n) => messages[i].conference == n,
-                View::Bulletin(_) => false,
+                View::Bulletin(_) | View::Waiting | View::Sent => false,
             })
             .collect();
         self.list.sort_by_key(|&i| {
@@ -174,8 +213,28 @@ impl Mail {
         self.fill();
     }
 
+    /// The list is of your own messages.
+    fn own(&self) -> bool {
+        matches!(self.view, View::Waiting | View::Sent)
+    }
+
+    /// The reply shown, in the list of your own.
+    fn reply_shown(&self) -> Option<&Reply> {
+        let board = self.board.as_ref()?;
+        match self.view {
+            View::Waiting => board.replies().get(self.selected?),
+            View::Sent => board.sent().get(self.selected?),
+            _ => None,
+        }
+    }
+
     /// Show message `i`, which is read from now on.
     fn select(&mut self, i: usize) {
+        if self.own() {
+            self.selected = Some(i);
+            self.reveal = true;
+            return;
+        }
         let Some(board) = &mut self.board else { return };
         let Some(m) = board.packet.messages.get(i) else {
             return;
@@ -206,6 +265,9 @@ impl Mail {
     /// The next unread message: further down this list, else the first
     /// in the next place that has one. `false` when everything is read.
     fn next_unread(&mut self) -> bool {
+        if self.own() || matches!(self.view, View::Bulletin(_)) {
+            self.show(View::ToYou);
+        }
         let Some(board) = &self.board else {
             return false;
         };
@@ -237,9 +299,73 @@ impl Mail {
         self.next_unread()
     }
 
+    /// The message shown, when the list is of the board's.
+    fn message_shown(&self) -> Option<&nightcarrier_qwk::Message> {
+        if self.own() {
+            return None;
+        }
+        self.board.as_ref()?.packet.messages.get(self.selected?)
+    }
+
+    /// Start an answer to the message shown, its text quoted.
+    fn reply(&mut self) {
+        let Some(m) = self.message_shown() else {
+            return;
+        };
+        let subject = if m.subject.to_ascii_lowercase().starts_with("re:") {
+            m.subject.clone()
+        } else {
+            format!("Re: {}", m.subject)
+        };
+        let reply = Reply {
+            conference: m.conference,
+            to: m.from.clone(),
+            subject,
+            body: nightcarrier_qwk::quote(m),
+            private: m.private,
+            reference: m.number,
+        };
+        self.draft = Some(Draft { at: None, reply });
+    }
+
+    /// Start a new message, in the conference shown.
+    fn new_message(&mut self) {
+        let Some(board) = &self.board else { return };
+        let conference = match self.view {
+            View::Conference(n) => n,
+            _ => match self.message_shown() {
+                Some(m) => m.conference,
+                None => board.packet.conferences.first().map_or(0, |c| c.number),
+            },
+        };
+        let reply = Reply {
+            conference,
+            to: "All".into(),
+            ..Reply::default()
+        };
+        self.draft = Some(Draft { at: None, reply });
+    }
+
+    /// Keep what's being written, to send. `Err` says what it lacks.
+    fn keep_draft(&mut self) -> Result<usize, String> {
+        let (Some(draft), Some(board)) = (&self.draft, &mut self.board) else {
+            return Err("there's nothing being written".into());
+        };
+        let r = &draft.reply;
+        if r.to.trim().is_empty() || r.subject.trim().is_empty() || r.body.trim().is_empty() {
+            return Err("A message needs someone to go to, a subject and some text.".into());
+        }
+        board.keep_reply(draft.at, r.clone())?;
+        self.draft = None;
+        if self.view == View::Waiting {
+            self.fill();
+        }
+        Ok(self.board.as_ref().map_or(0, |b| b.replies().len()))
+    }
+
     /// The message shown, as text to copy.
     fn message_text(&self) -> Option<String> {
-        let m = &self.board.as_ref()?.packet.messages.get(self.selected?)?;
+        let m = self.message_shown()?;
         Some(format!(
             "From: {}\nTo: {}\nSubject: {}\nDate: {}\n\n{}\n",
             m.from, m.to, m.subject, m.when, m.body
@@ -252,6 +378,14 @@ fn counted(name: &str, unread: usize, total: usize) -> String {
     match unread {
         0 => format!("{name}  ({total})"),
         n => format!("{name}  ({n} new of {total})"),
+    }
+}
+
+/// `n` replies, in words.
+fn replies(n: usize) -> String {
+    match n {
+        1 => "1 reply".into(),
+        n => format!("{n} replies"),
     }
 }
 
@@ -313,10 +447,46 @@ impl App {
         if !mail.next_unread() {
             return "no unread mail".into();
         }
-        let board = mail.board.as_ref().expect("a board");
-        board.packet.messages[mail.selected.expect("a message")]
-            .subject
-            .clone()
+        mail.message_shown()
+            .map_or(String::new(), |m| m.subject.clone())
+    }
+
+    /// A click in the window's list at the left, for the test-control
+    /// socket; the first message there is shown.
+    #[cfg(feature = "test-control")]
+    pub(super) fn mail_view(&mut self, view: &str) -> String {
+        let Some(mail) = &mut self.windows.mail else {
+            return "no mail window".into();
+        };
+        mail.show(match view {
+            "to-send" => View::Waiting,
+            "sent" => View::Sent,
+            "to-you" => View::ToYou,
+            _ => return "to-send, sent or to-you".into(),
+        });
+        mail.step(0);
+        format!("{} listed", mail.list.len())
+    }
+
+    /// The window's Reply, then Keep with `text` added, for the
+    /// test-control socket; `reply-open` only opens the reply.
+    #[cfg(feature = "test-control")]
+    pub(super) fn mail_reply(&mut self, text: Option<&str>) -> String {
+        let Some(mail) = &mut self.windows.mail else {
+            return "no mail window".into();
+        };
+        mail.reply();
+        let Some(draft) = &mut mail.draft else {
+            return "no message is shown".into();
+        };
+        let Some(text) = text else {
+            return "ok".into();
+        };
+        draft.reply.body.push_str(&text.replace("\\n", "\n"));
+        match mail.keep_draft() {
+            Ok(n) => format!("{} to send", replies(n)),
+            Err(why) => why,
+        }
     }
 
     /// The status bar's button for a packet just downloaded.
@@ -347,6 +517,128 @@ impl App {
         ui.separator();
     }
 
+    /// Upload the board `id`'s waiting replies with `kind`.
+    pub(super) fn upload_replies(&mut self, id: &str, kind: Kind) {
+        if !self.protocol_available(kind) || !self.can_start_transfer() {
+            return;
+        }
+        let written = self
+            .mail_library()
+            .load(id)
+            .and_then(|board| board.write_rep(unix_now()));
+        match written {
+            Ok(path) => {
+                self.start_send(kind, &path);
+                if self.transfer.is_some() {
+                    self.rep_upload = Some(id.to_string());
+                }
+            }
+            Err(why) => self.status = why,
+        }
+    }
+
+    /// The reply packet for the board `id` reached it.
+    pub(super) fn replies_sent(&mut self, id: &str) {
+        let lib = self.mail_library();
+        let sent = lib.load(id).and_then(|mut board| {
+            let name = board.packet.bbs.name.clone();
+            Ok((board.mark_sent()?, name))
+        });
+        self.status = match sent {
+            Ok((n, name)) => format!("{} sent to {name}.", replies(n)),
+            Err(why) => why,
+        };
+        // The window, if it shows that board, from the disk again.
+        if let Some(mail) = &mut self.windows.mail
+            && mail.board.as_ref().is_some_and(|b| b.id == id)
+        {
+            let view = mail.view;
+            mail.board = None;
+            mail.open_board(&lib, id);
+            mail.show(view);
+        }
+    }
+
+    /// Save the reply packet of the board shown as a file (from the
+    /// window's Save Reply Packet).
+    pub(super) fn save_rep(&mut self, path: &std::path::Path) {
+        let Some(board) = self.windows.mail.as_ref().and_then(|m| m.board.as_ref()) else {
+            return;
+        };
+        let saved = board
+            .rep(unix_now())
+            .and_then(|data| std::fs::write(path, data).map_err(|e| e.to_string()));
+        self.status = match saved {
+            Ok(()) => format!(
+                "Saved {} as {}",
+                replies(board.replies().len()),
+                path.display()
+            ),
+            Err(why) => format!("{}: {why}", path.display()),
+        };
+    }
+
+    /// The name a save dialog suggests for the reply packet.
+    pub(super) fn rep_name(&self) -> String {
+        let id = self.windows.mail.as_ref().and_then(|m| m.board.as_ref());
+        format!("{}.REP", id.map_or("REPLIES", |b| b.id.as_str()))
+    }
+
+    /// The board asked for a ZMODEM upload while replies are waiting:
+    /// offer them before asking for a file.
+    pub(super) fn rep_offer_window(&mut self, ctx: &egui::Context) {
+        let Some(waiting) = &self.windows.rep_offer else {
+            return;
+        };
+        if self.transfer.is_some() || !self.is_connected() {
+            self.windows.rep_offer = None;
+            return;
+        }
+        // A board, another file, or nothing.
+        let mut answer: Option<Option<String>> = None;
+        let mut cancel = false;
+        egui::Window::new("Upload")
+            .id(egui::Id::new("rep-offer"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.label("The board is ready to receive a file.");
+                for (board, n) in waiting {
+                    let label = format!("Send {} to {}", replies(*n), board.name);
+                    if ui
+                        .button(label)
+                        .on_hover_text(format!("Your mail replies, as {}.REP", board.id))
+                        .clicked()
+                    {
+                        answer = Some(Some(board.id.clone()));
+                    }
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("Choose a File…").clicked() {
+                        answer = Some(None);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                });
+            });
+        if cancel {
+            self.windows.rep_offer = None;
+        }
+        match answer {
+            Some(Some(id)) => {
+                self.windows.rep_offer = None;
+                self.upload_replies(&id, Kind::ZmodemSend);
+            }
+            Some(None) => {
+                self.windows.rep_offer = None;
+                self.choose_send_file(ctx, Kind::ZmodemSend);
+            }
+            None => {}
+        }
+    }
+
     /// The Offline Mail window: its own window on the desktop where the
     /// system allows one, else a window inside NightCarrier's.
     pub(super) fn mail_window(&mut self, ctx: &egui::Context) {
@@ -369,8 +661,17 @@ impl App {
         };
         let mut open = true;
         let mut acts = Vec::new();
-        let can_open = self.dialog.is_none();
-        let reveal = std::mem::take(&mut mail.reveal);
+        let around = Around {
+            can_open: self.dialog.is_none(),
+            // The protocols replies can go up with now; none off line.
+            uploads: if self.is_connected() && self.transfer.is_none() && self.dialog.is_none() {
+                drop::upload_kinds(self.machine.punter_transfers())
+            } else {
+                Vec::new()
+            },
+            reveal: std::mem::take(&mut mail.reveal),
+        };
+        let mut draft = mail.draft.take();
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("mail"),
             egui::ViewportBuilder::default()
@@ -383,20 +684,25 @@ impl App {
                         .id(egui::Id::new("mail-window"))
                         .open(&mut open)
                         .default_size([900.0, 560.0])
-                        .show(ctx, |ui| mail_body(ui, &mail, can_open, reveal, &mut acts));
+                        .show(ctx, |ui| {
+                            mail_body(ui, &mail, &mut draft, &around, &mut acts)
+                        });
                 } else {
-                    egui::CentralPanel::default()
-                        .show(ctx, |ui| mail_body(ui, &mail, can_open, reveal, &mut acts));
-                    // Its own window has its own keys: the arrows walk the
-                    // list, N goes to the next unread message.
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        mail_body(ui, &mail, &mut draft, &around, &mut acts)
+                    });
+                    // Its own window has its own keys, when nothing is
+                    // being typed: the arrows walk the list, N goes to the
+                    // next unread message.
+                    let typing = ctx.wants_keyboard_input();
                     ctx.input(|i| {
-                        if i.key_pressed(egui::Key::ArrowDown) {
+                        if !typing && i.key_pressed(egui::Key::ArrowDown) {
                             acts.push(Act::Step(1));
                         }
-                        if i.key_pressed(egui::Key::ArrowUp) {
+                        if !typing && i.key_pressed(egui::Key::ArrowUp) {
                             acts.push(Act::Step(-1));
                         }
-                        if i.key_pressed(egui::Key::N) && i.modifiers.is_none() {
+                        if !typing && i.key_pressed(egui::Key::N) && i.modifiers.is_none() {
                             acts.push(Act::NextUnread);
                         }
                         if i.viewport().close_requested() {
@@ -406,6 +712,7 @@ impl App {
                 }
             },
         );
+        mail.draft = draft;
         let lib = self.mail_library();
         for act in acts {
             match act {
@@ -413,6 +720,27 @@ impl App {
                 Act::OpenPacket => {
                     self.windows.mail = Some(mail);
                     self.open_dialog(ctx, Purpose::OpenPacket);
+                    return;
+                }
+                Act::SaveRep => {
+                    self.windows.mail = Some(mail);
+                    self.open_dialog(ctx, Purpose::SaveRep);
+                    return;
+                }
+                Act::Upload(kind) => {
+                    let id = mail.board.as_ref().map(|b| b.id.clone());
+                    self.windows.mail = Some(mail);
+                    if let Some(id) = id {
+                        self.upload_replies(&id, kind);
+                    }
+                    return;
+                }
+                Act::MarkSent => {
+                    let id = mail.board.as_ref().map(|b| b.id.clone());
+                    self.windows.mail = Some(mail);
+                    if let Some(id) = id {
+                        self.replies_sent(&id);
+                    }
                     return;
                 }
                 Act::View(view) => mail.show(view),
@@ -424,10 +752,12 @@ impl App {
                     }
                 }
                 Act::MarkUnread => {
-                    if let (Some(i), Some(board)) = (mail.selected.take(), &mut mail.board) {
-                        let m = &board.packet.messages[i];
-                        let (conference, number) = (m.conference, m.number);
+                    if let Some((conference, number)) =
+                        mail.message_shown().map(|m| (m.conference, m.number))
+                        && let Some(board) = &mut mail.board
+                    {
                         board.mark_unread(conference, number);
+                        mail.selected = None;
                         mail.count();
                     }
                 }
@@ -437,12 +767,45 @@ impl App {
                         self.status = "Message copied.".into();
                     }
                 }
+                Act::Reply => mail.reply(),
+                Act::NewMessage => mail.new_message(),
+                Act::EditReply => {
+                    if mail.view == View::Waiting
+                        && let Some(reply) = mail.reply_shown().cloned()
+                    {
+                        mail.draft = Some(Draft {
+                            at: mail.selected,
+                            reply,
+                        });
+                    }
+                }
+                Act::DeleteReply => {
+                    if mail.view == View::Waiting
+                        && let (Some(at), Some(board)) = (mail.selected.take(), &mut mail.board)
+                    {
+                        if let Err(why) = board.delete_reply(at) {
+                            mail.error = Some(why);
+                        }
+                        mail.fill();
+                    }
+                }
+                Act::KeepDraft => match mail.keep_draft() {
+                    Ok(n) => {
+                        mail.error = None;
+                        self.status = format!("{} to send, next time you call.", replies(n));
+                    }
+                    Err(why) => mail.error = Some(why),
+                },
+                Act::DiscardDraft => {
+                    mail.draft = None;
+                    mail.error = None;
+                }
                 Act::AskDelete(ask) => mail.confirm_delete = ask,
                 Act::Delete => {
                     if let Some(board) = mail.board.take() {
                         let name = board.packet.bbs.name.clone();
                         let id = board.id.clone();
-                        drop(board);
+                        std::mem::drop(board);
                         match lib.delete(&id) {
                             Ok(()) => self.status = format!("Deleted the mail from {name}."),
                             Err(why) => self.status = why,
@@ -461,8 +824,25 @@ impl App {
     }
 }
 
+/// What the window needs to know of the rest of the program.
+struct Around {
+    /// No file dialog is open.
+    can_open: bool,
+    /// The protocols replies can be uploaded with now.
+    uploads: Vec<Kind>,
+    /// Bring the selected row into view.
+    reveal: bool,
+}
+
 /// Everything in the window. Clicks are noted in `acts`.
-fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts: &mut Vec<Act>) {
+fn mail_body(
+    ui: &mut egui::Ui,
+    mail: &Mail,
+    draft: &mut Option<Draft>,
+    around: &Around,
+    acts: &mut Vec<Act>,
+) {
+    let waiting = mail.board.as_ref().map_or(0, |b| b.replies().len());
     egui::TopBottomPanel::top("mail-bar").show_inside(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             if !mail.boards.is_empty() {
@@ -489,7 +869,7 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                 crate::theme::named(combo.response, "Board");
             }
             if ui
-                .add_enabled(can_open, egui::Button::new("Open Packet…"))
+                .add_enabled(around.can_open, egui::Button::new("Open Packet…"))
                 .on_hover_text("Add a .QWK mail packet you've downloaded")
                 .clicked()
             {
@@ -503,9 +883,22 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                 {
                     acts.push(Act::NextUnread);
                 }
+                if ui
+                    .add_enabled(draft.is_none(), egui::Button::new("New Message"))
+                    .on_hover_text("Write a message to send with your replies")
+                    .clicked()
+                {
+                    acts.push(Act::NewMessage);
+                }
                 if mail.confirm_delete {
                     ui.separator();
-                    ui.label("Delete all the mail from this board?");
+                    ui.label(match waiting {
+                        0 => "Delete all the mail from this board?".to_string(),
+                        n => format!(
+                            "Delete all the mail from this board, and {} not sent yet?",
+                            replies(n)
+                        ),
+                    });
                     if ui.button("Delete").clicked() {
                         acts.push(Act::Delete);
                     }
@@ -561,6 +954,10 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                         let label = counted(&a.name, a.unread, a.total);
                         item(ui, View::Conference(a.number), label);
                     }
+                    ui.separator();
+                    ui.weak("From you");
+                    item(ui, View::Waiting, format!("To Send  ({waiting})"));
+                    item(ui, View::Sent, format!("Sent  ({})", board.sent().len()));
                     if !packet.bulletins.is_empty() {
                         ui.separator();
                         ui.weak("From the board");
@@ -570,24 +967,76 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                     }
                 });
         });
-    if let View::Bulletin(i) = mail.view {
+    let area_name = |number: u32| {
+        packet
+            .conferences
+            .iter()
+            .find(|c| c.number == number)
+            .map_or("", |c| c.name.as_str())
+    };
+    if let View::Bulletin(i) = mail.view
+        && draft.is_none()
+    {
         egui::CentralPanel::default().show_inside(ui, |ui| {
             let text = packet.bulletins.get(i).map_or("", |b| b.text.as_str());
             text_pane(ui, text);
         });
         return;
     }
+    let own = match mail.view {
+        View::Waiting => Some(board.replies()),
+        View::Sent => Some(board.sent()),
+        _ => None,
+    };
     egui::TopBottomPanel::top("mail-list")
         .resizable(true)
         .default_height(200.0)
         .min_height(60.0)
         .show_inside(ui, |ui| {
+            if mail.view == View::Waiting && waiting > 0 {
+                ui.horizontal_wrapped(|ui| {
+                    let hint = "Call the board and start its reply-packet upload, then choose \
+                                the protocol it's using";
+                    ui.add_enabled_ui(!around.uploads.is_empty(), |ui| {
+                        ui.menu_button("Upload to the Board", |ui| {
+                            for &kind in &around.uploads {
+                                if ui.button(drop::protocol_name(kind)).clicked() {
+                                    acts.push(Act::Upload(kind));
+                                    ui.close();
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text(hint)
+                        .on_disabled_hover_text(hint);
+                    });
+                    if ui
+                        .add_enabled(around.can_open, egui::Button::new("Save Reply Packet…"))
+                        .on_hover_text("Save the .REP file, to upload it some other way")
+                        .clicked()
+                    {
+                        acts.push(Act::SaveRep);
+                    }
+                    if ui
+                        .button("Mark as Sent")
+                        .on_hover_text("For a reply packet you uploaded yourself")
+                        .clicked()
+                    {
+                        acts.push(Act::MarkSent);
+                    }
+                });
+                ui.separator();
+            }
             if mail.list.is_empty() {
-                ui.weak("No messages here.");
+                ui.weak(match mail.view {
+                    View::Waiting => "Nothing to send. Reply to a message, or write a new one.",
+                    View::Sent => "Nothing sent yet.",
+                    _ => "No messages here.",
+                });
             }
             let row_height = ui.spacing().interact_size.y;
             let mut area = egui::ScrollArea::vertical().auto_shrink(false);
-            if reveal
+            if around.reveal
                 && let Some(at) = mail
                     .selected
                     .and_then(|s| mail.list.iter().position(|&i| i == s))
@@ -609,8 +1058,20 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
             let out = area.show_rows(ui, row_height, mail.list.len(), |ui, rows| {
                 for row in rows {
                     let i = mail.list[row];
-                    let m = &packet.messages[i];
-                    let unread = !board.is_read(m.conference, m.number);
+                    // The row's subject, who and when (or where), and
+                    // whether it's unread.
+                    let (subject, who, when, unread) = match own {
+                        Some(list) => {
+                            let r = &list[i];
+                            let to = format!("to {}", r.to);
+                            (r.subject.as_str(), to, area_name(r.conference), false)
+                        }
+                        None => {
+                            let m = &packet.messages[i];
+                            let unread = !board.is_read(m.conference, m.number);
+                            (m.subject.as_str(), m.from.clone(), m.when.as_str(), unread)
+                        }
+                    };
                     ui.horizontal(|ui| {
                         // A dot for an unread message (drawn: the font
                         // has no such character).
@@ -618,14 +1079,11 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                         let (dot, mark) =
                             ui.allocate_exact_size(egui::vec2(side * 0.6, side), Sense::hover());
                         if unread {
-                            ui.painter().circle_filled(
-                                dot.center(),
-                                side * 0.2,
-                                ui.visuals().strong_text_color(),
-                            );
+                            let colour = ui.visuals().strong_text_color();
+                            ui.painter().circle_filled(dot.center(), side * 0.2, colour);
+                            mark.on_hover_text("Unread");
                         }
-                        mark.on_hover_text(if unread { "Unread" } else { "Read" });
-                        let subject = match m.subject.as_str() {
+                        let subject = match subject {
                             "" => "(no subject)",
                             s => s,
                         };
@@ -634,8 +1092,8 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                             text = text.strong();
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.weak(&m.when);
-                            ui.label(&m.from);
+                            ui.weak(when);
+                            ui.label(who);
                             ui.with_layout(
                                 egui::Layout::left_to_right(egui::Align::Center),
                                 |ui| {
@@ -656,11 +1114,55 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                 .data_mut(|d| d.insert_temp(egui::Id::new("mail-list-offset"), out.state.offset.y));
         });
     egui::CentralPanel::default().show_inside(ui, |ui| {
-        let Some(m) = mail.selected.and_then(|i| packet.messages.get(i)) else {
-            ui.weak("Choose a message, or Next Unread.");
+        if let Some(draft) = draft {
+            return compose(ui, draft, board, acts);
+        }
+        let head = |ui: &mut egui::Ui, lines: &[(&str, &str)]| {
+            egui::Grid::new("mail-head").num_columns(2).show(ui, |ui| {
+                for (name, value) in lines {
+                    ui.weak(*name);
+                    ui.add(egui::Label::new(*value).selectable(true).truncate());
+                    ui.end_row();
+                }
+            });
+            ui.separator();
+        };
+        if let Some(r) = mail.reply_shown() {
+            if mail.view == View::Waiting {
+                ui.horizontal(|ui| {
+                    if ui.button("Edit Reply").clicked() {
+                        acts.push(Act::EditReply);
+                    }
+                    if ui.button("Delete Reply").clicked() {
+                        acts.push(Act::DeleteReply);
+                    }
+                });
+            }
+            let private = if r.private { ", private" } else { "" };
+            let place = format!("{}{private}", area_name(r.conference));
+            head(
+                ui,
+                &[("To", &r.to), ("Subject", &r.subject), ("In", &place)],
+            );
+            text_pane(ui, &r.body);
+            return;
+        }
+        let Some(m) = mail.message_shown() else {
+            ui.weak(if mail.own() {
+                "Choose one of your messages."
+            } else {
+                "Choose a message, or Next Unread."
+            });
             return;
         };
         ui.horizontal(|ui| {
+            if ui
+                .button("Reply")
+                .on_hover_text("Answer this message; it's sent with your next upload")
+                .clicked()
+            {
+                acts.push(Act::Reply);
+            }
             if ui
                 .button("Copy")
                 .on_hover_text("Copy this message as text")
@@ -672,26 +1174,100 @@ fn mail_body(ui: &mut egui::Ui, mail: &Mail, can_open: bool, reveal: bool, acts:
                 acts.push(Act::MarkUnread);
             }
         });
-        egui::Grid::new("mail-head").num_columns(2).show(ui, |ui| {
-            let mut line = |name: &str, value: &str| {
-                ui.weak(name);
-                ui.add(egui::Label::new(value).selectable(true).truncate());
-                ui.end_row();
-            };
-            line("From", &m.from);
-            line("To", &m.to);
-            line("Subject", &m.subject);
-            let area = packet
-                .conferences
-                .iter()
-                .find(|c| c.number == m.conference)
-                .map_or("", |c| c.name.as_str());
-            let private = if m.private { ", private" } else { "" };
-            line("Sent", &format!("{} in {area}{private}", m.when));
-        });
-        ui.separator();
+        let private = if m.private { ", private" } else { "" };
+        let sent = format!("{} in {}{private}", m.when, area_name(m.conference));
+        head(
+            ui,
+            &[
+                ("From", &m.from),
+                ("To", &m.to),
+                ("Subject", &m.subject),
+                ("Sent", &sent),
+            ],
+        );
         text_pane(ui, &m.body);
     });
+}
+
+/// The form a reply or new message is written in.
+fn compose(ui: &mut egui::Ui, draft: &mut Draft, board: &Board, acts: &mut Vec<Act>) {
+    let packet = &board.packet;
+    let limit = if packet.long_fields {
+        LONG_FIELD
+    } else {
+        SHORT_FIELD
+    };
+    let r = &mut draft.reply;
+    ui.horizontal(|ui| {
+        if ui
+            .button("Keep to Send")
+            .on_hover_text("Keep this message; it goes to the board with your next upload")
+            .clicked()
+        {
+            acts.push(Act::KeepDraft);
+        }
+        if ui.button("Discard").clicked() {
+            acts.push(Act::DiscardDraft);
+        }
+        ui.weak(format!("From {}", packet.bbs.user));
+    });
+    egui::Grid::new("mail-compose")
+        .num_columns(2)
+        .show(ui, |ui| {
+            ui.label("In");
+            let name = packet
+                .conferences
+                .iter()
+                .find(|c| c.number == r.conference)
+                .map_or_else(
+                    || format!("Conference {}", r.conference),
+                    |c| c.name.clone(),
+                );
+            let combo = egui::ComboBox::from_id_salt("mail-compose-area")
+                .selected_text(name)
+                .show_ui(ui, |ui| {
+                    for c in &packet.conferences {
+                        ui.selectable_value(&mut r.conference, c.number, &c.name);
+                    }
+                });
+            crate::theme::named(combo.response, "Conference");
+            ui.end_row();
+            ui.label("To");
+            let to = ui.add(
+                egui::TextEdit::singleline(&mut r.to)
+                    .char_limit(limit)
+                    .hint_text("Who it's for, or All")
+                    .desired_width(320.0),
+            );
+            crate::theme::named(to, "To");
+            ui.end_row();
+            ui.label("Subject");
+            let subject = ui.add(
+                egui::TextEdit::singleline(&mut r.subject)
+                    .char_limit(limit)
+                    .hint_text(format!("Up to {limit} characters"))
+                    .desired_width(320.0),
+            );
+            crate::theme::named(subject, "Subject");
+            ui.end_row();
+            ui.label("");
+            ui.checkbox(&mut r.private, "Private")
+                .on_hover_text("Only the person it's to can read it, where the board allows");
+            ui.end_row();
+        });
+    egui::ScrollArea::vertical()
+        .id_salt("mail-compose-text")
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            let body = ui.add_sized(
+                ui.available_size(),
+                egui::TextEdit::multiline(&mut r.body)
+                    .font(egui::TextStyle::Monospace)
+                    .hint_text("Your message")
+                    .desired_width(f32::INFINITY),
+            );
+            crate::theme::named(body, "Message");
+        });
 }
 
 /// A message's or bulletin's text, as typed: fixed width, to select.

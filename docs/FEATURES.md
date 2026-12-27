@@ -47,6 +47,9 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-73 | Offline mail: colours in messages (ANSI and Synchronet's Ctrl-A codes) drawn rather than left out | From MAIL-02. Could reuse the ANSI machine's renderer |
 | IDEA-74 | Offline mail: open a `.qwk` file given on the command line or by the file manager's Open With | From MAIL-02. Like art files (EDIT-11) |
 | IDEA-75 | Offline mail: choose which conferences a board packs, from the mail window (the mail door's ADD and DROP messages) | From MAIL-02. Done on the board itself today |
+| IDEA-76 | Offline mail: replies in UTF-8 on boards that say they take it, and the PC's time rather than UTC on replies | From MAIL-03. Today replies are in the PC character set with `?` for what it lacks; the program has no time-zone code yet |
+| IDEA-77 | Offline mail: a signature or tagline added to replies, and a spelling check | From MAIL-03 |
+| IDEA-78 | Offline mail: know which address-book board a packet belongs to, so only that board's replies are offered on its calls and new mail can be fetched by a macro | From MAIL-03. Today every board with waiting replies is listed in the upload offer |
 
 ---
 
@@ -250,7 +253,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 |---|---|---|---|---|
 | MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Done (unreleased, #72) | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
 | MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Doing | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
-| MAIL-03 | Replies and new messages, kept until sent; the reply packet uploaded when the board asks for a file | M | Planned | Was IDEA-37, third part |
+| MAIL-03 | Replies and new messages written off line (quoted, private, long subjects where the board takes them), kept under To Send until they reach the board; the reply packet offered when the board asks for a ZMODEM upload, or sent with any protocol, or saved as a file | M | Doing | Was IDEA-37, third part. Whole-app tests upload the packet to lrzsz and read it back by the published layout. Hand check 47 (a real board takes it) |
 
 ---
 

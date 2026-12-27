@@ -152,6 +152,9 @@ struct Windows {
     session_text: Option<session_text::SessionText>,
     /// Terminal → Offline Mail (MAIL-02), with the board it shows.
     mail: Option<mail::Mail>,
+    /// The board asked for an upload while mail replies wait (MAIL-03):
+    /// the boards with replies, and how many each.
+    rep_offer: Option<Vec<(crate::mail::BoardName, usize)>>,
     /// The last connection that failed before it was made, to explain
     /// and offer another try.
     failure: Option<Failure>,
@@ -183,6 +186,7 @@ impl Windows {
             show_palette: _,
             session_text: _,
             mail: _,
+            rep_offer,
             failure,
             rescue,
             dial_setup,
@@ -197,6 +201,7 @@ impl Windows {
             || import.is_some()
             || prompt.is_some()
             || dropped_file.is_some()
+            || rep_offer.is_some()
             || failure.is_some()
             || rescue.is_some()
             || dial_setup.is_some()
@@ -237,6 +242,8 @@ pub struct App {
     kermit_spot: Vec<u8>,
     /// The BBS is waiting for a ZMODEM upload: ask for a file.
     zmodem_upload_wanted: bool,
+    /// The upload in progress is this board's mail replies (MAIL-03).
+    rep_upload: Option<String>,
     /// ZMODEM downloads saved during the current transfer, and the last
     /// save error.
     saved_files: Vec<PathBuf>,
@@ -459,6 +466,7 @@ impl App {
             punter_spot: multi::HeaderParser::default(),
             kermit_spot: Vec::new(),
             zmodem_upload_wanted: false,
+            rep_upload: None,
             saved_files: Vec::new(),
             open_with: Default::default(),
             save_error: None,
@@ -1490,6 +1498,7 @@ impl eframe::App for App {
         self.palette_window(ctx, texture.as_ref());
         self.session_text_window(ctx);
         self.mail_window(ctx);
+        self.rep_offer_window(ctx);
         self.fullscreen_hint(ctx);
         self.update_question(ctx);
         self.update_window(ctx);

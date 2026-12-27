@@ -24,7 +24,10 @@
 //! - `drop PATH` (as if a file were dropped on the window) / `drop-send
 //!   xmodem|xmodem1k|punter|zmodem|cancel` (the protocol window's buttons)
 //! - `mail PATH` (open a QWK packet in Offline Mail) / `mail-next` (its
-//!   Next Unread button; replies with the message's subject)
+//!   Next Unread button; replies with the message's subject) /
+//!   `mail-reply [TEXT]` (Reply to the message shown; with TEXT, add it
+//!   and Keep to Send) / `mail-view to-send|sent|to-you` (the list at the
+//!   left; shows its first message)
 //! - `window W H` (resize) / `window` (the size saved in the config) /
 //!   `quit` (close the window, as the Quit menu item does)
 //! - `log-sessions on|off [DIR]` / `bell [flash|off]`; `status` also

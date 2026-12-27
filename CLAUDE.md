@@ -216,6 +216,12 @@ first machine profile. Private notes that must stay out of the repo are in
   usual one, so tests and throwaway runs never touch real mail) and
   `app/mail.rs` is its window, a second viewport like Session Text;
   clicks there are collected as `Act`s and applied after drawing.
+  Replies (MAIL-03) are saved to the board's `state.json` the moment
+  they're kept; `App::rep_upload` names the board whose reply packet is
+  being uploaded (cleared by every other transfer start), and
+  `finish_transfer` marks them sent only on a complete upload.
+  `App::rep_offer_window` offers them when a board asks for a ZMODEM
+  upload.
   `app/session_text.rs` is View → Session Text (TERM-09): the scrollback
   as text, each history row exported once, in an immediate egui viewport
   (a real second window; kittest embeds it as an `egui::Window`), drawn

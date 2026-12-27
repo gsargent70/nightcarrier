@@ -202,13 +202,14 @@ fn unnamed(h: &Harness<'static, App>) -> Vec<String> {
     out
 }
 
-/// Open Offline Mail on the sample packet, a message showing.
+/// Open Offline Mail on the sample packet, a reply being written.
 fn script_mail(h: &mut Harness<'static, App>, s: &super::support::Scratch) {
     let file = s.dir.join("VERT.QWK");
     std::fs::write(&file, super::mail::packet()).unwrap();
     h.state_mut().open_packet(&file);
     h.run_steps(3);
     super::support::click(h, "Next Unread");
+    super::support::click(h, "Reply");
 }
 
 /// Every button, box and field in the main windows has a name a screen

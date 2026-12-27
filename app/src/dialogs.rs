@@ -38,6 +38,8 @@ pub enum Purpose {
     OpenArt,
     /// Add a QWK mail packet to Offline Mail (MAIL-02).
     OpenPacket,
+    /// Save the mail replies as a `.REP` file (MAIL-03).
+    SaveRep,
     /// Choose a machine's font / character ROM (Settings).
     PickFont(&'static str),
     /// Choose the ZMODEM download folder (Settings).

@@ -156,3 +156,261 @@ fn packets_open_from_files_and_can_be_deleted() {
     assert!(shows(&h, "No mail yet"));
     assert!(!s.dir.join("mail/VERT").exists());
 }
+
+/// A text box of the mail window, by the name a screen reader says.
+fn input<'h>(
+    h: &'h egui_kittest::Harness<'static, crate::app::App>,
+    name: &'static str,
+) -> egui_kittest::Node<'h> {
+    use eframe::egui::accesskit::Role;
+    use egui_kittest::kittest::by;
+    h.get(by().predicate(move |n| {
+        matches!(n.role(), Role::TextInput | Role::MultilineTextInput)
+            && n.label().as_deref() == Some(name)
+    }))
+}
+
+fn type_into(
+    h: &mut egui_kittest::Harness<'static, crate::app::App>,
+    name: &'static str,
+    text: &str,
+) {
+    super::support::fill(h, |h| input(h, name), text);
+}
+
+fn waiting(h: &egui_kittest::Harness<'static, crate::app::App>) -> Vec<nightcarrier_qwk::Reply> {
+    let mail = h.state().windows.mail.as_ref().unwrap();
+    mail.board.as_ref().unwrap().replies().to_vec()
+}
+
+/// The replies in a reply packet, read back the way a board would.
+fn replies_in(rep: &[u8]) -> Vec<nightcarrier_qwk::Message> {
+    use nightcarrier_qwk::{Packet, testing, zip};
+    let members = zip::read(rep).unwrap();
+    assert_eq!(members.len(), 1);
+    assert_eq!(members[0].name, "VERT.MSG");
+    assert_eq!(&members[0].data[..8], b"VERT    ");
+    let (bbs, conferences, _) = sample();
+    let again = testing::pack(&bbs, &conferences, &members[0].data, None);
+    Packet::read(&again, None).unwrap().messages
+}
+
+/// Write a reply and a new message off line; they wait through a restart,
+/// and go up when the board asks for a ZMODEM upload (lrzsz's `rz` plays
+/// the board and keeps what arrives).
+#[test]
+fn replies_are_written_kept_and_uploaded() {
+    let Some(rz) = lrzsz("rz") else {
+        eprintln!("lrzsz isn't installed: skipped");
+        return;
+    };
+    let s = Scratch::new("mail-reply");
+    let board_dir = s.dir.join("board");
+    std::fs::create_dir_all(&board_dir).unwrap();
+    let board = FakeBoard::start(Behaviour::Program(rz, Vec::new(), board_dir.clone()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Mail board", "ansi")];
+    s.save(&config);
+    let file = s.dir.join("VERT.QWK");
+    std::fs::write(&file, packet()).unwrap();
+    let mut h = app(&s.config_path());
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    assert!(shows(&h, "To Send  (0)"));
+
+    // A reply: to the writer, in the same conference, private as the
+    // message was, with its text quoted.
+    click(&mut h, "Next Unread");
+    click(&mut h, "Reply");
+    assert_eq!(input(&h, "To").value().as_deref(), Some("Digital Man"));
+    assert_eq!(
+        input(&h, "Subject").value().as_deref(),
+        Some("Re: Your account")
+    );
+    let quoted = " -=> Digital Man wrote to Greg <=-\n\n DM> A private word.\n\n";
+    assert_eq!(input(&h, "Message").value().as_deref(), Some(quoted));
+    assert!(shows(&h, "From GREG"));
+    {
+        let mail = h.state_mut().windows.mail.as_mut().unwrap();
+        mail.draft
+            .as_mut()
+            .unwrap()
+            .reply
+            .body
+            .push_str("Thanks, got it.\n");
+    }
+    click(&mut h, "Keep to Send");
+    assert_eq!(h.state().status, "1 reply to send, next time you call.");
+    assert!(shows(&h, "To Send  (1)"));
+
+    // A new message; one without a subject isn't kept.
+    click(&mut h, "General  (2 new of 2)");
+    click(&mut h, "New Message");
+    assert_eq!(input(&h, "To").value().as_deref(), Some("All"));
+    type_into(&mut h, "Message", "Is anybody there?");
+    click(&mut h, "Keep to Send");
+    assert!(shows(
+        &h,
+        "A message needs someone to go to, a subject and some text."
+    ));
+    assert_eq!(waiting(&h).len(), 1);
+    let long = "A subject that is much longer than twenty-five characters";
+    type_into(&mut h, "Subject", long);
+    click(&mut h, "Keep to Send");
+    assert!(shows(&h, "To Send  (2)"));
+    assert!(
+        h.query_by_label("A message needs someone to go to, a subject and some text.")
+            .is_none()
+    );
+
+    // Change one, write and throw away another.
+    click(&mut h, "To Send  (2)");
+    click(&mut h, long);
+    click(&mut h, "Edit Reply");
+    type_into(&mut h, "To", "Somebody");
+    click(&mut h, "Keep to Send");
+    click(&mut h, "New Message");
+    click(&mut h, "Discard");
+    let kept = waiting(&h);
+    assert_eq!(kept.len(), 2);
+    assert_eq!(
+        (kept[0].conference, kept[0].reference, kept[0].private),
+        (0, 17, true)
+    );
+    assert_eq!(
+        (kept[1].conference, kept[1].to.as_str()),
+        (1001, "Somebody")
+    );
+
+    // They wait on disk: a new start, a call, and the board asks for a
+    // file.
+    drop(h);
+    let mut h = app(&s.config_path());
+    super::keys::open_and_connect(&mut h, "Mail board");
+    wait_for(&mut h, 10.0, "the offer", |h| {
+        h.query_by_label("Send 2 replies to Vertrauen").is_some()
+    });
+    assert!(h.state().dialog.is_none(), "no file is asked for");
+    click(&mut h, "Send 2 replies to Vertrauen");
+    let arrived = |name: &str| {
+        // rz may save a name in capitals in lower case.
+        [name.to_string(), name.to_lowercase()]
+            .iter()
+            .find_map(|n| std::fs::read(board_dir.join(n)).ok())
+    };
+    wait_for(&mut h, 30.0, "the upload", |h| {
+        h.state().transfer.is_none() && h.state().status.contains("sent to")
+    });
+    assert_eq!(h.state().status, "2 replies sent to Vertrauen.");
+    let got = replies_in(&arrived("VERT.REP").expect("the board has VERT.REP"));
+    assert_eq!(got.len(), 2);
+    assert_eq!(
+        (
+            got[0].to.as_str(),
+            got[0].from.as_str(),
+            got[0].subject.as_str()
+        ),
+        ("Digital Man", "GREG", "Re: Your account")
+    );
+    // In a reply packet the conference is where a message's number is.
+    assert_eq!(
+        (got[0].number, got[0].private, got[0].reference),
+        (0, true, 17)
+    );
+    assert_eq!(got[0].body, format!("{}Thanks, got it.", quoted));
+    assert_eq!(
+        (got[1].to.as_str(), got[1].subject.as_str()),
+        ("Somebody", long)
+    );
+    assert_eq!(
+        (got[1].number, got[1].body.as_str()),
+        (1001, "Is anybody there?")
+    );
+
+    // Nothing waits any more, and the packet written for the upload has
+    // gone.
+    assert!(!s.dir.join("mail/VERT/VERT.REP").exists());
+    super::support::press(&mut h, eframe::egui::Modifiers::ALT, eframe::egui::Key::O);
+    h.run_steps(3);
+    assert!(shows(&h, "To Send  (0)"));
+    assert!(shows(&h, "Sent  (2)"));
+    click(&mut h, "Sent  (2)");
+    click(&mut h, long);
+    assert!(shows(&h, "Is anybody there?"));
+    assert!(h.query_by_label("Edit Reply").is_none());
+}
+
+/// The offer when a board asks for an upload can be turned down for
+/// another file; the reply packet can be saved and marked sent by hand;
+/// without replies a file is asked for as before.
+#[test]
+fn the_reply_packet_is_offered_saved_or_marked_sent() {
+    use nightcarrier_transfer::zmodem::ZRINIT_SIGNATURE;
+    let s = Scratch::new("mail-rep");
+    let board = FakeBoard::start(Behaviour::Answer(b"Ready.".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Test board", "ansi")];
+    s.save(&config);
+    let file = s.dir.join("VERT.QWK");
+    std::fs::write(&file, packet()).unwrap();
+    let mut h = app(&s.config_path());
+    super::keys::call(&mut h, "Test board", "Ready.");
+    let dialogs = || script::seen().len();
+
+    // Nothing waiting: the usual file dialog.
+    let before = dialogs();
+    board.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "the file dialog", |_| dialogs() == before + 1);
+    h.run_steps(3);
+    assert!(
+        h.query_by_label("The board is ready to receive a file.")
+            .is_none()
+    );
+
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    click(&mut h, "Next Unread");
+    click(&mut h, "Reply");
+    click(&mut h, "Keep to Send");
+    assert!(shows(&h, "To Send  (1)"));
+
+    // Now the replies are offered first; Cancel asks for nothing.
+    let before = dialogs();
+    board.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "the offer", |h| {
+        h.query_by_label("Send 1 reply to Vertrauen").is_some()
+    });
+    click(&mut h, "Cancel");
+    assert!(h.query_by_label("Send 1 reply to Vertrauen").is_none());
+    assert_eq!(dialogs(), before);
+    board.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "the offer again", |h| {
+        h.query_by_label("Choose a File…").is_some()
+    });
+    click(&mut h, "Choose a File…");
+    assert_eq!(dialogs(), before + 1);
+    assert_eq!(waiting(&h).len(), 1, "nothing was sent");
+
+    // Saved as a file, to upload some other way; then marked sent.
+    click(&mut h, "To Send  (1)");
+    let out = s.dir.join("out.rep");
+    script::answer(vec![out.clone()]);
+    click(&mut h, "Save Reply Packet…");
+    h.run_steps(3);
+    let seen = script::seen();
+    assert_eq!(seen.last().unwrap().name.as_deref(), Some("VERT.REP"));
+    assert_eq!(
+        h.state().status,
+        format!("Saved 1 reply as {}", out.display())
+    );
+    let got = replies_in(&std::fs::read(&out).unwrap());
+    assert_eq!(got[0].subject, "Re: Your account");
+    assert_eq!(waiting(&h).len(), 1);
+    click(&mut h, "Mark as Sent");
+    assert_eq!(h.state().status, "1 reply sent to Vertrauen.");
+    assert!(shows(&h, "To Send  (0)") && shows(&h, "Sent  (1)"));
+    assert!(shows(
+        &h,
+        "Nothing to send. Reply to a message, or write a new one."
+    ));
+}

@@ -5,7 +5,9 @@
 //! mail/
 //!   VERT/
 //!     packets/2026-12-26_210500.qwk   each packet as it arrived
-//!     state.json                      the board's name, what's been read
+//!     state.json                      the board's name, what's been read,
+//!                                     replies waiting and sent
+//!     VERT.REP                        the reply packet, while it's uploaded
 //! ```
 //!
 //! A board's packets are read again each time its mail is opened and
@@ -14,7 +16,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use nightcarrier_qwk::{Packet, board_id};
+use nightcarrier_qwk::{Packet, Reply, Stamp, board_id};
 use serde_json::{Value, json};
 
 /// Where mail lives: `mail` in the data folder, or beside a settings
@@ -62,6 +64,10 @@ pub struct Board {
     pub packet: Packet,
     /// Messages read, by conference and number.
     read: HashSet<(u32, u32)>,
+    /// Replies and new messages waiting to be sent (MAIL-03).
+    replies: Vec<Reply>,
+    /// The last ones sent, newest last.
+    sent: Vec<Reply>,
     /// Packets that couldn't be read, and why.
     pub problems: Vec<String>,
     /// There are changes [`Board::save`] hasn't written.
@@ -202,12 +208,25 @@ impl Library {
             dir,
             packet,
             read,
+            replies: replies_in(&state["replies"]),
+            sent: replies_in(&state["sent"]),
             problems,
             dirty: false,
         })
     }
 
-    /// Delete a board's packets and what was read of them.
+    /// The boards with replies waiting, and how many each.
+    pub fn waiting(&self) -> Vec<(BoardName, usize)> {
+        self.boards()
+            .into_iter()
+            .filter_map(|b| {
+                let n = replies_in(&read_state(&self.dir.join(&b.id))["replies"]).len();
+                (n > 0).then_some((b, n))
+            })
+            .collect()
+    }
+
+    /// Delete a board's packets, what was read of them, and its replies.
     pub fn delete(&self, id: &str) -> Result<(), String> {
         let id = board_id(id).ok_or_else(|| format!("{id:?} isn't a board's QWK id"))?;
         let dir = self.dir.join(id);
@@ -226,6 +245,55 @@ fn packet_files(dir: &Path) -> Vec<PathBuf> {
         .collect();
     files.sort();
     files
+}
+
+/// The most sent replies kept, for looking back.
+const SENT_KEPT: usize = 200;
+
+fn replies_in(list: &Value) -> Vec<Reply> {
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| r.is_object())
+        .map(|r| Reply {
+            conference: r["conference"].as_u64().unwrap_or(0) as u32,
+            to: text(&r["to"]),
+            subject: text(&r["subject"]),
+            body: text(&r["body"]),
+            private: r["private"].as_bool().unwrap_or(false),
+            reference: r["reference"].as_u64().unwrap_or(0) as u32,
+        })
+        .collect()
+}
+
+fn replies_out(replies: &[Reply]) -> Value {
+    replies
+        .iter()
+        .map(|r| {
+            json!({
+                "conference": r.conference,
+                "to": r.to,
+                "subject": r.subject,
+                "body": r.body,
+                "private": r.private,
+                "reference": r.reference,
+            })
+        })
+        .collect()
+}
+
+/// The time `now` (seconds since 1970) as replies are stamped. UTC: the
+/// board puts its own time on what it takes in.
+pub fn stamp(now: u64) -> Stamp {
+    let (year, month, day, hour, minute) = nightcarrier_book::date_time(now);
+    Stamp {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+    }
 }
 
 /// A board's `state.json`; an empty object if there's none or it's
@@ -266,12 +334,84 @@ impl Board {
         self.dirty
     }
 
-    /// Write what's been read. Other things kept in the file stay.
+    /// The replies waiting to be sent.
+    pub fn replies(&self) -> &[Reply] {
+        &self.replies
+    }
+
+    /// The replies sent, oldest first.
+    pub fn sent(&self) -> &[Reply] {
+        &self.sent
+    }
+
+    /// Keep a reply to send: a new one, or in place of waiting reply `at`.
+    /// Saved at once.
+    pub fn keep_reply(&mut self, at: Option<usize>, reply: Reply) -> Result<(), String> {
+        match at.and_then(|i| self.replies.get_mut(i)) {
+            Some(old) => *old = reply,
+            None => self.replies.push(reply),
+        }
+        self.dirty = true;
+        self.save()
+    }
+
+    pub fn delete_reply(&mut self, at: usize) -> Result<(), String> {
+        if at < self.replies.len() {
+            self.replies.remove(at);
+            self.dirty = true;
+        }
+        self.save()
+    }
+
+    /// Where the reply packet is written for uploading.
+    pub fn rep_path(&self) -> PathBuf {
+        self.dir.join(format!("{}.REP", self.id))
+    }
+
+    /// The reply packet for the waiting replies, as a file's contents.
+    pub fn rep(&self, now: u64) -> Result<Vec<u8>, String> {
+        let from = self.packet.bbs.user.trim();
+        if from.is_empty() {
+            return Err("this board's packets don't say what your name is there".into());
+        }
+        nightcarrier_qwk::rep(
+            &self.id,
+            from,
+            &self.replies,
+            self.packet.long_fields,
+            stamp(now),
+        )
+    }
+
+    /// Write the reply packet to [`Board::rep_path`], ready to upload.
+    pub fn write_rep(&self, now: u64) -> Result<PathBuf, String> {
+        let path = self.rep_path();
+        write_whole(&path, &self.rep(now)?)?;
+        Ok(path)
+    }
+
+    /// The waiting replies have reached the board: they're sent now, and
+    /// the packet written for the upload goes.
+    pub fn mark_sent(&mut self) -> Result<usize, String> {
+        let n = self.replies.len();
+        self.sent.append(&mut self.replies);
+        let extra = self.sent.len().saturating_sub(SENT_KEPT);
+        self.sent.drain(..extra);
+        let _ = std::fs::remove_file(self.rep_path());
+        self.dirty = true;
+        self.save()?;
+        Ok(n)
+    }
+
+    /// Write what's been read and the replies. Other things kept in the
+    /// file stay.
     pub fn save(&mut self) -> Result<(), String> {
         if !self.dirty {
             return Ok(());
         }
         let mut state = read_state(&self.dir);
+        state["replies"] = replies_out(&self.replies);
+        state["sent"] = replies_out(&self.sent);
         let mut read: Vec<(u32, u32)> = self.read.iter().copied().collect();
         read.sort_unstable();
         state["read"] = json!(read);
@@ -337,6 +477,54 @@ pub(crate) mod tests {
         assert_eq!(read_state(&dir.join("VERT"))["name"], "Vertrauen");
         lib.delete("VERT").unwrap();
         assert!(lib.boards().is_empty() && lib.load("VERT").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replies_wait_on_disk_until_they_are_sent() {
+        let dir = temp("replies");
+        let lib = Library::new(dir.clone());
+        let (bbs, conferences, messages) = sample();
+        let data = qwk(&bbs, &conferences, &messages, Extras::HeadersDat);
+        lib.import(&data, "VERT.QWK", 0).unwrap();
+        assert!(lib.waiting().is_empty());
+        let mut board = lib.load("VERT").unwrap();
+        assert!(board.rep(0).is_err(), "nothing to send yet");
+        let reply = |subject: &str| Reply {
+            conference: 1001,
+            to: "Digital Man".into(),
+            subject: subject.into(),
+            body: "Thanks.\nSee you.".into(),
+            private: true,
+            reference: 4242,
+        };
+        board.keep_reply(None, reply("First")).unwrap();
+        board.keep_reply(None, reply("Second")).unwrap();
+        board.keep_reply(Some(0), reply("First, edited")).unwrap();
+        board.keep_reply(None, reply("Third")).unwrap();
+        board.delete_reply(2).unwrap();
+        // On disk at once, and counted for the upload offer.
+        let again = lib.load("VERT").unwrap();
+        assert_eq!(again.replies(), [reply("First, edited"), reply("Second")]);
+        assert_eq!(lib.waiting().len(), 1);
+        assert_eq!(lib.waiting()[0].1, 2);
+        // The packet: from the name the board knows you by, at the time
+        // given (2026-12-26 21:05 UTC).
+        let path = board.write_rep(1_798_319_100).unwrap();
+        assert_eq!(path, dir.join("VERT/VERT.REP"));
+        let members = nightcarrier_qwk::zip::read(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(members[0].name, "VERT.MSG");
+        let msg = &members[0].data;
+        assert_eq!(&msg[128 + 1..128 + 21], b"1001   12-26-2621:05");
+        assert_eq!(&msg[128 + 46..128 + 50], b"GREG");
+        assert_eq!(&msg[128 + 71..128 + 84], b"First, edited");
+        // Sent: nothing waits, the packet has gone, the record stays.
+        assert_eq!(board.mark_sent().unwrap(), 2);
+        assert!(!path.exists() && lib.waiting().is_empty());
+        let again = lib.load("VERT").unwrap();
+        assert!(again.replies().is_empty());
+        assert_eq!(again.sent().len(), 2);
+        assert!(again.is_read(0, 0) == board.is_read(0, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

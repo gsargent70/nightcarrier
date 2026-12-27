@@ -397,9 +397,42 @@ removes a board's mail from NightCarrier (the files in your download
 folder are yours to keep or delete). Mail is kept in `mail` in
 NightCarrier's data folder.
 
+### Replying
+
+With a message showing, **Reply** opens a form below the list: who it goes
+to, the subject and the conference are filled in, and the message is
+quoted with its writer's initials. Write your answer and choose **Keep to
+Send**. **New Message** starts an empty one in the conference you're
+looking at. Names and subjects hold 25 characters, or 70 on boards whose
+packets carry long ones (Synchronet's do). Tick **Private** for a message
+only its reader should see, where the board allows that.
+
+What you keep waits under **To Send** at the left, through restarts, until
+it reaches the board; **Edit Reply** and **Delete Reply** change or drop
+one. To send them:
+
+1. Call the board and choose its upload of a reply packet (often *Upload
+   REP* in the QWK menu).
+2. With ZMODEM the board asks NightCarrier for a file, and NightCarrier
+   offers **Send 2 replies to BOARD**: click it. (**Choose a File…** there
+   uploads something else instead.)
+   With another protocol, open Offline Mail, choose **To Send**, then
+   **Upload to the Board** and the protocol the board is waiting with.
+
+When the upload finishes, the replies move to **Sent**. **Save Reply
+Packet…** writes `BOARD.REP` as a file, for a board you reach some other
+way; **Mark as Sent** then clears the list.
+
+Replies are stamped with the time in UTC; boards put their own time on
+what they take in.
+
+### Limits
+
 Packets packed with ARJ, LHA or another packer aren't read: choose ZIP on
-the board. Colours in messages are left out, and the text is shown as
-plain text.
+the board. Colours in messages are left out. Messages are shown and sent
+in the PC character set: a character it lacks is sent as `?`, and one the
+window's font lacks (some drawing characters, Asian scripts in UTF-8
+messages) shows as a box.
 
 ## Raw, Telnet, Telnet over TLS, WebSocket or SSH
 

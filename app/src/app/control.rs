@@ -196,6 +196,11 @@ impl App {
                 self.status.clone()
             }
             ("mail-next", _) => self.mail_next_unread(),
+            ("mail-view", view) => self.mail_view(view),
+            ("mail-reply", _) => {
+                let text = command.split_once(' ').map(|(_, t)| t);
+                self.mail_reply(text)
+            }
             ("drop", _) => {
                 let path = command.split_once(' ').map_or("", |(_, p)| p);
                 self.file_dropped(PathBuf::from(path));
