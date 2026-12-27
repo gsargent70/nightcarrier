@@ -51,6 +51,21 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-77 | Offline mail: a signature or tagline added to replies, and a spelling check | From MAIL-03 |
 | IDEA-78 | Offline mail: know which address-book board a packet belongs to, so only that board's replies are offered on its calls and new mail can be fetched by a macro | From MAIL-03. Today every board with waiting replies is listed in the upload offer |
 | IDEA-79 | A ZMODEM upload the board skips says so, where today the status bar says the file was sent | Found reviewing MAIL-03, which already says so for reply packets (`Transfer::skipped`) |
+| IDEA-80 | A mail run: one click (or a set time) calls a board, downloads its new QWK packet, uploads the waiting replies and hangs up | Asked for ideas 2026-12-26. Builds on auto-login macros and IDEA-78; each mail door's menu keys differ, so it's a recorded macro per board |
+| IDEA-81 | Blue Wave mail packets, the other common offline mail format | Asked for ideas 2026-12-26. Same window as QWK; a reader and a reply writer of its own |
+| IDEA-82 | Web addresses on the screen open in the browser on Ctrl+click | Asked for ideas 2026-12-26. Nothing opens without the click; shows the address first |
+| IDEA-83 | Mouse clicks sent to boards that ask for them (xterm mouse reporting), for the clickable menus of Synchronet and Mystic | Asked for ideas 2026-12-26. Must not get in the way of selecting text: only while the board has turned it on, Shift still selects |
+| IDEA-84 | UTF-8 on ANSI boards that send it (newer Mystic and Synchronet boards), chosen per entry | Asked for ideas 2026-12-26. Today ANSI / PC is CP437 only, so such a board shows accents as pairs of odd characters |
+| IDEA-85 | Pictures in the terminal: Sixel graphics, which Synchronet and SyncTERM boards use for logos and photos | Asked for ideas 2026-12-26. Large: pixels drawn over the character grid |
+| IDEA-86 | RLogin connections, used by Synchronet boards and door-game servers | Asked for ideas 2026-12-26. The BBS-list import skips RLogin boards today |
+| IDEA-87 | AVATAR (AVT/0) and PCBoard `@X` colour codes on ANSI boards | Asked for ideas 2026-12-26. First record which boards still send them |
+| IDEA-88 | Address book: favourites, your own tags, and a **Recent** list in the menu | Asked for ideas 2026-12-26. BOOK-18 already keeps when each board was last called |
+| IDEA-89 | A chat line: type and correct a whole line in a box under the screen, sent on Enter | Asked for ideas 2026-12-26. For chat and message writing on slow boards; a history of lines sent |
+| IDEA-90 | A row of buttons under the screen for a board's macros (and the machine's function keys) | Asked for ideas 2026-12-26. Macros are in a menu today |
+| IDEA-91 | Carry on a ZMODEM download that was cut off, from where it stopped | Asked for ideas 2026-12-26. First check what happens today when the half file is still in the folder |
+| IDEA-92 | A Linux build for ARM (Raspberry Pi 4 and 5): tarball and AppImage | Asked for ideas 2026-12-26. Many retro set-ups are a Pi beside the real machine; needs an ARM runner in CI |
+| IDEA-93 | Save the session or the selection as a web page (HTML) in the machine's colours and font | Asked for ideas 2026-12-26. Beside the PNG (EDIT-10) and the text; for posting a screen where it stays selectable |
+| IDEA-94 | Host mode: NightCarrier answers one incoming call and shows a small menu (chat, send and receive files) | Asked for ideas 2026-12-26. Large, and it opens a port: off unless asked for, with a password |
 
 ---
 
@@ -323,7 +338,16 @@ items inside a wave can come in any order.
     CONN-07 (serial port: real and WiFi modems), IDEA-49 (animated GIF or
     video of a session), IDEA-32 (CRT curvature shader), IDEA-57
     (translations), MACH-19 (RIPscrip, about one board).
-11. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+    From the ideas of 2026-12-26: IDEA-85 (Sixel pictures), IDEA-94 (host
+    mode).
+11. **Not placed yet (ideas of 2026-12-26):** IDEA-80 (a mail run), IDEA-81
+    (Blue Wave mail), IDEA-82 (web addresses open on Ctrl+click), IDEA-83
+    (mouse clicks to boards), IDEA-84 (UTF-8 on ANSI boards), IDEA-86
+    (RLogin), IDEA-87 (AVATAR and `@X` codes), IDEA-88 (favourites, tags,
+    Recent), IDEA-89 (a chat line), IDEA-90 (macro buttons), IDEA-91
+    (carry on a cut-off download), IDEA-92 (Linux on ARM), IDEA-93 (save
+    as a web page).
+12. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
     own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
