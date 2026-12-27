@@ -261,7 +261,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 ## Suggested order (a design choice; the user decides)
 
 Revised 2026-12-13, after the update checker and the code review (#33 to
-#37). Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
+#37); waves 7 to 9 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
 sections and logins, the VT52 family, showing off the art, more platforms
 and the update checker (the old phases 0 to 7); their rows say which PR.
 
@@ -295,22 +295,39 @@ items inside a wave can come in any order.
    modem sounds), and SET-21 (was IDEA-67: a mistake in the settings file
    no longer costs the address book). **Decided 2026-12-19:** the beep and ANSI music are on
    after updating, modem sounds off.
-5. **v1.6, more transfers and offline mail:** XFER-13 (was IDEA-48:
+5. **v1.6, more transfers and offline mail (all merged; cut planned for 2027-01-02):** XFER-13 (was IDEA-48:
    open a download in VICE, atari800 or Sector64; done) and XFER-14 (was
    IDEA-36: Kermit; done), then MAIL-01 to MAIL-03 (was IDEA-37: QWK mail reader and replies).
-6. **v1.7, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
+6. **v1.7, more machines (planned for 2027-01-09):** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
    MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
    what its boards really send.
-7. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
-   design, so it gets harder the more per-session features exist),
-   CONN-07 (serial port: real and WiFi modems), IDEA-49 (animated GIF or
-   video of a session), IDEA-32 (CRT curvature shader), IDEA-57
-   (translations), MACH-19 (RIPscrip, about one board).
-8. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
-   (a winit with Wayland drag and drop), MACH-20 (a board written for a
-   real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
-   own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
-   list, or its written consent: its terms forbid copying it).
+7. **v1.8, offline mail, second pass (planned for 2027-01-16):** IDEA-78
+   (a packet belongs to its address-book board, so only that board's
+   replies are offered on its calls), IDEA-72 (search, and replies as
+   threads), IDEA-74 (open a `.qwk` from the command line or the file
+   manager), IDEA-77 (a signature on replies), IDEA-79 (say when a board
+   skips an upload). Whatever hand checks 46 and 47 find on a real board
+   comes first, as a v1.6.1 if it can't wait.
+8. **v1.9, downloads and fonts (planned for 2027-01-23):** IDEA-68 (open
+   with the emulator that suits the board's machine), IDEA-69 (look
+   inside a downloaded `.zip`), IDEA-60 (SyncTERM's code-page fonts),
+   IDEA-63 and IDEA-64 (character palette: a display-only section, keys
+   named by your own layout).
+9. **Small, any time:** IDEA-71 (mail packets packed with ARJ or LHA),
+   IDEA-73 (colours in mail), IDEA-75 (choose conferences from the mail
+   window), IDEA-76 (UTF-8 replies, local time), IDEA-70 (Kermit sliding
+   windows), IDEA-61 (your own Amiga scene fonts), IDEA-62 (Windows'
+   Show animations setting).
+10. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+    design, so it gets harder the more per-session features exist),
+    CONN-07 (serial port: real and WiFi modems), IDEA-49 (animated GIF or
+    video of a session), IDEA-32 (CRT curvature shader), IDEA-57
+    (translations), MACH-19 (RIPscrip, about one board).
+11. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+    (a winit with Wayland drag and drop), MACH-20 (a board written for a
+    real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
+    own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
+    list, or its written consent: its terms forbid copying it).
 
 ## Done by release
 
