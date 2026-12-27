@@ -284,7 +284,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 ## Suggested order (a design choice; the user decides)
 
 Revised 2026-12-13, after the update checker and the code review (#33 to
-#37); waves 7 to 12 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
+#37); waves 7 to 16 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
 sections and logins, the VT52 family, showing off the art, more platforms
 and the update checker (the old phases 0 to 7); their rows say which PR.
 
@@ -352,20 +352,29 @@ items inside a wave can come in any order.
     (Blue Wave packets), IDEA-71 (packets packed with ARJ or LHA),
     IDEA-73 (colours in mail), IDEA-75 (choose conferences from the mail
     window), IDEA-76 (UTF-8 replies, local time).
-12. **More machines, second pass (not dated):** IDEA-95 (VT100 /
-    VT220), IDEA-99 (Heath H19), IDEA-100 (Tandy Model 100), IDEA-101
-    (Teletype), IDEA-102 (MEGA65). Each starts by recording what its
-    boards really send.
-13. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
+12. **v1.13, more machines, second pass (planned for 2027-02-20):**
+    IDEA-95 (VT100 / VT220), IDEA-99 (Heath H19), IDEA-100 (Tandy Model
+    100), IDEA-101 (Teletype), IDEA-102 (MEGA65). Each starts by
+    recording what its boards really send.
+13. **v1.14, PLATO (planned for 2027-02-27):** IDEA-96. Large: a
+    graphics screen unlike any profile so far, so it has a release to
+    itself. It starts by recording what the running services send; if
+    one week isn't enough, the release waits a Saturday.
+14. **v1.15, Bildschirmtext (planned for 2027-03-06):** IDEA-97, built on
+    the Viewdata and Minitel profiles. First find which services can be
+    reached.
+15. **v1.16, NAPLPS (planned for 2027-03-13):** IDEA-98. First find
+    boards that send it; without one to check against it moves to
+    "Waiting on something outside".
+16. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
     own Amiga scene fonts), IDEA-62 (Windows' Show animations setting).
-14. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+17. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
     CONN-07 (serial port: real and WiFi modems), IDEA-85 (Sixel
     pictures), IDEA-94 (host mode), IDEA-49 (animated GIF or video of a
     session), IDEA-32 (CRT curvature shader), IDEA-57 (translations),
-    MACH-19 (RIPscrip, about one board), IDEA-96 (PLATO), IDEA-97
-    (Bildschirmtext), IDEA-98 (NAPLPS).
-15. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+    MACH-19 (RIPscrip, about one board).
+18. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
     own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
