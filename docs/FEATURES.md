@@ -104,6 +104,19 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-130 | Print the screen or the session | Survey of other terminal programs 2026-12-26: ZOC, Kermit 95 |
 | IDEA-131 | An automation door: other programs on this computer (a script, an assistant) can read the screen and send keys, off unless turned on | Survey of other terminal programs 2026-12-26: Icy Term's MCP server, ZOC's AppleScript and DDE. The test-control socket is test builds only |
 | IDEA-132 | Open a board's last session from the address book | Survey of other terminal programs 2026-12-26: SyncTERM. Session logs are kept already (EDIT-08) |
+| IDEA-133 | A check of every control sequence in SyncTERM's reference against NightCarrier, and the missing ones built: rectangle fill, copy and erase, macros, left and right margins, the board setting the cursor's shape, the speed and the screen size, a status line the board writes, palette changes, bracketed paste | SyncTERM's manual read in full 2026-12-26. TERM-23 did the fonts and 24-bit colour; this is the rest of the list, one row per sequence in a table in `docs/` |
+| IDEA-134 | More graphics that boards send: Turbo56K (pictures and sound on Commodore boards), DDO F/X and BIG | SyncTERM's manual read in full 2026-12-26. First find boards that send each |
+| IDEA-135 | Prestel telesoftware (CET): downloading programs from Viewdata pages | SyncTERM's manual read in full 2026-12-26. A transfer protocol of the Viewdata profile |
+| IDEA-136 | A file browser on SSH boards that offer SFTP, with a queue that carries on next call | SyncTERM's manual read in full 2026-12-26. Synchronet boards; beside the transfer protocols |
+| IDEA-137 | Make a password for a new account on a board, and keep it in the keyring | SyncTERM's manual read in full 2026-12-26. Length and kinds of character chosen; goes with auto-login |
+| IDEA-138 | A game controller: its buttons as keys of your choice, and its moves reported to boards that ask | SyncTERM's manual read in full 2026-12-26. For door games |
+| IDEA-139 | Type a character by its number: Alt and the number pad | SyncTERM's manual read in full 2026-12-26. The character palette (KEY-04) is the other way in |
+| IDEA-140 | Telnet switches per entry for boards that get it wrong (no binary mode, negotiate later), and the terminal name sent | SyncTERM's manual read in full 2026-12-26. Today the name follows the machine |
+| IDEA-141 | TLS with your own certificate or a shared key, for boards that ask for one | SyncTERM's manual read in full 2026-12-26. Beside CONN-12 |
+| IDEA-142 | IPv4 or IPv6 chosen per entry, or both tried at once | SyncTERM's manual read in full 2026-12-26. Today whatever the name gives first |
+| IDEA-143 | Address book sorted your way: by name, last call, most calls or date added, with saved orders | SyncTERM's manual read in full 2026-12-26. Goes with IDEA-88 |
+| IDEA-144 | Themes for NightCarrier's own windows: your colours, saved and shared as files | SyncTERM's manual read in full 2026-12-26. Beside Dark, Light and System |
+| IDEA-145 | Run a door game's own DOS client beside the call (through DOSBox), for boards whose games need one | SyncTERM's manual read in full 2026-12-26. Large and rare; needs the game's client files and a DOSBox on the PC |
 
 ---
 
@@ -369,7 +382,7 @@ items inside a wave can come in any order.
    (character palette: a display-only section, keys named by your own
    layout), IDEA-117 (a download and an upload folder per board),
    IDEA-129 (ZMODEM 8K, XMODEM-1K-G, sending a text file, transfers run
-   by another program).
+   by another program), IDEA-135 (Prestel telesoftware).
 9. **v1.10, today's boards, second pass (planned for 2027-01-30):**
    IDEA-84 (UTF-8 on ANSI boards that send it), IDEA-83 (mouse clicks to
    boards that ask for them), IDEA-86 (RLogin), IDEA-87 (AVATAR and `@X`
@@ -404,12 +417,14 @@ items inside a wave can come in any order.
 16. **v1.17, address book, second pass (planned for 2027-03-20):**
     IDEA-115 (import from NetRunner, EtherTerm, MagiTerm, Qodem, CSV and
     JSON), IDEA-116 (a shared or synced address book), IDEA-132 (open a
-    board's last session).
+    board's last session), IDEA-137 (make a password for a new
+    account), IDEA-143 (sort orders).
 17. **v1.18, the screen and editing (planned for 2027-03-27):** IDEA-120
     (borders, PAL or NTSC shape, 9-dot cells, mono monitors, bezels, fit
     to window), IDEA-121 (any screen size), IDEA-124 (highlight words),
     IDEA-125 (block selection, copy as a picture), IDEA-126 (change the
-    shortcuts), IDEA-122 (hex view).
+    shortcuts), IDEA-122 (hex view), IDEA-139 (type a character by its
+    number), IDEA-144 (themes for the windows).
 18. **v1.19, scripting (planned for 2027-04-03):** IDEA-103 (a scripting
     language and triggers), IDEA-106 (IEMSI auto-login), IDEA-131 (an
     automation door for other programs). Large: the language is chosen
@@ -417,27 +432,33 @@ items inside a wave can come in any order.
     needs one.
 19. **v1.20, pictures and sound from the board (planned for
     2027-04-10):** IDEA-85 (Sixel pictures, moved here from "Large, when
-    wanted"), IDEA-105 (SyncTERM's pictures and sampled sound). Large.
+    wanted"), IDEA-105 (SyncTERM's pictures and sampled sound), IDEA-133 (every
+    control sequence in SyncTERM's reference checked, the missing ones
+    built). Large.
 20. **v1.21, connections, second pass (planned for 2027-04-17):**
     IDEA-107 (SOCKS5 proxy for Tor and I2P), IDEA-113 (doorway mode),
     IDEA-118 (Hayes commands and modem lights), IDEA-123 (code pages and
-    translation tables).
+    translation tables), IDEA-136 (SFTP file browser), IDEA-140 (Telnet
+    switches and the terminal name), IDEA-141 (TLS with your own
+    certificate), IDEA-142 (IPv4 or IPv6 per entry).
 21. **v1.22, Amiga and Atari ST graphics (planned for 2027-04-24):**
-    IDEA-109 (SkyPix), IDEA-110 (IGS), IDEA-114 (door-game terminals).
+    IDEA-109 (SkyPix), IDEA-110 (IGS), IDEA-114 (door-game terminals), IDEA-134
+    (Turbo56K, DDO F/X and BIG).
     Each starts by finding boards that send it; one with none to check
     against moves to "Waiting on something outside".
 22. **v1.23, output and shows (planned for 2027-05-01):** IDEA-127 (art
     file to PNG from the command line), IDEA-130 (print), IDEA-128
     (kiosk mode).
 23. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
-    own Amiga scene fonts), IDEA-62 (Windows' Show animations setting).
+    own Amiga scene fonts), IDEA-62 (Windows' Show animations setting),
+    IDEA-138 (a game controller).
 24. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
     CONN-07 (serial port: real and WiFi modems), IDEA-119 (phone-line
     boards through a software modem over SIP; after CONN-07), IDEA-94
     (host mode), IDEA-49 (animated GIF or video of a session), IDEA-32
     (CRT curvature shader), IDEA-57 (translations), MACH-19 (RIPscrip,
-    about one board).
+    about one board), IDEA-145 (a door game's DOS client through DOSBox).
 25. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
