@@ -314,7 +314,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 ## Suggested order (a design choice; the user decides)
 
 Revised 2026-12-13, after the update checker and the code review (#33 to
-#37); waves 7 to 16 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
+#37); waves 7 to 22 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
 sections and logins, the VT52 family, showing off the art, more platforms
 and the update checker (the old phases 0 to 7); their rows say which PR.
 
@@ -367,11 +367,15 @@ items inside a wave can come in any order.
    inside a downloaded `.zip`), IDEA-91 (carry on a cut-off ZMODEM
    download), IDEA-60 (SyncTERM's code-page fonts), IDEA-63 and IDEA-64
    (character palette: a display-only section, keys named by your own
-   layout).
+   layout), IDEA-117 (a download and an upload folder per board),
+   IDEA-129 (ZMODEM 8K, XMODEM-1K-G, sending a text file, transfers run
+   by another program).
 9. **v1.10, today's boards, second pass (planned for 2027-01-30):**
    IDEA-84 (UTF-8 on ANSI boards that send it), IDEA-83 (mouse clicks to
    boards that ask for them), IDEA-86 (RLogin), IDEA-87 (AVATAR and `@X`
-   colour codes), IDEA-82 (web addresses open on Ctrl+click). Each
+   colour codes), IDEA-82 (web addresses open on Ctrl+click), IDEA-104
+   (all 256 colours and 24-bit colour), IDEA-108 (SSH sign-in with a key
+   file or the agent). Each
    checked against a local Synchronet or a fake board, as wave 2 was.
 10. **v1.11, everyday comfort (planned for 2027-02-06):** IDEA-88
     (favourites, tags and a Recent list), IDEA-89 (a chat line under the
@@ -384,7 +388,8 @@ items inside a wave can come in any order.
     window), IDEA-76 (UTF-8 replies, local time).
 12. **v1.13, more machines, second pass (planned for 2027-02-20):**
     IDEA-95 (VT100 / VT220), IDEA-99 (Heath H19), IDEA-100 (Tandy Model
-    100), IDEA-101 (Teletype), IDEA-102 (MEGA65). Each starts by
+    100), IDEA-101 (Teletype), IDEA-102 (MEGA65), IDEA-111 (Atari XEP80),
+    IDEA-112 (BBC Micro Mode 7 on its own). Each starts by
     recording what its boards really send.
 13. **v1.14, PLATO (planned for 2027-02-27):** IDEA-96. Large: a
     graphics screen unlike any profile so far, so it has a release to
@@ -396,21 +401,44 @@ items inside a wave can come in any order.
 15. **v1.16, NAPLPS (planned for 2027-03-13):** IDEA-98. First find
     boards that send it; without one to check against it moves to
     "Waiting on something outside".
-16. **Not placed yet (the survey of other terminal programs, 2026-12-26):**
-    IDEA-103, IDEA-104, IDEA-105, IDEA-106, IDEA-107, IDEA-108,
-    IDEA-109, IDEA-110, IDEA-111, IDEA-112, IDEA-113, IDEA-114,
-    IDEA-115, IDEA-116, IDEA-117, IDEA-118, IDEA-119, IDEA-120,
-    IDEA-121, IDEA-122, IDEA-123, IDEA-124, IDEA-125, IDEA-126,
-    IDEA-127, IDEA-128, IDEA-129, IDEA-130, IDEA-131, IDEA-132.
-17. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
+16. **v1.17, address book, second pass (planned for 2027-03-20):**
+    IDEA-115 (import from NetRunner, EtherTerm, MagiTerm, Qodem, CSV and
+    JSON), IDEA-116 (a shared or synced address book), IDEA-132 (open a
+    board's last session).
+17. **v1.18, the screen and editing (planned for 2027-03-27):** IDEA-120
+    (borders, PAL or NTSC shape, 9-dot cells, mono monitors, bezels, fit
+    to window), IDEA-121 (any screen size), IDEA-124 (highlight words),
+    IDEA-125 (block selection, copy as a picture), IDEA-126 (change the
+    shortcuts), IDEA-122 (hex view).
+18. **v1.19, scripting (planned for 2027-04-03):** IDEA-103 (a scripting
+    language and triggers), IDEA-106 (IEMSI auto-login), IDEA-131 (an
+    automation door for other programs). Large: the language is chosen
+    with you before any code, and the release waits a Saturday if it
+    needs one.
+19. **v1.20, pictures and sound from the board (planned for
+    2027-04-10):** IDEA-85 (Sixel pictures, moved here from "Large, when
+    wanted"), IDEA-105 (SyncTERM's pictures and sampled sound). Large.
+20. **v1.21, connections, second pass (planned for 2027-04-17):**
+    IDEA-107 (SOCKS5 proxy for Tor and I2P), IDEA-113 (doorway mode),
+    IDEA-118 (Hayes commands and modem lights), IDEA-123 (code pages and
+    translation tables).
+21. **v1.22, Amiga and Atari ST graphics (planned for 2027-04-24):**
+    IDEA-109 (SkyPix), IDEA-110 (IGS), IDEA-114 (door-game terminals).
+    Each starts by finding boards that send it; one with none to check
+    against moves to "Waiting on something outside".
+22. **v1.23, output and shows (planned for 2027-05-01):** IDEA-127 (art
+    file to PNG from the command line), IDEA-130 (print), IDEA-128
+    (kiosk mode).
+23. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
     own Amiga scene fonts), IDEA-62 (Windows' Show animations setting).
-18. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+24. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
-    CONN-07 (serial port: real and WiFi modems), IDEA-85 (Sixel
-    pictures), IDEA-94 (host mode), IDEA-49 (animated GIF or video of a
-    session), IDEA-32 (CRT curvature shader), IDEA-57 (translations),
-    MACH-19 (RIPscrip, about one board).
-19. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+    CONN-07 (serial port: real and WiFi modems), IDEA-119 (phone-line
+    boards through a software modem over SIP; after CONN-07), IDEA-94
+    (host mode), IDEA-49 (animated GIF or video of a session), IDEA-32
+    (CRT curvature shader), IDEA-57 (translations), MACH-19 (RIPscrip,
+    about one board).
+25. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
     own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
