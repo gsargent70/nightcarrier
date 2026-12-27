@@ -1,7 +1,7 @@
 //! Terminal → Offline Mail (MAIL-02): QWK packets downloaded from a
 //! board, read off line.
 
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::support::{
     Behaviour, FakeBoard, Scratch, app, click, click_item, shows, shows_containing, wait_for,
@@ -391,8 +391,34 @@ fn the_reply_packet_is_offered_saved_or_marked_sent() {
     assert_eq!(dialogs(), before + 1);
     assert_eq!(waiting(&h).len(), 1, "nothing was sent");
 
-    // Saved as a file, to upload some other way; then marked sent.
+    // With another protocol the upload starts from the mail window. One
+    // that's cancelled, or cut off by the call ending, sends nothing.
     click(&mut h, "To Send  (1)");
+    click(&mut h, "Upload to the Board");
+    click_item(&mut h, "Kermit");
+    assert!(h.state().transfer.is_some());
+    assert_eq!(h.state().rep_upload.as_deref(), Some("VERT"));
+    assert!(s.dir.join("mail/VERT/VERT.REP").exists());
+    h.state_mut().cancel_transfer();
+    h.run_steps(3);
+    assert_eq!(h.state().rep_upload, None);
+    assert_eq!(waiting(&h).len(), 1);
+    click(&mut h, "Upload to the Board");
+    click_item(&mut h, "Ymodem");
+    assert_eq!(h.state().rep_upload.as_deref(), Some("VERT"));
+    h.state_mut().hang_up();
+    h.run_steps(3);
+    assert!(h.state().transfer.is_none());
+    assert_eq!(h.state().rep_upload, None);
+    assert_eq!(waiting(&h).len(), 1);
+    // Off line there's nothing to upload to.
+    assert!(
+        h.get_by_label("Upload to the Board")
+            .accesskit_node()
+            .is_disabled()
+    );
+
+    // Saved as a file, to upload some other way; then marked sent.
     let out = s.dir.join("out.rep");
     script::answer(vec![out.clone()]);
     click(&mut h, "Save Reply Packet…");

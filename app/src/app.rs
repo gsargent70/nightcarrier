@@ -769,7 +769,10 @@ impl App {
         self.save_zmodem_files();
         self.save_punter_files();
         self.windows.dropped_file = None;
+        self.windows.rep_offer = None;
         self.transfer = None;
+        // An upload of mail replies cut short didn't send them.
+        self.rep_upload = None;
         self.zmodem_detect.reset();
         self.paste = None;
         // Dropping an open question answers "no".
@@ -1004,6 +1007,7 @@ impl App {
                 self.status = format!("{done} — {why}");
             }
             let aborted = self.transfer.take().is_some();
+            self.rep_upload = None;
             // Never got through: explain, and offer another try.
             if failed
                 && !self.session.as_ref().is_some_and(|s| s.connected)

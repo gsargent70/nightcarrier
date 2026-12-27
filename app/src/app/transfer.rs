@@ -282,7 +282,7 @@ impl App {
         let replies_sent = self
             .rep_upload
             .take()
-            .filter(|_| t.status() == &Status::Complete);
+            .filter(|_| t.status() == &Status::Complete && !t.kind().is_receive());
         // Drain after an abort (packets in flight), and after any Punter
         // transfer: real CCGMS repeats its closing S/B / SYN codes, which
         // would otherwise print on the terminal.

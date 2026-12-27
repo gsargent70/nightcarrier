@@ -517,11 +517,22 @@ impl App {
         ui.separator();
     }
 
+    /// Write what the open window has changed, so the mail on disk is
+    /// the whole truth before it's read from there.
+    fn flush_mail(&mut self) {
+        if let Some(board) = self.windows.mail.as_mut().and_then(|m| m.board.as_mut())
+            && let Err(why) = board.save()
+        {
+            self.status = why;
+        }
+    }
+
     /// Upload the board `id`'s waiting replies with `kind`.
     pub(super) fn upload_replies(&mut self, id: &str, kind: Kind) {
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
         }
+        self.flush_mail();
         let written = self
             .mail_library()
             .load(id)
@@ -539,6 +550,7 @@ impl App {
 
     /// The reply packet for the board `id` reached it.
     pub(super) fn replies_sent(&mut self, id: &str) {
+        self.flush_mail();
         let lib = self.mail_library();
         let sent = lib.load(id).and_then(|mut board| {
             let name = board.packet.bbs.name.clone();
