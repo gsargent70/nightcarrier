@@ -155,7 +155,7 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       click **Read Mail in …** in the status bar and read a few messages:
       names, subjects, dates and text match what the board shows on line.
       By hand because the tests read packets made on this PC, not by a
-      board's own mail door, and that needs an account. (MAIL-02)
+      board's own mail door, and that needs an account. (MAIL-02, #73)
 
 ### At this PC: ROMs and files of your own
 
