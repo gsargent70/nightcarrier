@@ -243,7 +243,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 | ID | Feature | Size | Status | Notes |
 |---|---|---|---|---|
-| MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Doing | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
+| MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Done (unreleased, #72) | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
 | MAIL-02 | Mail window: open a downloaded packet, read by conference, what's unread, bulletins | M | Planned | Was IDEA-37, second part |
 | MAIL-03 | Replies and new messages, kept until sent; the reply packet uploaded when the board asks for a file | M | Planned | Was IDEA-37, third part |
 
