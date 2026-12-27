@@ -30,7 +30,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 |---|---|---|
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
-| IDEA-37 | QWK offline mail: download a board's QWK packet, read and reply in NightCarrier, upload the REP packet | Most Synchronet, Mystic and WWIV boards offer QWK. A reader window plus the existing transfers |
 | IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
@@ -240,6 +239,14 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TEST-09 | CI on GitHub: fmt, both clippy runs (warnings as errors) and all tests on every PR and on `main` | S | Done v1.0.0 | Was IDEA-03. Rust 1.90, Ubuntu 24.04 |
 | TEST-10 | Whole-app tests: drive the real `App` with egui_kittest against fake and in-process boards (keys, calls, dial queue, SSH, YMODEM/ZMODEM with lrzsz, layout at every text size, find, logs, macros, notifications, art, PNG, keyring, Open with) so most hand checks run in CI | L | Done v1.4.0 (#32) | `app/src/app/gui_tests/`; private-keyring, desktop and PNG checks in `tools/` |
 
+## 10. Offline mail (MAIL)
+
+| ID | Feature | Size | Status | Notes |
+|---|---|---|---|---|
+| MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Doing | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
+| MAIL-02 | Mail window: open a downloaded packet, read by conference, what's unread, bulletins | M | Planned | Was IDEA-37, second part |
+| MAIL-03 | Replies and new messages, kept until sent; the reply packet uploaded when the board asks for a file | M | Planned | Was IDEA-37, third part |
+
 ---
 
 ## Suggested order (a design choice; the user decides)
@@ -281,7 +288,7 @@ items inside a wave can come in any order.
    after updating, modem sounds off.
 5. **v1.6, more transfers and offline mail:** XFER-13 (was IDEA-48:
    open a download in VICE, atari800 or Sector64; done) and XFER-14 (was
-   IDEA-36: Kermit; done), then IDEA-37 (QWK mail reader and replies).
+   IDEA-36: Kermit; done), then MAIL-01 to MAIL-03 (was IDEA-37: QWK mail reader and replies).
 6. **v1.7, more machines:** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
    MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
    what its boards really send.

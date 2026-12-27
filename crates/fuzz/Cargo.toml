@@ -19,5 +19,6 @@ nightcarrier-ansi.workspace = true
 nightcarrier-transfer.workspace = true
 nightcarrier-book.workspace = true
 nightcarrier-sound.workspace = true
+nightcarrier-qwk.workspace = true
 nightcarrier-telnet = { path = "../telnet" }
 serde_json = "1.0.154"

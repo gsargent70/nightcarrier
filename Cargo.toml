@@ -9,6 +9,7 @@ members = [
     "crates/viewdata",
     "crates/ansi",
     "crates/transfer",
+    "crates/qwk",
     "crates/book",
     "crates/sound",
     "crates/telnet",
@@ -33,5 +34,6 @@ nightcarrier-vt52 = { path = "crates/vt52" }
 nightcarrier-viewdata = { path = "crates/viewdata" }
 nightcarrier-ansi = { path = "crates/ansi" }
 nightcarrier-transfer = { path = "crates/transfer" }
+nightcarrier-qwk = { path = "crates/qwk" }
 nightcarrier-book = { path = "crates/book" }
 nightcarrier-sound = { path = "crates/sound" }

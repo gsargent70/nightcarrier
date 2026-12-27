@@ -135,6 +135,11 @@ first machine profile. Private notes that must stay out of the repo are in
   run it after any change there, with both), plus the `Transfer` session
   (time injected); `examples/transfer_peer.rs` is the local test BBS;
   `examples/zmodem_lrzsz.rs` checks ZMODEM against lrzsz (`docs/zmodem.md`).
+- `crates/qwk` (MAIL-01): QWK offline mail, no disk and no clock:
+  `Packet::read` (its own small ZIP reader over flate2), `rep` writes the
+  reply packet (`docs/qwk.md`). `tools/qwk-test/run.sh` checks both
+  against a separate Python program: run it after any change there.
+  `testing.rs` makes packets for tests, the fuzzer and the app.
 - `crates/telnet`: sans-IO Telnet client codec. It's opt-in per entry; raw is
   the default because PETSCII uses `$FF`.
 - `crates/ansi`: ANSI / PC and, as a flavour of the same interpreter,

@@ -1,0 +1,18 @@
+[package]
+name = "nightcarrier-qwk"
+description = "QWK offline mail for NightCarrier: reading packets, writing reply packets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The PC character set mail is written in.
+nightcarrier-ansi.workspace = true
+# Packets are ZIP files; the same flate2 the updater unpacks with.
+flate2 = "1.1"
+
+[dev-dependencies]
+serde_json = "1.0.154"

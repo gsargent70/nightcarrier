@@ -45,6 +45,8 @@ jobs:
         run: cargo test --workspace --locked
       - name: Open with NightCarrier (desktop file and file types)
         run: sh tools/desktop-test/run.sh
+      - name: QWK mail packets against a separate Python reader and writer
+        run: sh tools/qwk-test/run.sh
 
   # The Windows build: clippy and the tests (test-control is Linux-only).
   windows:

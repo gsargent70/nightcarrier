@@ -80,6 +80,7 @@ pub const TARGETS: &[&str] = &[
     "zmodem-tx",
     "fonts",
     "book",
+    "qwk",
 ];
 
 /// Tokens that mean something to each kind of input.
@@ -300,6 +301,7 @@ pub fn run(target: &str, data: &[u8], rng: &mut Rng) -> Result<(), Problem> {
             book(data);
             Ok(())
         }
+        "qwk" => qwk(data),
         _ => machine(target, data, rng),
     }
 }
@@ -611,6 +613,18 @@ pub fn seeds(target: &str) -> Vec<Vec<u8>> {
             b"\tPort =23\r\n\tConnectionType =Telnet\r\n[Board]\r\n\tAddress =h\r\n\tScreenMode =C64\r\n[B2]\nAddress=x\nPort=99999\nConnectionType=SSH\n".to_vec(),
             b"----------------------------------------\n   B2 &amp; C\n   Telnet: x:6400\n      SSH: x\n Software: C-Net, Custom   Total Nodes: 1\n\nA C64 &amp; PETSCII board.\n----------------------------------------\n".to_vec(),
         ],
+        "qwk" => {
+            use nightcarrier_qwk::testing::{Extras, control_dat, messages_dat, qwk, sample};
+            let (bbs, conferences, messages) = sample();
+            let mut seeds = vec![control_dat(&bbs, &conferences)];
+            for extras in [Extras::None, Extras::Kludges, Extras::HeadersDat] {
+                let (dat, headers) = messages_dat(&messages, extras);
+                seeds.push(dat);
+                seeds.push(headers.into_bytes());
+                seeds.push(qwk(&bbs, &conferences, &messages, extras));
+            }
+            seeds
+        }
         _ => Vec::new(),
     }
 }
@@ -661,6 +675,94 @@ fn fonts(data: &[u8]) {
     let _ = nightcarrier_c64::chargen::from_bytes(data);
     let _ = nightcarrier_c64::chargen::plus4_from_bytes(data);
     let _ = nightcarrier_c64::chargen::c128_from_bytes(data);
+}
+
+/// A QWK mail packet (MAIL-01): the input as the packet itself, and as
+/// each of the files inside a well-formed one. Whatever reads can be
+/// quoted and answered, and the answers read back as that many messages.
+fn qwk(data: &[u8]) -> Result<(), Problem> {
+    use nightcarrier_qwk::testing::{Extras, control_dat, messages_dat, sample};
+    use nightcarrier_qwk::{Packet, Reply, Stamp, quote, rep_messages, wrap, zip};
+    let when = Stamp {
+        year: 2026,
+        month: 12,
+        day: 26,
+        hour: 21,
+        minute: 5,
+    };
+    let (bbs, conferences, messages) = sample();
+    let control = control_dat(&bbs, &conferences);
+    let (dat, headers) = messages_dat(&messages, Extras::HeadersDat);
+    let mut packets = vec![data.to_vec()];
+    for members in [
+        [
+            ("CONTROL.DAT", data),
+            ("MESSAGES.DAT", &dat[..]),
+            ("HEADERS.DAT", headers.as_bytes()),
+        ],
+        [
+            ("CONTROL.DAT", &control[..]),
+            ("MESSAGES.DAT", data),
+            ("HEADERS.DAT", headers.as_bytes()),
+        ],
+        [
+            ("CONTROL.DAT", &control[..]),
+            ("MESSAGES.DAT", &dat[..]),
+            ("HEADERS.DAT", data),
+        ],
+    ] {
+        packets.push(zip::write(&members, when));
+    }
+    for (i, packet) in packets.iter().enumerate() {
+        let name = String::from_utf8_lossy(&data[..data.len().min(12)]).into_owned();
+        let Ok(p) = Packet::read(packet, Some(&name)) else {
+            if i == 2 || i == 3 {
+                return Err(format!("packet {i} wasn't read at all"));
+            }
+            continue;
+        };
+        if nightcarrier_qwk::board_id(&p.bbs.id).as_deref() != Some(p.bbs.id.as_str()) {
+            return Err(format!("the board's id is {:?}", p.bbs.id));
+        }
+        let replies: Vec<Reply> = p
+            .messages
+            .iter()
+            .take(200)
+            .map(|m| Reply {
+                conference: m.conference,
+                to: m.from.clone(),
+                subject: m.subject.clone(),
+                body: quote(m),
+                private: m.private,
+                reference: m.number,
+            })
+            .collect();
+        for r in &replies {
+            if wrap(&r.body, 79).iter().any(|l| l.chars().count() > 79) {
+                return Err("a wrapped line is longer than 79".into());
+            }
+        }
+        for long in [false, true] {
+            let msg = rep_messages(&p.bbs.id, &p.bbs.user, &replies, long, when);
+            if !msg.len().is_multiple_of(nightcarrier_qwk::BLOCK) {
+                return Err("a reply file isn't whole blocks".into());
+            }
+            let again = zip::write(
+                &[("CONTROL.DAT", &control[..]), ("MESSAGES.DAT", &msg[..])],
+                when,
+            );
+            let again = Packet::read(&again, None).map_err(|e| format!("replies: {e}"))?;
+            if again.damaged || again.messages.len() != replies.len() {
+                return Err(format!(
+                    "{} replies read back as {} (damaged: {})",
+                    replies.len(),
+                    again.messages.len(),
+                    again.damaged
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Address-book entries and `.ncbook` files, as imported, NightCarrier's config, and public

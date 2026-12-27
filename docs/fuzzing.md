@@ -24,6 +24,7 @@ nightly). It isn't coverage-guided, so it makes up for that with structure:
 | `xmodem-tx`, `punter-tx`, `multi-tx`, `ymodem-tx`, `zmodem-tx`, `kermit-tx` | Senders, fed what a receiver might answer |
 | `fonts` | PSF console fonts, Amiga font files and Kickstart ROMs, Atari and Commodore character ROMs |
 | `book` | `.ccgbbs` entries, BBS lists and NightCarrier's own config |
+| `qwk` | QWK mail packets: the input as a packet, and as each file inside one |
 
 Besides not panicking, each run checks:
 - **Screens:** the cursor is inside the viewport, no row is wider than the
@@ -32,6 +33,9 @@ Besides not panicking, each run checks:
   are in proportion to its input.
 - **Settings:** whatever is rescued from a damaged settings file saves
   and reads back whole.
+- **Mail:** every message that reads can be quoted and answered, no
+  reply line is longer than 79 characters, and the replies read back as
+  that many messages.
 - **Transfers:** nothing larger than `MAX_FILE` is kept, and ZMODEM file
   names have no `/`.
 

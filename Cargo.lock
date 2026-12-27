@@ -2838,11 +2838,21 @@ dependencies = [
  "nightcarrier-book",
  "nightcarrier-c64",
  "nightcarrier-core",
+ "nightcarrier-qwk",
  "nightcarrier-sound",
  "nightcarrier-telnet",
  "nightcarrier-transfer",
  "nightcarrier-viewdata",
  "nightcarrier-vt52",
+ "serde_json",
+]
+
+[[package]]
+name = "nightcarrier-qwk"
+version = "1.5.0"
+dependencies = [
+ "flate2",
+ "nightcarrier-ansi",
  "serde_json",
 ]
 
