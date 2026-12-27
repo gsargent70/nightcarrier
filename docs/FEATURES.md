@@ -276,7 +276,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 ## Suggested order (a design choice; the user decides)
 
 Revised 2026-12-13, after the update checker and the code review (#33 to
-#37); waves 7 to 9 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
+#37); waves 7 to 12 added 2026-12-26, after offline mail. Done so far: v1.0.0 to v1.0.3, then everyday polish, the C64 file
 sections and logins, the VT52 family, showing off the art, more platforms
 and the update checker (the old phases 0 to 7); their rows say which PR.
 
@@ -318,36 +318,41 @@ items inside a wave can come in any order.
    what its boards really send.
 7. **v1.8, offline mail, second pass (planned for 2027-01-16):** IDEA-78
    (a packet belongs to its address-book board, so only that board's
-   replies are offered on its calls), IDEA-72 (search, and replies as
-   threads), IDEA-74 (open a `.qwk` from the command line or the file
+   replies are offered on its calls), IDEA-80 (a mail run: call, fetch
+   the packet, send the replies, hang up), IDEA-72 (search, and replies
+   as threads), IDEA-74 (open a `.qwk` from the command line or the file
    manager), IDEA-77 (a signature on replies), IDEA-79 (say when a board
    skips an upload). Whatever hand checks 46 and 47 find on a real board
    comes first, as a v1.6.1 if it can't wait.
 8. **v1.9, downloads and fonts (planned for 2027-01-23):** IDEA-68 (open
    with the emulator that suits the board's machine), IDEA-69 (look
-   inside a downloaded `.zip`), IDEA-60 (SyncTERM's code-page fonts),
-   IDEA-63 and IDEA-64 (character palette: a display-only section, keys
-   named by your own layout).
-9. **Small, any time:** IDEA-71 (mail packets packed with ARJ or LHA),
-   IDEA-73 (colours in mail), IDEA-75 (choose conferences from the mail
-   window), IDEA-76 (UTF-8 replies, local time), IDEA-70 (Kermit sliding
-   windows), IDEA-61 (your own Amiga scene fonts), IDEA-62 (Windows'
-   Show animations setting).
-10. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
+   inside a downloaded `.zip`), IDEA-91 (carry on a cut-off ZMODEM
+   download), IDEA-60 (SyncTERM's code-page fonts), IDEA-63 and IDEA-64
+   (character palette: a display-only section, keys named by your own
+   layout).
+9. **v1.10, today's boards, second pass (planned for 2027-01-30):**
+   IDEA-84 (UTF-8 on ANSI boards that send it), IDEA-83 (mouse clicks to
+   boards that ask for them), IDEA-86 (RLogin), IDEA-87 (AVATAR and `@X`
+   colour codes), IDEA-82 (web addresses open on Ctrl+click). Each
+   checked against a local Synchronet or a fake board, as wave 2 was.
+10. **v1.11, everyday comfort (planned for 2027-02-06):** IDEA-88
+    (favourites, tags and a Recent list), IDEA-89 (a chat line under the
+    screen), IDEA-90 (macro buttons), IDEA-93 (save as a web page),
+    IDEA-92 (a Linux build for ARM: packaging only, so it can ride with
+    any wave).
+11. **v1.12, offline mail, third pass (planned for 2027-02-13):** IDEA-81
+    (Blue Wave packets), IDEA-71 (packets packed with ARJ or LHA),
+    IDEA-73 (colours in mail), IDEA-75 (choose conferences from the mail
+    window), IDEA-76 (UTF-8 replies, local time).
+12. **Small, any time:** IDEA-70 (Kermit sliding windows), IDEA-61 (your
+    own Amiga scene fonts), IDEA-62 (Windows' Show animations setting).
+13. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
-    CONN-07 (serial port: real and WiFi modems), IDEA-49 (animated GIF or
-    video of a session), IDEA-32 (CRT curvature shader), IDEA-57
-    (translations), MACH-19 (RIPscrip, about one board).
-    From the ideas of 2026-12-26: IDEA-85 (Sixel pictures), IDEA-94 (host
-    mode).
-11. **Not placed yet (ideas of 2026-12-26):** IDEA-80 (a mail run), IDEA-81
-    (Blue Wave mail), IDEA-82 (web addresses open on Ctrl+click), IDEA-83
-    (mouse clicks to boards), IDEA-84 (UTF-8 on ANSI boards), IDEA-86
-    (RLogin), IDEA-87 (AVATAR and `@X` codes), IDEA-88 (favourites, tags,
-    Recent), IDEA-89 (a chat line), IDEA-90 (macro buttons), IDEA-91
-    (carry on a cut-off download), IDEA-92 (Linux on ARM), IDEA-93 (save
-    as a web page).
-12. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
+    CONN-07 (serial port: real and WiFi modems), IDEA-85 (Sixel
+    pictures), IDEA-94 (host mode), IDEA-49 (animated GIF or video of a
+    session), IDEA-32 (CRT curvature shader), IDEA-57 (translations),
+    MACH-19 (RIPscrip, about one board).
+14. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
     (a winit with Wayland drag and drop), MACH-20 (a board written for a
     real PET), MACH-22 (a description of ProTERM's codes), MACH-23 (your
     own Apple IIe ROMs), IDEA-55 (an export of the Commodore BBS Outpost
