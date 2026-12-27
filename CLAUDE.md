@@ -261,6 +261,9 @@ first machine profile. Private notes that must stay out of the repo are in
 
 ## Rules
 
+- **Scope:** NightCarrier calls boards and makes the most of them. It
+  doesn't run or serve one: no sysop tools, no hosting features, in code
+  or in the feature list.
 - **Never bundle copyrighted assets.** The C64 char ROM loads at runtime
   (VICE's copy); no other program's art, logos or default screenshots. Public
   domain (CC0) data such as Bedstead's or Unscii's glyphs may be built in

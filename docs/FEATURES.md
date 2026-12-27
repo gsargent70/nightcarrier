@@ -5,6 +5,10 @@ address-book entry picks a machine profile (C64, Atari 8-bit, ANSI / PC,
 Amiga, Viewdata and more). This is the project's single list of features:
 what's built, what's planned, and ideas for later.
 
+**Scope:** NightCarrier calls boards and makes the most of them. It does
+not run or serve one: tools for sysops and for hosting a board stay out
+of this list (decided 2026-12-27).
+
 ## How to use this list
 
 - Pick features by ID (e.g. `MACH-10`). Each ID is one implementable,
@@ -65,7 +69,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-91 | Carry on a ZMODEM download that was cut off, from where it stopped | Asked for ideas 2026-12-26. First check what happens today when the half file is still in the folder |
 | IDEA-92 | A Linux build for ARM (Raspberry Pi 4 and 5): tarball and AppImage | Asked for ideas 2026-12-26. Many retro set-ups are a Pi beside the real machine; needs an ARM runner in CI |
 | IDEA-93 | Save the session or the selection as a web page (HTML) in the machine's colours and font | Asked for ideas 2026-12-26. Beside the PNG (EDIT-10) and the text; for posting a screen where it stays selectable |
-| IDEA-94 | Host mode: NightCarrier answers one incoming call and shows a small menu (chat, send and receive files) | Asked for ideas 2026-12-26. Large, and it opens a port: off unless asked for, with a password |
+| IDEA-94 | Host mode: NightCarrier answers one incoming call and shows a small menu (chat, send and receive files) | **Dropped 2026-12-27:** out of scope, NightCarrier calls boards and does not serve one. (Asked for ideas 2026-12-26) |
 | IDEA-95 | VT100 / VT220 profile: DEC line-drawing characters, 80 and 132 columns, the keypad and function keys, for boards and public systems run on Unix | Asked about more machines 2026-12-26. ANSI / PC draws these boards with PC characters today; shares the ANSI interpreter |
 | IDEA-96 | PLATO terminal: the 512×512 graphics screen of the PLATO services still running on the internet | Asked about more machines 2026-12-26. Large: vector and character graphics, a touch screen, its own keys. First record what the services send |
 | IDEA-97 | Bildschirmtext (CEPT): the German videotex standard, for the services that have been brought back | Asked about more machines 2026-12-26. Large: close to Viewdata and Minitel but with redefinable characters and more colours. First find which services are reachable |
@@ -455,8 +459,7 @@ items inside a wave can come in any order.
 24. **Large, when wanted:** TERM-19 (tabs; it reshapes the one-session
     design, so it gets harder the more per-session features exist),
     CONN-07 (serial port: real and WiFi modems), IDEA-119 (phone-line
-    boards through a software modem over SIP; after CONN-07), IDEA-94
-    (host mode), IDEA-49 (animated GIF or video of a session), IDEA-32
+    boards through a software modem over SIP; after CONN-07), IDEA-49 (animated GIF or video of a session), IDEA-32
     (CRT curvature shader), IDEA-57 (translations), MACH-19 (RIPscrip,
     about one board), IDEA-145 (a door game's DOS client through DOSBox).
 25. **Waiting on something outside:** SET-07 (an AUR account), IDEA-31
