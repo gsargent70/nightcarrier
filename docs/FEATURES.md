@@ -252,8 +252,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | ID | Feature | Size | Status | Notes |
 |---|---|---|---|---|
 | MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Done (unreleased, #72) | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
-| MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Doing | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
-| MAIL-03 | Replies and new messages written off line (quoted, private, long subjects where the board takes them), kept under To Send until they reach the board; the reply packet offered when the board asks for a ZMODEM upload, or sent with any protocol, or saved as a file | M | Doing | Was IDEA-37, third part. Whole-app tests upload the packet to lrzsz and read it back by the published layout. Hand check 47 (a real board takes it) |
+| MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Done (unreleased, #73) | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
+| MAIL-03 | Replies and new messages written off line (quoted, private, long subjects where the board takes them), kept under To Send until they reach the board; the reply packet offered when the board asks for a ZMODEM upload, or sent with any protocol, or saved as a file | M | Done (unreleased, #74) | Was IDEA-37, third part. Whole-app tests upload the packet to lrzsz and read it back by the published layout. Hand check 47 (a real board takes it) |
 
 ---
 

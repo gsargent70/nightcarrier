@@ -155,7 +155,7 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       click **Read Mail in …** in the status bar and read a few messages:
       names, subjects, dates and text match what the board shows on line.
       By hand because the tests read packets made on this PC, not by a
-      board's own mail door, and that needs an account. (MAIL-02)
+      board's own mail door, and that needs an account. (MAIL-02, #73)
 
 - [ ] **47.** On the same board, reply to a message and write a new one
       in Offline Mail, then call the board, start its reply-packet (REP)
@@ -164,7 +164,7 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       to the right person, with your name. Try a subject of more than 25
       characters if the board is Synchronet. By hand because only a real
       mail door shows whether it accepts the packet; the tests check the
-      file against the published layout and upload it to lrzsz. (MAIL-03)
+      file against the published layout and upload it to lrzsz. (MAIL-03, #74)
 
 ### At this PC: ROMs and files of your own
 
