@@ -243,7 +243,7 @@ pub struct App {
     /// The BBS is waiting for a ZMODEM upload: ask for a file.
     zmodem_upload_wanted: bool,
     /// The upload in progress is this board's mail replies (MAIL-03).
-    rep_upload: Option<String>,
+    rep_upload: Option<(String, Vec<nightcarrier_qwk::Reply>)>,
     /// ZMODEM downloads saved during the current transfer, and the last
     /// save error.
     saved_files: Vec<PathBuf>,

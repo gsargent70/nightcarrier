@@ -50,6 +50,7 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-76 | Offline mail: replies in UTF-8 on boards that say they take it, and the PC's time rather than UTC on replies | From MAIL-03. Today replies are in the PC character set with `?` for what it lacks; the program has no time-zone code yet |
 | IDEA-77 | Offline mail: a signature or tagline added to replies, and a spelling check | From MAIL-03 |
 | IDEA-78 | Offline mail: know which address-book board a packet belongs to, so only that board's replies are offered on its calls and new mail can be fetched by a macro | From MAIL-03. Today every board with waiting replies is listed in the upload offer |
+| IDEA-79 | A ZMODEM upload the board skips says so, where today the status bar says the file was sent | Found reviewing MAIL-03, which already says so for reply packets (`Transfer::skipped`) |
 
 ---
 

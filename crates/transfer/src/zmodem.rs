@@ -836,6 +836,8 @@ pub struct Sender {
     esc: Escaper,
     errors: u32,
     last_sent: Vec<u8>,
+    /// The receiver turned the file down (ZSKIP).
+    skipped: bool,
 }
 
 impl Sender {
@@ -851,6 +853,7 @@ impl Sender {
             crc32: false,
             esc: Escaper::default(),
             errors: 0,
+            skipped: false,
             last_sent: Vec::new(),
         }
     }
@@ -870,6 +873,12 @@ impl Sender {
 
     pub fn status(&self) -> &Status {
         &self.status
+    }
+
+    /// The receiver turned the file down: the transfer ended in order,
+    /// and the file didn't go.
+    pub fn skipped(&self) -> bool {
+        self.skipped
     }
 
     pub fn name(&self) -> &str {
@@ -939,6 +948,7 @@ impl Sender {
                 self.offer_file()
             }
             (ZRINIT, TxState::Eof) | (ZSKIP, TxState::FileOffered | TxState::Sending) => {
+                self.skipped |= h.kind == ZSKIP;
                 self.acked = self.data.len();
                 self.state = TxState::Fin;
                 self.hex(Header::pos(ZFIN, 0))

@@ -4,6 +4,7 @@
 //! the blocks, and which messages are UTF-8).
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 
 use crate::text::{clean, decode};
 use crate::{BLOCK, NEWLINE, zip};
@@ -30,7 +31,7 @@ pub struct Conference {
     pub name: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Message {
     pub conference: u32,
     /// Its number on the board.
@@ -148,19 +149,38 @@ impl Packet {
             .messages
             .iter()
             .enumerate()
+            .filter(|(_, m)| m.number != 0)
             .map(|(i, m)| ((m.conference, m.number), i))
             .collect();
+        // A message without a number is the same one only if all of it
+        // is: those are found by their hash (looking through them all for
+        // each took hours on a packet of 100,000).
+        let hash = |m: &Message| {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            m.hash(&mut h);
+            h.finish()
+        };
+        let mut loose: HashMap<u64, Vec<usize>> = HashMap::new();
+        for (i, m) in self.messages.iter().enumerate() {
+            if m.number == 0 {
+                loose.entry(hash(m)).or_default().push(i);
+            }
+        }
         let mut added = 0;
         for m in newer.messages {
+            if m.number == 0 {
+                let same = loose.entry(hash(&m)).or_default();
+                if !same.iter().any(|&i| self.messages[i] == m) {
+                    same.push(self.messages.len());
+                    self.messages.push(m);
+                    added += 1;
+                }
+                continue;
+            }
             let key = (m.conference, m.number);
             match place.get(&key) {
-                // A message without a number is the same one only if all
-                // of it is.
-                Some(&i) if m.number != 0 || self.messages[i] == m => self.messages[i] = m,
-                _ => {
-                    if m.number == 0 && self.messages.contains(&m) {
-                        continue;
-                    }
+                Some(&i) => self.messages[i] = m,
+                None => {
                     place.insert(key, self.messages.len());
                     self.messages.push(m);
                     added += 1;
@@ -503,6 +523,28 @@ mod tests {
         let p = Packet::read(&crate::testing::pack(&bbs, &conferences, cut, None), None).unwrap();
         assert_eq!(p.messages.len(), messages.len() - 2);
         assert_eq!(p.messages.last().unwrap().body, "x".repeat(64));
+    }
+
+    #[test]
+    fn many_messages_without_numbers_join_quickly() {
+        let (bbs, conferences, _) = crate::testing::sample();
+        let lot = |from: u32| Packet {
+            bbs: bbs.clone(),
+            conferences: conferences.clone(),
+            messages: (from..from + 30_000)
+                .map(|i| Message {
+                    subject: format!("Message {i}"),
+                    ..Message::default()
+                })
+                .collect(),
+            ..Packet::default()
+        };
+        let mut all = lot(0);
+        let started = std::time::Instant::now();
+        assert_eq!(all.absorb(lot(15_000)), 15_000);
+        assert_eq!(all.messages.len(), 45_000);
+        // Looking through them all for each one took far longer.
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
     }
 
     #[test]

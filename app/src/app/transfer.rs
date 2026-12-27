@@ -279,10 +279,18 @@ impl App {
     pub(super) fn finish_transfer(&mut self, t: Transfer) {
         self.status = t.progress_text();
         // Mail replies that reached the board are sent (MAIL-03).
-        let replies_sent = self
-            .rep_upload
-            .take()
-            .filter(|_| t.status() == &Status::Complete && !t.kind().is_receive());
+        // A board that skips the file ends the transfer in order too, and
+        // has nothing.
+        let (replies_sent, replies_skipped) = match self.rep_upload.take() {
+            Some(up) if t.status() == &Status::Complete && !t.kind().is_receive() => {
+                if t.skipped() {
+                    (None, true)
+                } else {
+                    (Some(up), false)
+                }
+            }
+            _ => (None, false),
+        };
         // Drain after an abort (packets in flight), and after any Punter
         // transfer: real CCGMS repeats its closing S/B / SYN codes, which
         // would otherwise print on the terminal.
@@ -324,8 +332,13 @@ impl App {
                 self.choose_save_received(&ctx);
             }
         }
-        if let Some(id) = replies_sent {
-            self.replies_sent(&id);
+        if let Some((id, went)) = replies_sent {
+            self.replies_sent(&id, &went);
+        }
+        if replies_skipped {
+            self.status = "The board didn't take the reply packet (it skipped the file): \
+                           your replies are still waiting."
+                .into();
         }
     }
 

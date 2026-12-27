@@ -33,7 +33,21 @@ pub(crate) fn encode(text: &str) -> Vec<u8> {
             '\t' => b' ',
             // The PC set's pi is the code that ends a line in a packet.
             'π' => b'p',
-            c => cp437::from_char(c).unwrap_or(b'?'),
+            // The PC set draws pictures for the control codes; sent in a
+            // message they'd be the codes (a bell, an end of file, the
+            // start of a colour code), so those go as look-alikes too.
+            '•' | '○' | '◘' | '◙' | '☼' => b'*',
+            '→' | '►' => b'>',
+            '←' | '◄' => b'<',
+            '↑' | '▲' => b'^',
+            '↓' | '▼' => b'v',
+            '↔' => b'-',
+            '↕' | '↨' => b'|',
+            '‼' => b'!',
+            c => match cp437::from_char(c) {
+                Some(b) if b >= b' ' => b,
+                _ => b'?',
+            },
         })
         .collect()
 }
@@ -100,6 +114,13 @@ mod tests {
     fn text_becomes_pc_characters() {
         assert_eq!(encode("café “x” – ok… ✓"), b"caf\x82 \"x\" - ok. ?");
         assert!(!encode("2πr").contains(&crate::NEWLINE));
+        // Never a control code, whatever is typed or pasted.
+        assert_eq!(
+            encode("• a → b ← ☺ ♪ § ¶ ◙ \u{1}\u{1b}"),
+            b"* a > b < ? ? ? ? * ??"
+        );
+        let all: String = (0..=0x2FFFu32).filter_map(char::from_u32).collect();
+        assert!(encode(&all).iter().all(|&b| b >= b' '));
         assert_eq!(decode(b"caf\x82\x07!", false), "café!");
     }
 }

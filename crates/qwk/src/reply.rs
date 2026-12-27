@@ -167,6 +167,13 @@ pub fn rep(
     if replies.len() > usize::from(u16::MAX) {
         return Err("too many replies for one packet".into());
     }
+    // The header has seven digits for it.
+    if let Some(r) = replies.iter().find(|r| r.conference > 9_999_999) {
+        return Err(format!(
+            "conference {} has too large a number for a reply packet",
+            r.conference
+        ));
+    }
     let messages = rep_messages(&id, from, replies, long_fields, when);
     Ok(zip::write(&[(&format!("{id}.MSG"), &messages)], when))
 }
@@ -270,6 +277,20 @@ mod tests {
             quote(&m),
             " -=> Digital Man wrote to Greg <=-\n\n DM> Hello there.\n DM>\n DM> How is it going?\n\n"
         );
+    }
+
+    #[test]
+    fn a_conference_the_header_has_no_room_for_is_refused() {
+        let mut far = reply();
+        far.conference = 10_000_000;
+        let why = rep("VERT", "Greg", &[reply(), far], false, WHEN).unwrap_err();
+        assert_eq!(
+            why,
+            "conference 10000000 has too large a number for a reply packet"
+        );
+        let mut near = reply();
+        near.conference = 9_999_999;
+        assert!(rep("VERT", "Greg", &[near], false, WHEN).is_ok());
     }
 
     #[test]

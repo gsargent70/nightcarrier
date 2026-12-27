@@ -74,14 +74,31 @@ pub struct Board {
     dirty: bool,
 }
 
+/// Names Windows keeps for devices: no folder can have one.
+fn reserved(id: &str) -> bool {
+    let numbered = |stem: &str| {
+        id.strip_prefix(stem)
+            .is_some_and(|n| n.len() == 1 && n != "0" && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    matches!(id, "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
+}
+
 fn io(path: &Path, e: std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
 
 /// Write `data` to `path` whole or not at all.
 fn write_whole(path: &Path, data: &[u8]) -> Result<(), String> {
+    use std::io::Write;
     let part = path.with_extension("part");
-    std::fs::write(&part, data).map_err(|e| io(&part, e))?;
+    // On the disk before it takes the old file's place, so a power cut
+    // leaves one or the other, never a cut-off file.
+    std::fs::File::create(&part)
+        .and_then(|mut f| {
+            f.write_all(data)?;
+            f.sync_all()
+        })
+        .map_err(|e| io(&part, e))?;
     std::fs::rename(&part, path).map_err(|e| io(path, e))
 }
 
@@ -104,8 +121,8 @@ impl Library {
                 e.path().join("packets").is_dir().then_some(id)
             })
             .map(|id| {
-                let state = read_state(&self.dir.join(&id));
-                let name = state["name"].as_str().unwrap_or(&id).to_string();
+                let state = read_state(&self.dir.join(&id)).unwrap_or_default();
+                let name = state.0["name"].as_str().unwrap_or(&id).to_string();
                 BoardName { id, name }
             })
             .collect();
@@ -123,6 +140,12 @@ impl Library {
             "" => id.clone(),
             name => name.to_string(),
         };
+        if reserved(&id) {
+            return Err(format!(
+                "this board's ID, {id}, can't be a folder's name on every system, \
+                 so its mail can't be kept"
+            ));
+        }
         let dir = self.dir.join(&id);
         let packets = dir.join("packets");
         std::fs::create_dir_all(&packets).map_err(|e| io(&packets, e))?;
@@ -150,8 +173,10 @@ impl Library {
             })
             .find(|p| !p.exists())
             .ok_or("too many packets at once")?;
+        // Before anything is written: a state file that can't be read
+        // stops the packet coming in at all.
+        let (mut state, _) = read_state(&dir)?;
         write_whole(&path, data)?;
-        let mut state = read_state(&dir);
         state["name"] = json!(name);
         write_state(&dir, &state)?;
         Ok(Imported {
@@ -196,7 +221,8 @@ impl Library {
             Some(why) => why.clone(),
             None => format!("there's no mail from {id}"),
         })?;
-        let state = read_state(&dir);
+        let (state, spoilt) = read_state(&dir)?;
+        problems.extend(spoilt);
         let read = state["read"]
             .as_array()
             .into_iter()
@@ -220,7 +246,8 @@ impl Library {
         self.boards()
             .into_iter()
             .filter_map(|b| {
-                let n = replies_in(&read_state(&self.dir.join(&b.id))["replies"]).len();
+                let state = read_state(&self.dir.join(&b.id)).unwrap_or_default();
+                let n = replies_in(&state.0["replies"]).len();
                 (n > 0).then_some((b, n))
             })
             .collect()
@@ -296,14 +323,33 @@ pub fn stamp(now: u64) -> Stamp {
     }
 }
 
-/// A board's `state.json`; an empty object if there's none or it's
-/// unreadable (the mail itself is in the packets).
-fn read_state(dir: &Path) -> Value {
-    std::fs::read(dir.join("state.json"))
-        .ok()
-        .and_then(|data| serde_json::from_slice::<Value>(&data).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({}))
+/// A board's `state.json`: an empty object if there's none yet.
+///
+/// A file that can't be read just now is an error, so nothing is written
+/// over it. One that makes no sense is set aside as `state.json.bad`
+/// before anything replaces it, and the second value says so.
+fn read_state(dir: &Path) -> Result<(Value, Option<String>), String> {
+    let path = dir.join("state.json");
+    let data = match std::fs::read(&path) {
+        Ok(data) => data,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((json!({}), None)),
+        Err(e) => return Err(io(&path, e)),
+    };
+    match serde_json::from_slice::<Value>(&data) {
+        Ok(state) if state.is_object() => Ok((state, None)),
+        _ => {
+            let bad = dir.join("state.json.bad");
+            std::fs::copy(&path, &bad).map_err(|e| io(&bad, e))?;
+            Ok((
+                json!({}),
+                Some(format!(
+                    "The list of what you've read and your replies couldn't be read, \
+                     and starts again. The old file is kept as {}",
+                    bad.display()
+                )),
+            ))
+        }
+    }
 }
 
 fn write_state(dir: &Path, state: &Value) -> Result<(), String> {
@@ -390,11 +436,17 @@ impl Board {
         Ok(path)
     }
 
-    /// The waiting replies have reached the board: they're sent now, and
+    /// The replies in `went` have reached the board: those of them still
+    /// waiting are sent now (one written or changed since isn't), and
     /// the packet written for the upload goes.
-    pub fn mark_sent(&mut self) -> Result<usize, String> {
-        let n = self.replies.len();
-        self.sent.append(&mut self.replies);
+    pub fn mark_sent(&mut self, went: &[Reply]) -> Result<usize, String> {
+        let mut n = 0;
+        for r in went {
+            if let Some(at) = self.replies.iter().position(|w| w == r) {
+                self.sent.push(self.replies.remove(at));
+                n += 1;
+            }
+        }
         let extra = self.sent.len().saturating_sub(SENT_KEPT);
         self.sent.drain(..extra);
         let _ = std::fs::remove_file(self.rep_path());
@@ -409,7 +461,7 @@ impl Board {
         if !self.dirty {
             return Ok(());
         }
-        let mut state = read_state(&self.dir);
+        let (mut state, _) = read_state(&self.dir)?;
         state["replies"] = replies_out(&self.replies);
         state["sent"] = replies_out(&self.sent);
         let mut read: Vec<(u32, u32)> = self.read.iter().copied().collect();
@@ -474,9 +526,84 @@ pub(crate) mod tests {
         assert!(!board.dirty());
         let board = lib.load("VERT").unwrap();
         assert!(board.is_read(1001, 4242) && !board.is_read(0, 17));
-        assert_eq!(read_state(&dir.join("VERT"))["name"], "Vertrauen");
+        assert_eq!(
+            read_state(&dir.join("VERT")).unwrap().0["name"],
+            "Vertrauen"
+        );
         lib.delete("VERT").unwrap();
         assert!(lib.boards().is_empty() && lib.load("VERT").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A state file that makes no sense is set aside, not lost; one that
+    /// can't be read just now is never written over.
+    #[test]
+    fn a_state_file_in_trouble_is_never_written_over() {
+        let dir = temp("state");
+        let lib = Library::new(dir.clone());
+        let now = 1_798_319_100;
+        let (bbs, conferences, messages) = sample();
+        let mail = qwk(&bbs, &conferences, &messages, Extras::None);
+        lib.import(&mail, "VERT.QWK", now).unwrap();
+        let state = dir.join("VERT/state.json");
+        let mut board = lib.load("VERT").unwrap();
+        let reply = Reply {
+            to: "All".into(),
+            subject: "Kept".into(),
+            body: "Text".into(),
+            ..Reply::default()
+        };
+        board.keep_reply(None, reply).unwrap();
+        // Cut short, as a power cut might leave it.
+        let whole = std::fs::read(&state).unwrap();
+        std::fs::write(&state, &whole[..whole.len() / 2]).unwrap();
+        let mut again = lib.load("VERT").unwrap();
+        assert!(again.replies().is_empty());
+        assert_eq!(again.problems.len(), 1);
+        assert!(
+            again.problems[0].contains("state.json.bad"),
+            "{:?}",
+            again.problems
+        );
+        again.mark_read(0, 1);
+        again.save().unwrap();
+        let bad = std::fs::read(dir.join("VERT/state.json.bad")).unwrap();
+        assert_eq!(bad, &whole[..whole.len() / 2]);
+        // Not readable at all (a folder stands in for a locked file):
+        // nothing loads, and nothing is written.
+        std::fs::remove_file(&state).unwrap();
+        std::fs::create_dir(&state).unwrap();
+        assert!(lib.load("VERT").is_err());
+        assert!(
+            lib.import(
+                &qwk(&bbs, &conferences, &messages[..3], Extras::None),
+                "VERT.QWK",
+                now + 60
+            )
+            .is_err()
+        );
+        assert!(again.keep_reply(None, Reply::default()).is_err());
+        assert!(state.is_dir());
+        assert_eq!(packet_files(&dir.join("VERT/packets")).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn device_names_are_not_folders() {
+        for id in ["CON", "NUL", "AUX", "PRN", "COM1", "LPT9"] {
+            assert!(reserved(id), "{id}");
+        }
+        for id in ["VERT", "COM", "COM0", "COM10", "CONS", "LPT"] {
+            assert!(!reserved(id), "{id}");
+        }
+        let dir = temp("device");
+        let lib = Library::new(dir.clone());
+        let (mut bbs, conferences, messages) = sample();
+        bbs.id = "CON".into();
+        let packet = qwk(&bbs, &conferences, &messages, Extras::None);
+        let why = lib.import(&packet, "CON.QWK", 0).unwrap_err();
+        assert!(why.contains("CON, can't be a folder's name"), "{why}");
+        assert!(!dir.join("CON").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -519,11 +646,19 @@ pub(crate) mod tests {
         assert_eq!(&msg[128 + 46..128 + 50], b"GREG");
         assert_eq!(&msg[128 + 71..128 + 84], b"First, edited");
         // Sent: nothing waits, the packet has gone, the record stays.
-        assert_eq!(board.mark_sent().unwrap(), 2);
+        let went = board.replies().to_vec();
+        // One written while the packet was on its way stays.
+        let mut late = went[0].clone();
+        late.body = "Written during the upload".into();
+        board.keep_reply(None, late.clone()).unwrap();
+        assert_eq!(board.mark_sent(&went).unwrap(), 2);
+        assert_eq!(board.replies(), std::slice::from_ref(&late));
+        assert_eq!(board.mark_sent(&went).unwrap(), 0);
+        assert_eq!(board.mark_sent(&[late]).unwrap(), 1);
         assert!(!path.exists() && lib.waiting().is_empty());
         let again = lib.load("VERT").unwrap();
         assert!(again.replies().is_empty());
-        assert_eq!(again.sent().len(), 2);
+        assert_eq!(again.sent().len(), 3);
         assert!(again.is_read(0, 0) == board.is_read(0, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -545,7 +680,8 @@ pub(crate) mod tests {
         std::fs::write(dir.join("VERT/state.json"), b"{ not json").unwrap();
         let board = lib.load("VERT").unwrap();
         assert_eq!(board.packet.messages.len(), messages.len());
-        assert_eq!(board.problems.len(), 1);
+        assert_eq!(board.problems.len(), 2);
+        assert!(board.problems[1].contains("state.json.bad"));
         assert!(
             board.problems[0].starts_with("1999-01-01_000000.qwk: "),
             "{:?}",

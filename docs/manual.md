@@ -419,7 +419,9 @@ one. To send them:
    With another protocol, open Offline Mail, choose **To Send**, then
    **Upload to the Board** and the protocol the board is waiting with.
 
-When the upload finishes, the replies move to **Sent**. **Save Reply
+When the upload finishes, the replies move to **Sent**. One you write or
+change while the packet is on its way stays in To Send for next time, and
+so do all of them if the board skips the file or the call drops. **Save Reply
 Packet…** writes `BOARD.REP` as a file, for a board you reach some other
 way; **Mark as Sent** then clears the list.
 

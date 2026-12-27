@@ -314,6 +314,12 @@ impl Transfer {
         each!(&self.engine, e => e.status())
     }
 
+    /// The other end turned the file down (ZMODEM's skip): the transfer
+    /// completed, and the file didn't go.
+    pub fn skipped(&self) -> bool {
+        matches!(&self.engine, Engine::ZmodemSend(s) if s.skipped())
+    }
+
     pub fn is_finished(&self) -> bool {
         self.status().is_finished()
     }

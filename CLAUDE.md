@@ -218,8 +218,10 @@ first machine profile. Private notes that must stay out of the repo are in
   clicks there are collected as `Act`s and applied after drawing.
   Replies (MAIL-03) are saved to the board's `state.json` the moment
   they're kept; `App::rep_upload` names the board whose reply packet is
-  being uploaded (cleared by every other transfer start), and
-  `finish_transfer` marks them sent only on a complete upload.
+  being uploaded and what went into it (cleared by every other transfer
+  start), and `finish_transfer` marks those sent only on a complete
+  upload the board didn't skip. A `state.json` that can't be read is
+  never written over (`read_state`).
   `App::rep_offer_window` offers them when a board asks for a ZMODEM
   upload.
   `app/session_text.rs` is View → Session Text (TERM-09): the scrollback

@@ -11,6 +11,10 @@ use crate::mail::{Board, BoardName, Library};
 use nightcarrier_qwk::{Reply, SHORT_FIELD};
 
 /// The longest name or subject on a board that takes long ones.
+/// Said when something would take the window away from a message being
+/// written.
+const UNFINISHED: &str = "Keep or discard the message you're writing first.";
+
 const LONG_FIELD: usize = 70;
 
 /// How long what's been read may go unsaved.
@@ -118,8 +122,38 @@ impl Mail {
         }
     }
 
+    /// The board shown, from the disk again (new mail came, or replies
+    /// went): the same place in it, and a message being written stays.
+    fn reload(&mut self, lib: &Library) {
+        let Some(old) = self.board.take() else {
+            return;
+        };
+        let (view, selected) = (self.view, self.selected);
+        let mut draft = self.draft.take();
+        self.open_board(lib, &old.id);
+        let Some(board) = &self.board else {
+            return;
+        };
+        let changed = board.replies() != old.replies();
+        self.show(view);
+        if changed {
+            // What it was a change to may have gone: it's a new message.
+            if let Some(d) = &mut draft {
+                d.at = None;
+            }
+        } else if self.own() && selected.is_some_and(|s| self.list.contains(&s)) {
+            self.selected = selected;
+        }
+        self.draft = draft;
+    }
+
     /// Show the board `id`: where there's something unread, if anywhere.
     fn open_board(&mut self, lib: &Library, id: &str) {
+        // Not away from a message being written: it belongs to its board.
+        if self.draft.is_some() && self.board.as_ref().is_some_and(|b| b.id != id) {
+            self.error = Some(UNFINISHED.into());
+            return;
+        }
         if let Some(b) = &mut self.board {
             let _ = b.save();
         }
@@ -427,7 +461,11 @@ impl App {
                     (false, n) => format!("{n} new messages from {}", got.name),
                 };
                 mail.boards = lib.boards();
-                mail.open_board(&lib, &got.id);
+                if mail.board.as_ref().is_some_and(|b| b.id == got.id) {
+                    mail.reload(&lib);
+                } else {
+                    mail.open_board(&lib, &got.id);
+                }
             }
             Err(why) => {
                 self.status = format!("{name}: {why}");
@@ -528,6 +566,9 @@ impl App {
     }
 
     /// Upload the board `id`'s waiting replies with `kind`.
+    ///
+    /// What went into the packet is remembered: only those are sent when
+    /// it arrives, not one written or changed while it was on its way.
     pub(super) fn upload_replies(&mut self, id: &str, kind: Kind) {
         if !self.protocol_available(kind) || !self.can_start_transfer() {
             return;
@@ -536,12 +577,12 @@ impl App {
         let written = self
             .mail_library()
             .load(id)
-            .and_then(|board| board.write_rep(unix_now()));
+            .and_then(|board| Ok((board.write_rep(unix_now())?, board.replies().to_vec())));
         match written {
-            Ok(path) => {
+            Ok((path, went)) => {
                 self.start_send(kind, &path);
                 if self.transfer.is_some() {
-                    self.rep_upload = Some(id.to_string());
+                    self.rep_upload = Some((id.to_string(), went));
                 }
             }
             Err(why) => self.status = why,
@@ -549,12 +590,12 @@ impl App {
     }
 
     /// The reply packet for the board `id` reached it.
-    pub(super) fn replies_sent(&mut self, id: &str) {
+    pub(super) fn replies_sent(&mut self, id: &str, went: &[Reply]) {
         self.flush_mail();
         let lib = self.mail_library();
         let sent = lib.load(id).and_then(|mut board| {
             let name = board.packet.bbs.name.clone();
-            Ok((board.mark_sent()?, name))
+            Ok((board.mark_sent(went)?, name))
         });
         self.status = match sent {
             Ok((n, name)) => format!("{} sent to {name}.", replies(n)),
@@ -564,10 +605,7 @@ impl App {
         if let Some(mail) = &mut self.windows.mail
             && mail.board.as_ref().is_some_and(|b| b.id == id)
         {
-            let view = mail.view;
-            mail.board = None;
-            mail.open_board(&lib, id);
-            mail.show(view);
+            mail.reload(&lib);
         }
     }
 
@@ -748,10 +786,13 @@ impl App {
                     return;
                 }
                 Act::MarkSent => {
-                    let id = mail.board.as_ref().map(|b| b.id.clone());
+                    let all = mail
+                        .board
+                        .as_ref()
+                        .map(|b| (b.id.clone(), b.replies().to_vec()));
                     self.windows.mail = Some(mail);
-                    if let Some(id) = id {
-                        self.replies_sent(&id);
+                    if let Some((id, went)) = all {
+                        self.replies_sent(&id, &went);
                     }
                     return;
                 }
@@ -1315,6 +1356,30 @@ mod tests {
     fn subject(mail: &Mail) -> Option<&str> {
         let m = &mail.board.as_ref()?.packet.messages[mail.selected?];
         Some(m.subject.as_str())
+    }
+
+    /// A message being written keeps the window on its board, and comes
+    /// through that board's mail being read again.
+    #[test]
+    fn a_draft_stays_with_its_board() {
+        let (mut mail, lib, dir) = opened("draft-board");
+        let (mut bbs, conferences, messages) = sample();
+        bbs.id = "OTHER".into();
+        bbs.name = "Another board".into();
+        let data = qwk(&bbs, &conferences, &messages, Extras::None);
+        lib.import(&data, "OTHER.QWK", 0).unwrap();
+        mail.new_message();
+        mail.draft.as_mut().unwrap().reply.body = "Half written".into();
+        mail.open_board(&lib, "OTHER");
+        assert_eq!(mail.board.as_ref().unwrap().id, "VERT");
+        assert_eq!(mail.error.as_deref(), Some(UNFINISHED));
+        mail.reload(&lib);
+        assert_eq!(mail.draft.as_ref().unwrap().reply.body, "Half written");
+        mail.draft = None;
+        mail.open_board(&lib, "OTHER");
+        assert_eq!(mail.board.as_ref().unwrap().id, "OTHER");
+        drop(mail);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

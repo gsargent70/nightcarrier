@@ -183,6 +183,11 @@ fn waiting(h: &egui_kittest::Harness<'static, crate::app::App>) -> Vec<nightcarr
     mail.board.as_ref().unwrap().replies().to_vec()
 }
 
+/// The board whose replies are on their way up.
+fn uploading<'h>(h: &'h egui_kittest::Harness<'static, crate::app::App>) -> Option<&'h str> {
+    h.state().rep_upload.as_ref().map(|(id, _)| id.as_str())
+}
+
 /// The replies in a reply packet, read back the way a board would.
 fn replies_in(rep: &[u8]) -> Vec<nightcarrier_qwk::Message> {
     use nightcarrier_qwk::{Packet, testing, zip};
@@ -391,25 +396,47 @@ fn the_reply_packet_is_offered_saved_or_marked_sent() {
     assert_eq!(dialogs(), before + 1);
     assert_eq!(waiting(&h).len(), 1, "nothing was sent");
 
+    // A board that skips the file (it has one of that name, say) ends
+    // the transfer in order, and has nothing: the reply still waits.
+    use nightcarrier_transfer::zmodem::{Header, ZFIN, ZRINIT, ZSKIP, hex_header};
+    board.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "the offer once more", |h| {
+        h.query_by_label("Send 1 reply to Vertrauen").is_some()
+    });
+    click(&mut h, "Send 1 reply to Vertrauen");
+    assert_eq!(uploading(&h), Some("VERT"));
+    board.send(&hex_header(Header::flags(ZRINIT, 0)));
+    board.send(&hex_header(Header::pos(ZSKIP, 0)));
+    board.send(&hex_header(Header::pos(ZFIN, 0)));
+    wait_for(&mut h, 10.0, "the skipped upload to end", |h| {
+        h.state().transfer.is_none()
+    });
+    assert_eq!(
+        h.state().status,
+        "The board didn't take the reply packet (it skipped the file): your replies are still \
+         waiting."
+    );
+    assert_eq!(waiting(&h).len(), 1);
+
     // With another protocol the upload starts from the mail window. One
     // that's cancelled, or cut off by the call ending, sends nothing.
     click(&mut h, "To Send  (1)");
     click(&mut h, "Upload to the Board");
     click_item(&mut h, "Kermit");
     assert!(h.state().transfer.is_some());
-    assert_eq!(h.state().rep_upload.as_deref(), Some("VERT"));
+    assert_eq!(uploading(&h), Some("VERT"));
     assert!(s.dir.join("mail/VERT/VERT.REP").exists());
     h.state_mut().cancel_transfer();
     h.run_steps(3);
-    assert_eq!(h.state().rep_upload, None);
+    assert_eq!(uploading(&h), None);
     assert_eq!(waiting(&h).len(), 1);
     click(&mut h, "Upload to the Board");
     click_item(&mut h, "Ymodem");
-    assert_eq!(h.state().rep_upload.as_deref(), Some("VERT"));
+    assert_eq!(uploading(&h), Some("VERT"));
     h.state_mut().hang_up();
     h.run_steps(3);
     assert!(h.state().transfer.is_none());
-    assert_eq!(h.state().rep_upload, None);
+    assert_eq!(uploading(&h), None);
     assert_eq!(waiting(&h).len(), 1);
     // Off line there's nothing to upload to.
     assert!(
@@ -432,6 +459,11 @@ fn the_reply_packet_is_offered_saved_or_marked_sent() {
     let got = replies_in(&std::fs::read(&out).unwrap());
     assert_eq!(got[0].subject, "Re: Your account");
     assert_eq!(waiting(&h).len(), 1);
+    // A message being written stays through all that follows: the
+    // replies going, and the same board's packet opened again.
+    click(&mut h, "New Message");
+    type_into(&mut h, "Subject", "Half written");
+    type_into(&mut h, "Message", "Not finished yet");
     click(&mut h, "Mark as Sent");
     assert_eq!(h.state().status, "1 reply sent to Vertrauen.");
     assert!(shows(&h, "To Send  (0)") && shows(&h, "Sent  (1)"));
@@ -439,4 +471,17 @@ fn the_reply_packet_is_offered_saved_or_marked_sent() {
         &h,
         "Nothing to send. Reply to a message, or write a new one."
     ));
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    assert_eq!(
+        input(&h, "Subject").value().as_deref(),
+        Some("Half written")
+    );
+    assert_eq!(
+        input(&h, "Message").value().as_deref(),
+        Some("Not finished yet")
+    );
+    click(&mut h, "Keep to Send");
+    assert!(shows(&h, "To Send  (1)") && shows(&h, "Sent  (1)"));
+    assert_eq!(waiting(&h)[0].subject, "Half written");
 }
