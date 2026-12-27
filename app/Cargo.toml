@@ -18,6 +18,7 @@ nightcarrier-viewdata.workspace = true
 nightcarrier-ansi.workspace = true
 nightcarrier-transfer.workspace = true
 nightcarrier-book.workspace = true
+nightcarrier-qwk.workspace = true
 eframe = "0.33.3"
 rfd = "0.17"
 base64 = "0.23"

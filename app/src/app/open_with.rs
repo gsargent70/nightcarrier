@@ -27,6 +27,11 @@ impl OpenWith {
         self.offer_until = Some(Instant::now() + OFFER);
     }
 
+    /// A download is on offer.
+    pub(super) fn offering(&self) -> bool {
+        self.offer_until.is_some_and(|until| Instant::now() < until)
+    }
+
     pub(super) fn withdraw(&mut self) {
         self.offer_until = None;
     }

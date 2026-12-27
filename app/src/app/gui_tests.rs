@@ -11,6 +11,7 @@ mod features;
 mod keyring;
 mod keys;
 mod look;
+mod mail;
 mod motion;
 mod palette;
 mod rescue;

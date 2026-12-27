@@ -190,6 +190,12 @@ impl App {
                 self.close_find();
                 "ok".into()
             }
+            ("mail", _) => {
+                let path = command.split_once(' ').map_or("", |(_, p)| p);
+                self.open_packet(std::path::Path::new(path));
+                self.status.clone()
+            }
+            ("mail-next", _) => self.mail_next_unread(),
             ("drop", _) => {
                 let path = command.split_once(' ').map_or("", |(_, p)| p);
                 self.file_dropped(PathBuf::from(path));

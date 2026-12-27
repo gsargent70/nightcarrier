@@ -33,6 +33,7 @@ mod find;
 mod gui_tests;
 mod import;
 mod login;
+mod mail;
 mod menus;
 mod modem;
 mod notes;
@@ -149,6 +150,8 @@ struct Windows {
     show_palette: bool,
     /// View → Session Text (TERM-09), with the text it shows.
     session_text: Option<session_text::SessionText>,
+    /// Terminal → Offline Mail (MAIL-02), with the board it shows.
+    mail: Option<mail::Mail>,
     /// The last connection that failed before it was made, to explain
     /// and offer another try.
     failure: Option<Failure>,
@@ -179,6 +182,7 @@ impl Windows {
             show_keys: _,
             show_palette: _,
             session_text: _,
+            mail: _,
             failure,
             rescue,
             dial_setup,
@@ -1485,6 +1489,7 @@ impl eframe::App for App {
         self.notes_window(ctx);
         self.palette_window(ctx, texture.as_ref());
         self.session_text_window(ctx);
+        self.mail_window(ctx);
         self.fullscreen_hint(ctx);
         self.update_question(ctx);
         self.update_window(ctx);

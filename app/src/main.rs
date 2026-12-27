@@ -25,6 +25,7 @@ mod dialogs;
 mod downloads;
 mod keys;
 mod machines;
+mod mail;
 mod net;
 mod notify;
 mod open_folder;

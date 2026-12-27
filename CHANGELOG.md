@@ -5,6 +5,11 @@ All notable changes to NightCarrier. Versions follow
 
 ## Unreleased
 
+- **Offline mail (QWK):** download a board's mail packet and read it off
+  line in **Terminal → Offline Mail** (Alt+O): mail to you first, then
+  each conference with what's new, and the board's bulletins. For a
+  minute after the download the status bar offers **Read Mail in
+  BOARD.QWK**. Packets are kept, so older mail stays. ZIP packets only.
 - **Kermit transfers:** start a board's Kermit download and NightCarrier
   receives it by itself, into your Downloads folder; **Transfer → Kermit
   Send…** uploads one file or several. Long packets are used when the

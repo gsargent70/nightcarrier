@@ -369,6 +369,38 @@ library NightCarrier uses doesn't receive dropped files there yet.
 To test locally, `transfer_peer` (see above) acts as a minimal BBS that sends
 or receives one file over XMODEM or Punter on `127.0.0.1:6465`.
 
+## Offline mail (QWK)
+
+Many PC boards (Synchronet, Mystic, WWIV and others) can pack your new
+messages into a **QWK packet**: one file to download, so you can hang up
+and read at your own pace. On the board, look for *QWK*, *offline mail* or
+a mail door in the message menu, and choose **ZIP** as the packer if it
+asks.
+
+1. Download the packet (`BOARD.QWK`). With ZMODEM it lands in your
+   download folder by itself.
+2. For a minute the status bar offers **Read Mail in BOARD.QWK**. Click
+   it, or open **Terminal → Offline Mail** (Alt+O) and choose **Open
+   Packet…** for a packet you already have.
+
+The mail window lists, at the left, **To You** (messages addressed to you,
+from every conference), each conference that has messages with how many
+are new, and the board's own text files (welcome, news, bulletins).
+Click a message to read it; it counts as read from then on. **Next
+Unread** (or N) goes to the next message you haven't read, yours first;
+the arrow keys walk the list. **Copy** puts the message on the clipboard
+as text, and **Mark Unread** keeps it for later.
+
+Each packet you open is kept, and a board's packets are shown together, so
+older mail is still there after the next download. **Delete Mail…**
+removes a board's mail from NightCarrier (the files in your download
+folder are yours to keep or delete). Mail is kept in `mail` in
+NightCarrier's data folder.
+
+Packets packed with ARJ, LHA or another packer aren't read: choose ZIP on
+the board. Colours in messages are left out, and the text is shown as
+plain text.
+
 ## Raw, Telnet, Telnet over TLS, WebSocket or SSH
 
 Each address-book entry, and Quick connect, has a **Protocol**: Raw, Telnet,

@@ -211,6 +211,11 @@ first machine profile. Private notes that must stay out of the repo are in
   nothing (the app forbids `unsafe`); in a thread started only by
   `App::new` (tests set it by hand). Its test serves a fake portal on a
   private `dbus-daemon`. `App::motion_reduced` is the per-frame answer.
+  `mail.rs` keeps offline mail on disk (MAIL-02: a folder per board in
+  `mail` in the data folder, or beside a settings file that isn't the
+  usual one, so tests and throwaway runs never touch real mail) and
+  `app/mail.rs` is its window, a second viewport like Session Text;
+  clicks there are collected as `Act`s and applied after drawing.
   `app/session_text.rs` is View → Session Text (TERM-09): the scrollback
   as text, each history row exported once, in an immediate egui viewport
   (a real second window; kittest embeds it as an `egui::Window`), drawn

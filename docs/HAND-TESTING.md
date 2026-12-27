@@ -150,6 +150,13 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       Send…**. By hand because the tests use C-Kermit and G-Kermit on this
       PC, not a board's own older Kermit. (XFER-14, #69)
 
+- [ ] **46.** On a board where you have an account and that offers QWK
+      mail (Synchronet, Mystic or WWIV; choose ZIP), download a packet,
+      click **Read Mail in …** in the status bar and read a few messages:
+      names, subjects, dates and text match what the board shows on line.
+      By hand because the tests read packets made on this PC, not by a
+      board's own mail door, and that needs an account. (MAIL-02)
+
 ### At this PC: ROMs and files of your own
 
 You need: the ROM or file named, if you have it.

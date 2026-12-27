@@ -42,6 +42,11 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-68 | Open with: the emulator that suits the board's machine (`xvic`, `xplus4`, `xpet`, `x128`, fs-uae for the Amiga, Hatari for the ST) | From XFER-13. Today every `.prg` and Commodore disk goes to one program |
 | IDEA-69 | Open with: look inside a downloaded `.zip` for a file that opens | From XFER-13. Many boards zip their files; it means unpacking somewhere |
 | IDEA-70 | Kermit sliding windows: send the next packets before the answers to the last arrive | From XFER-14. Only faster on a line with a long delay; today each packet (up to 9,000 characters) waits for its answer |
+| IDEA-71 | Offline mail: packets packed with ARJ, LHA or another packer | From MAIL-01. ZIP only today, with a message that says to choose ZIP on the board; each packer is its own unpacking code |
+| IDEA-72 | Offline mail: search the messages, and show replies as threads | From MAIL-02. Today a conference is one list by date |
+| IDEA-73 | Offline mail: colours in messages (ANSI and Synchronet's Ctrl-A codes) drawn rather than left out | From MAIL-02. Could reuse the ANSI machine's renderer |
+| IDEA-74 | Offline mail: open a `.qwk` file given on the command line or by the file manager's Open With | From MAIL-02. Like art files (EDIT-11) |
+| IDEA-75 | Offline mail: choose which conferences a board packs, from the mail window (the mail door's ADD and DROP messages) | From MAIL-02. Done on the board itself today |
 
 ---
 
@@ -244,7 +249,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | ID | Feature | Size | Status | Notes |
 |---|---|---|---|---|
 | MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Doing | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
-| MAIL-02 | Mail window: open a downloaded packet, read by conference, what's unread, bulletins | M | Planned | Was IDEA-37, second part |
+| MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Doing | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
 | MAIL-03 | Replies and new messages, kept until sent; the reply packet uploaded when the board asks for a file | M | Planned | Was IDEA-37, third part |
 
 ---

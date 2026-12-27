@@ -141,6 +141,7 @@ impl App {
             egui::Key::L => self.read_screen_aloud(),
             egui::Key::G => self.toggle_palette(),
             egui::Key::E => self.toggle_session_text(),
+            egui::Key::O => self.toggle_mail(),
             k => {
                 if let Some(n) = login::macro_for_key(k) {
                     self.run_macro(n);

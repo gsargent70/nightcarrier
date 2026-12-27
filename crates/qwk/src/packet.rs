@@ -107,7 +107,7 @@ impl Packet {
             if !conferences.iter().any(|c| c.number == m.conference) {
                 conferences.push(Conference {
                     number: m.conference,
-                    name: format!("Conference {}", m.conference),
+                    name: unlisted(m.conference),
                 });
             }
         }
@@ -127,6 +127,52 @@ impl Packet {
         packet.bbs = bbs;
         packet.conferences = conferences;
         Ok(packet)
+    }
+
+    /// Add a later packet from the same board: its messages join these
+    /// (one that's here already, by conference and number, is replaced),
+    /// and its board details, conference names and bulletins are the ones
+    /// kept. Returns how many messages were new.
+    pub fn absorb(&mut self, newer: Packet) -> usize {
+        self.bbs = newer.bbs;
+        for c in newer.conferences {
+            match self.conferences.iter_mut().find(|o| o.number == c.number) {
+                // Not for the name a conference gets when its packet
+                // doesn't list it.
+                Some(old) if c.name != unlisted(c.number) => old.name = c.name,
+                Some(_) => {}
+                None => self.conferences.push(c),
+            }
+        }
+        let mut place: HashMap<(u32, u32), usize> = self
+            .messages
+            .iter()
+            .enumerate()
+            .map(|(i, m)| ((m.conference, m.number), i))
+            .collect();
+        let mut added = 0;
+        for m in newer.messages {
+            let key = (m.conference, m.number);
+            match place.get(&key) {
+                // A message without a number is the same one only if all
+                // of it is.
+                Some(&i) if m.number != 0 || self.messages[i] == m => self.messages[i] = m,
+                _ => {
+                    if m.number == 0 && self.messages.contains(&m) {
+                        continue;
+                    }
+                    place.insert(key, self.messages.len());
+                    self.messages.push(m);
+                    added += 1;
+                }
+            }
+        }
+        if !newer.bulletins.is_empty() {
+            self.bulletins = newer.bulletins;
+        }
+        self.long_fields |= newer.long_fields;
+        self.damaged |= newer.damaged;
+        added
     }
 
     fn read_messages(&mut self, data: &[u8], headers: &Headers) {
@@ -217,6 +263,11 @@ impl Packet {
         }
         m
     }
+}
+
+/// What a conference is called when `CONTROL.DAT` doesn't list it.
+fn unlisted(number: u32) -> String {
+    format!("Conference {number}")
 }
 
 /// A number written in digits, with spaces or NULs around it.
@@ -452,6 +503,38 @@ mod tests {
         let p = Packet::read(&crate::testing::pack(&bbs, &conferences, cut, None), None).unwrap();
         assert_eq!(p.messages.len(), messages.len() - 2);
         assert_eq!(p.messages.last().unwrap().body, "x".repeat(64));
+    }
+
+    #[test]
+    fn a_later_packet_joins_an_earlier_one() {
+        let (bbs, conferences, messages) = sample();
+        let read = |c: &[Conference], m: &[Message]| {
+            Packet::read(&qwk(&bbs, c, m, Extras::HeadersDat), None).unwrap()
+        };
+        let mut all = read(&conferences[..2], &messages[..3]);
+        // The next packet repeats one message (edited since), brings two
+        // new ones and a conference, and renames another.
+        let mut later = messages[2..].to_vec();
+        later[0].body = "A private word, corrected.".into();
+        let mut renamed = conferences[1..].to_vec();
+        renamed[0].name = "General Chat".into();
+        assert_eq!(all.absorb(read(&renamed, &later)), 2);
+        assert_eq!(all.messages.len(), 5);
+        assert_eq!(all.messages[2].body, "A private word, corrected.");
+        assert_eq!(all.messages[..2], messages[..2]);
+        let names: Vec<&str> = all.conferences.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["E-mail", "General Chat", "Retro Computing"]);
+        // The same packet again adds nothing.
+        assert_eq!(all.absorb(read(&renamed, &later)), 0);
+        assert_eq!(all.messages.len(), 5);
+        // Messages without numbers: the same text once, another kept.
+        let mut blank = messages[0].clone();
+        blank.number = 0;
+        let mut other = blank.clone();
+        other.body = "Different".into();
+        assert_eq!(all.absorb(read(&conferences, &[blank.clone(), other])), 2);
+        assert_eq!(all.absorb(read(&conferences, &[blank])), 0);
+        assert_eq!(all.messages.len(), 7);
     }
 
     #[test]

@@ -2765,6 +2765,7 @@ dependencies = [
  "nightcarrier-book",
  "nightcarrier-c64",
  "nightcarrier-core",
+ "nightcarrier-qwk",
  "nightcarrier-sound",
  "nightcarrier-telnet",
  "nightcarrier-transfer",

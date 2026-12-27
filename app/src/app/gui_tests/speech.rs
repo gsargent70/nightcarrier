@@ -202,6 +202,15 @@ fn unnamed(h: &Harness<'static, App>) -> Vec<String> {
     out
 }
 
+/// Open Offline Mail on the sample packet, a message showing.
+fn script_mail(h: &mut Harness<'static, App>, s: &super::support::Scratch) {
+    let file = s.dir.join("VERT.QWK");
+    std::fs::write(&file, super::mail::packet()).unwrap();
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    super::support::click(h, "Next Unread");
+}
+
 /// Every button, box and field in the main windows has a name a screen
 /// reader can say.
 #[test]
@@ -241,6 +250,9 @@ fn every_control_has_a_name() {
     h.state_mut().open_find();
     check(&mut h, "find");
     h.state_mut().windows.find = None;
+    script_mail(&mut h, &s);
+    check(&mut h, "offline mail");
+    h.state_mut().windows.mail = None;
     h.state_mut().open_dial_setup();
     check(&mut h, "dial queue");
     h.state_mut().windows.dial_setup = None;

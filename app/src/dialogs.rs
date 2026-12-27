@@ -36,6 +36,8 @@ pub enum Purpose {
     SavePng,
     /// Open a BBS art file (EDIT-11).
     OpenArt,
+    /// Add a QWK mail packet to Offline Mail (MAIL-02).
+    OpenPacket,
     /// Choose a machine's font / character ROM (Settings).
     PickFont(&'static str),
     /// Choose the ZMODEM download folder (Settings).
@@ -61,6 +63,7 @@ pub enum ExportScope {
 pub type Filter = (&'static str, &'static [&'static str]);
 
 pub const PNG_FILES: Filter = ("PNG images", &["png"]);
+pub const QWK_FILES: Filter = ("QWK mail packets", &["qwk", "QWK"]);
 pub const TEXT_FILES: Filter = ("Text files", &["txt"]);
 pub const CCGBBS_FILES: Filter = ("CCGBBS files", &["ccgbbs"]);
 pub const NCBOOK_FILES: Filter = ("NightCarrier address books", &["ncbook"]);

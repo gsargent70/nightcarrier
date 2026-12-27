@@ -48,6 +48,17 @@ impl App {
                         self.windows.show_notes = true;
                         ui.close();
                     }
+                    if ui
+                        .add(
+                            egui::Button::selectable(self.windows.mail.is_some(), "Offline Mail")
+                                .shortcut_text("Alt+O"),
+                        )
+                        .on_hover_text("Read the QWK mail packets you've downloaded")
+                        .clicked()
+                    {
+                        self.toggle_mail();
+                        ui.close();
+                    }
                     if self.machine.keymaps().len() > 1 {
                         ui.separator();
                         ui.label(format!("Keyboard ({})", self.machine.name()));
@@ -416,6 +427,7 @@ impl App {
                         ctx.request_repaint_after(Duration::from_secs_f32(left));
                     }
                     self.open_offer(ui);
+                    self.mail_offer(ui);
                     let g = self.machine.geometry();
                     ui.label(format!("{} {}:{}", self.machine.name(), g.cols, g.rows));
                     if let Some(t) = self.online_for() {
