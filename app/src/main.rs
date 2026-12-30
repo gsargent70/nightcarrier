@@ -63,7 +63,6 @@ fn main() -> eframe::Result {
             .with_app_id("nightcarrier")
             .with_icon(window_icon())
             .with_inner_size(window_size(size))
-            .with_maximized(maximized)
             .with_min_inner_size(MIN_SIZE),
         // Without this, NVIDIA's Wayland driver blocks every frame while
         // the window is covered, and the terminal stops reading the
@@ -81,7 +80,15 @@ fn main() -> eframe::Result {
     let result = eframe::run_native(
         "NightCarrier",
         options,
-        Box::new(move |cc| Ok(Box::new(app::App::new(cc, replay)))),
+        Box::new(move |cc| {
+            // Not in the options above: there Windows applies the size after
+            // it, and the window is "maximised" at its old size (TERM-29).
+            if maximized {
+                cc.egui_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            }
+            Ok(Box::new(app::App::new(cc, replay)))
+        }),
     );
     // A downloaded update goes in now the window has closed (SET-16).
     update::install::finish();

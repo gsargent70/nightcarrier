@@ -11,9 +11,16 @@ NAME="nightcarrier-$VERSION-x86_64-windows"
 OUT="dist/$NAME"
 
 echo "Building $NAME (release)…"
-RUSTFLAGS="${RUSTFLAGS:-} -C strip=symbols" cargo build --release --locked -p nightcarrier
+# crt-static: Microsoft's C runtime goes into the program. A fresh Windows
+# doesn't have VCRUNTIME140.dll, and says so instead of starting it (SET-22).
+RUSTFLAGS="${RUSTFLAGS:-} -C strip=symbols -C target-feature=+crt-static" cargo build --release --locked -p nightcarrier
 
 REL="${CARGO_TARGET_DIR:-target}/release"
+# The build machine has that DLL, so starting the program there proves nothing.
+if grep -aqi 'vcruntime140' "$REL/nightcarrier.exe"; then
+    echo "error: nightcarrier.exe needs VCRUNTIME140.dll, which a fresh Windows doesn't have" >&2
+    exit 1
+fi
 rm -rf "$OUT" "dist/$NAME.zip"
 mkdir -p "$OUT/doc"
 cp "$REL/nightcarrier.exe" "$OUT/"

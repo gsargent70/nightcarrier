@@ -25,6 +25,11 @@ All notable changes to NightCarrier. Versions follow
   VICE, C64 archives in Sector64, Atari programs and disks in atari800 or
   Altirra; Settings → Transfers lets you choose others. Nothing opens
   without a click. Not in the Flatpak, which can't start other programs.
+- **Fixed on Windows:** NightCarrier didn't start on a PC without
+  Microsoft's Visual C++ runtime ("VCRUNTIME140.dll was not found"). It
+  needs nothing installed now.
+- **Fixed on Windows:** a window closed maximised comes back filling the
+  screen, not at its old size.
 
 ## 1.5.0 — 2026-12-26
 

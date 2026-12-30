@@ -226,11 +226,6 @@ You need: a Windows PC and the Windows zip from the next release.
 - [ ] **18.** Unzip it and use it for a session: connect, type, copy and
       paste, Settings, choosing a ROM, a download. CI only checks that it
       starts. (SET-09, v1.0.2)
-- [ ] **19.** **F11**: the bars hide, typing still goes to the board, F11
-      brings them back; then the same with **Alt+Enter** (Windows only).
-      Try F11 on an X11 desktop too if you have one. Both pass in Wine,
-      whose window handling isn't Windows' own. (TERM-21, #30, v1.4.0;
-      TERM-27, #58, v1.5.0)
 - [ ] **39.** Settings > Sound > **Test** beeps (volume up). It reaches
       the sound system in Wine; real Windows sound devices need you.
       (TERM-28, #59, v1.5.0)
@@ -241,9 +236,6 @@ You need: a Windows PC and the Windows zip from the next release.
       unreleased)
 - [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
       (CONN-06, #11, v1.0.3)
-- [ ] **21.** Window size: resize the window, quit, start again: it opens
-      at the new size. Maximise, quit, start again: it opens maximised.
-      (TERM-13, #16, v1.0.3)
 - [ ] **22.** Drag to upload: start an Xmodem upload on a board, drop a
       file on the window, pick Xmodem: it uploads. On a ZMODEM board
       waiting for an upload, the dropped file goes without asking.
@@ -265,8 +257,9 @@ You need: a Windows PC and the Windows zip from the next release.
       `data` folder holds them, Help → About names it, and
       `%APPDATA%\NightCarrier` gains nothing. On a second PC, the board
       and setting are there and the password is asked for again. Tested
-      on Linux with a copied build; Windows, its drive letters and a real
-      stick need you. (SET-19, #52, v1.4.0)
+      on Linux with a copied build, and on Windows 11 from a folder on its
+      disk (settings only, 2026-12-29); a real stick, a saved password and
+      a second PC need you. (SET-19, #52, v1.4.0)
 
 ### On a Mac
 
@@ -291,6 +284,24 @@ release.
       Mac's own file chooser. (XFER-13, #68, unreleased)
 
 ## Done
+
+### Tried on Windows 11, 2026-12-29 (#77)
+
+On a new Windows 11 with nothing installed. NightCarrier didn't start
+there (SET-22); these used the fixed build.
+
+- [x] **19.** **F11**: the bars hide, typing still goes to the board, F11
+      brings them back; then the same with **Alt+Enter** (Windows only).
+      Try F11 on an X11 desktop too if you have one. Both pass in Wine,
+      whose window handling isn't Windows' own. (TERM-21, #30, v1.4.0;
+      TERM-27, #58, v1.5.0)
+      ✓ 2026-12-29: both keys fill the screen and come back to the old
+      window. Typing to a board in full screen is tested on Linux.
+- [x] **21.** Window size: resize the window, quit, start again: it opens
+      at the new size. Maximise, quit, start again: it opens maximised.
+      (TERM-13, #16, v1.0.3)
+      ✓ 2026-12-29: the size came back; maximised didn't (TERM-29, fixed
+      in the same PR, then checked again).
 
 ### Automated on 2026-12-13 (TEST-10)
 
