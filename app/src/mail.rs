@@ -5,15 +5,20 @@
 //! mail/
 //!   VERT/
 //!     packets/2026-12-26_210500.qwk   each packet as it arrived
-//!     state.json                      the board's name, what's been read,
-//!                                     replies waiting and sent
+//!     state.json                      the board's name, where it's called
+//!                                     (MAIL-04), what's been read, replies
+//!                                     waiting and sent
 //!     VERT.REP                        the reply packet, while it's uploaded
 //! ```
 //!
 //! A board's packets are read again each time its mail is opened and
 //! joined into one set of messages, so nothing here can damage them.
+//!
+//! Two copies of the program can have the same mail open (a file manager
+//! starts one for each packet, MAIL-05), so a change is made to what's on
+//! disk at that moment, never by writing back what was loaded earlier.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use nightcarrier_qwk::{Packet, Reply, Stamp, board_id};
@@ -32,6 +37,12 @@ pub fn folder(config_path: Option<&Path>) -> PathBuf {
     }
 }
 
+/// The file is a mail packet, by its name.
+pub fn is_packet(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("qwk"))
+}
+
 /// The mail folder.
 #[derive(Clone, Debug)]
 pub struct Library {
@@ -43,6 +54,41 @@ pub struct Library {
 pub struct BoardName {
     pub id: String,
     pub name: String,
+}
+
+/// Where a board with mail is called (MAIL-04): an address-book entry's
+/// address, and its name to tell two entries for one address apart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// `host:port`, as [`nightcarrier_book::board_key`] writes it.
+    pub at: String,
+    pub name: String,
+}
+
+impl Line {
+    pub fn new(name: &str, address: &str, port: u16) -> Line {
+        Line {
+            at: nightcarrier_book::board_key(address, port),
+            name: name.to_string(),
+        }
+    }
+
+    /// The host alone: one board often answers on several ports, and on
+    /// Telnet and WebSocket.
+    fn host(&self) -> String {
+        let address = self.at.rsplit_once(':').map_or(&*self.at, |(a, _)| a);
+        match nightcarrier_book::WebSocketAddress::parse(address) {
+            Some(ws) => ws.host,
+            None => address.to_string(),
+        }
+    }
+}
+
+/// A board with replies waiting.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Waiting {
+    pub board: BoardName,
+    pub replies: usize,
 }
 
 /// What opening a packet added.
@@ -62,6 +108,8 @@ pub struct Board {
     pub id: String,
     dir: PathBuf,
     pub packet: Packet,
+    /// Where it's called, the latest first; empty when that isn't known.
+    pub lines: Vec<Line>,
     /// Messages read, by conference and number.
     read: HashSet<(u32, u32)>,
     /// Replies and new messages waiting to be sent (MAIL-03).
@@ -70,8 +118,9 @@ pub struct Board {
     sent: Vec<Reply>,
     /// Packets that couldn't be read, and why.
     pub problems: Vec<String>,
-    /// There are changes [`Board::save`] hasn't written.
-    dirty: bool,
+    /// Messages marked read (`true`) or unread since the last
+    /// [`Board::save`].
+    marks: HashMap<(u32, u32), bool>,
 }
 
 /// Names Windows keeps for devices: no folder can have one.
@@ -223,34 +272,88 @@ impl Library {
         })?;
         let (state, spoilt) = read_state(&dir)?;
         problems.extend(spoilt);
-        let read = state["read"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|pair| Some((pair[0].as_u64()? as u32, pair[1].as_u64()? as u32)))
-            .collect();
         Ok(Board {
             id,
             dir,
             packet,
-            read,
+            lines: lines_in(&state["calls"]),
+            read: read_in(&state["read"]),
             replies: replies_in(&state["replies"]),
             sent: replies_in(&state["sent"]),
             problems,
-            dirty: false,
+            marks: HashMap::new(),
         })
     }
 
-    /// The boards with replies waiting, and how many each.
-    pub fn waiting(&self) -> Vec<(BoardName, usize)> {
-        self.boards()
+    /// The boards with replies to offer on a call to `call` (MAIL-04).
+    ///
+    /// Mail known to come from there is all that's offered. When no mail
+    /// is, the boards whose own address isn't known are: `known` says
+    /// whether an address is still in the address book, as a board that
+    /// moved is as good as unknown.
+    pub fn waiting_for(&self, call: &Line, known: impl Fn(&Line) -> bool) -> Vec<Waiting> {
+        let boards: Vec<(Waiting, Vec<Line>)> = self
+            .boards()
             .into_iter()
-            .filter_map(|b| {
-                let state = read_state(&self.dir.join(&b.id)).unwrap_or_default();
-                let n = replies_in(&state.0["replies"]).len();
-                (n > 0).then_some((b, n))
+            .map(|board| {
+                let (state, _) = read_state(&self.dir.join(&board.id)).unwrap_or_default();
+                let replies = replies_in(&state["replies"]).len();
+                (Waiting { board, replies }, lines_in(&state["calls"]))
             })
-            .collect()
+            .collect();
+        let here = |same: &dyn Fn(&Line) -> bool| -> Vec<Waiting> {
+            boards
+                .iter()
+                .filter(|(_, lines)| lines.iter().any(same))
+                .map(|(w, _)| w.clone())
+                .collect()
+        };
+        let mut found = here(&|l| l.at == call.at);
+        if found.is_empty() {
+            found = here(&|l| l.host() == call.host());
+        }
+        if found.is_empty() {
+            found = boards
+                .iter()
+                .filter(|(_, lines)| !lines.iter().any(&known))
+                .map(|(w, _)| w.clone())
+                .collect();
+        }
+        found.retain(|w| w.replies > 0);
+        found
+    }
+
+    /// Mail from the board `id` came from `line`, or its replies went
+    /// there: remember it, ahead of the board's other addresses.
+    pub fn called_at(&self, id: &str, line: &Line) -> Result<(), String> {
+        self.set_lines(id, |lines| {
+            lines.retain(|l| l.at != line.at);
+            lines.insert(0, line.clone());
+            lines.truncate(LINES_KEPT);
+        })
+    }
+
+    /// The user's own choice of where the board `id` is called (`None`:
+    /// not known).
+    pub fn choose_line(&self, id: &str, line: Option<&Line>) -> Result<(), String> {
+        self.set_lines(id, |lines| *lines = line.into_iter().cloned().collect())
+    }
+
+    fn set_lines(&self, id: &str, change: impl FnOnce(&mut Vec<Line>)) -> Result<(), String> {
+        let id = board_id(id).ok_or_else(|| format!("{id:?} isn't a board's QWK id"))?;
+        let dir = self.dir.join(id);
+        let (mut state, _) = read_state(&dir)?;
+        let before = lines_in(&state["calls"]);
+        let mut lines = before.clone();
+        change(&mut lines);
+        if lines == before {
+            return Ok(());
+        }
+        state["calls"] = lines
+            .iter()
+            .map(|l| json!({"at": l.at, "name": l.name}))
+            .collect();
+        write_state(&dir, &state)
     }
 
     /// Delete a board's packets, what was read of them, and its replies.
@@ -272,6 +375,30 @@ fn packet_files(dir: &Path) -> Vec<PathBuf> {
         .collect();
     files.sort();
     files
+}
+
+/// The most addresses remembered for a board.
+const LINES_KEPT: usize = 8;
+
+fn lines_in(list: &Value) -> Vec<Line> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|l| {
+            Some(Line {
+                at: l["at"].as_str()?.to_string(),
+                name: l["name"].as_str().unwrap_or("").to_string(),
+            })
+        })
+        .collect()
+}
+
+fn read_in(list: &Value) -> HashSet<(u32, u32)> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|pair| Some((pair[0].as_u64()? as u32, pair[1].as_u64()? as u32)))
+        .collect()
 }
 
 /// The most sent replies kept, for looking back.
@@ -363,11 +490,15 @@ impl Board {
     }
 
     pub fn mark_read(&mut self, conference: u32, number: u32) {
-        self.dirty |= self.read.insert((conference, number));
+        if self.read.insert((conference, number)) {
+            self.marks.insert((conference, number), true);
+        }
     }
 
     pub fn mark_unread(&mut self, conference: u32, number: u32) {
-        self.dirty |= self.read.remove(&(conference, number));
+        if self.read.remove(&(conference, number)) {
+            self.marks.insert((conference, number), false);
+        }
     }
 
     /// A message is written to you.
@@ -376,8 +507,9 @@ impl Board {
         !you.is_empty() && to.trim().eq_ignore_ascii_case(you)
     }
 
+    /// There are changes [`Board::save`] hasn't written.
     pub fn dirty(&self) -> bool {
-        self.dirty
+        !self.marks.is_empty()
     }
 
     /// The replies waiting to be sent.
@@ -393,20 +525,25 @@ impl Board {
     /// Keep a reply to send: a new one, or in place of waiting reply `at`.
     /// Saved at once.
     pub fn keep_reply(&mut self, at: Option<usize>, reply: Reply) -> Result<(), String> {
-        match at.and_then(|i| self.replies.get_mut(i)) {
-            Some(old) => *old = reply,
-            None => self.replies.push(reply),
-        }
-        self.dirty = true;
-        self.save()
+        let old = at.and_then(|i| self.replies.get(i)).cloned();
+        self.change(|replies, _| {
+            // Gone meanwhile (sent, say): what was written is a new one.
+            match old.and_then(|old| replies.iter_mut().find(|r| **r == old)) {
+                Some(old) => *old = reply,
+                None => replies.push(reply),
+            }
+        })
     }
 
     pub fn delete_reply(&mut self, at: usize) -> Result<(), String> {
-        if at < self.replies.len() {
-            self.replies.remove(at);
-            self.dirty = true;
-        }
-        self.save()
+        let Some(old) = self.replies.get(at).cloned() else {
+            return Ok(());
+        };
+        self.change(|replies, _| {
+            if let Some(i) = replies.iter().position(|r| *r == old) {
+                replies.remove(i);
+            }
+        })
     }
 
     /// Where the reply packet is written for uploading.
@@ -441,34 +578,79 @@ impl Board {
     /// the packet written for the upload goes.
     pub fn mark_sent(&mut self, went: &[Reply]) -> Result<usize, String> {
         let mut n = 0;
-        for r in went {
-            if let Some(at) = self.replies.iter().position(|w| w == r) {
-                self.sent.push(self.replies.remove(at));
-                n += 1;
+        self.change(|replies, sent| {
+            for r in went {
+                if let Some(at) = replies.iter().position(|w| w == r) {
+                    sent.push(replies.remove(at));
+                    n += 1;
+                }
             }
-        }
-        let extra = self.sent.len().saturating_sub(SENT_KEPT);
-        self.sent.drain(..extra);
+            let extra = sent.len().saturating_sub(SENT_KEPT);
+            sent.drain(..extra);
+        })?;
         let _ = std::fs::remove_file(self.rep_path());
-        self.dirty = true;
-        self.save()?;
         Ok(n)
     }
 
-    /// Write what's been read and the replies. Other things kept in the
-    /// file stay.
+    /// Write what's been read since the last time.
     pub fn save(&mut self) -> Result<(), String> {
-        if !self.dirty {
+        if !self.dirty() {
             return Ok(());
         }
         let (mut state, _) = read_state(&self.dir)?;
-        state["replies"] = replies_out(&self.replies);
-        state["sent"] = replies_out(&self.sent);
-        let mut read: Vec<(u32, u32)> = self.read.iter().copied().collect();
-        read.sort_unstable();
-        state["read"] = json!(read);
+        let read = self.marked(&mut state);
         write_state(&self.dir, &state)?;
-        self.dirty = false;
+        self.read = read;
+        self.marks.clear();
+        Ok(())
+    }
+
+    /// Put what's been marked since the last save in `state`: all that's
+    /// read now.
+    fn marked(&self, state: &mut Value) -> HashSet<(u32, u32)> {
+        let mut read = match state.get("read") {
+            Some(list) => read_in(list),
+            None => self.read.clone(),
+        };
+        for (&message, &is_read) in &self.marks {
+            if is_read {
+                read.insert(message);
+            } else {
+                read.remove(&message);
+            }
+        }
+        let mut list: Vec<(u32, u32)> = read.iter().copied().collect();
+        list.sort_unstable();
+        state["read"] = json!(list);
+        read
+    }
+
+    /// Change the replies waiting and sent, and write them with what's
+    /// been read. The change is made to what's on disk now, which another
+    /// copy of the program may have added to; nothing here changes if it
+    /// can't be written. Other things kept in the file stay.
+    fn change(
+        &mut self,
+        edit: impl FnOnce(&mut Vec<Reply>, &mut Vec<Reply>),
+    ) -> Result<(), String> {
+        let (mut state, _) = read_state(&self.dir)?;
+        // A file that lost its lists (spoilt, or gone) gets back what was
+        // loaded from it.
+        let list = |name: &str, loaded: &[Reply]| match state.get(name) {
+            Some(list) => replies_in(list),
+            None => loaded.to_vec(),
+        };
+        let mut replies = list("replies", &self.replies);
+        let mut sent = list("sent", &self.sent);
+        edit(&mut replies, &mut sent);
+        let read = self.marked(&mut state);
+        state["replies"] = replies_out(&replies);
+        state["sent"] = replies_out(&sent);
+        write_state(&self.dir, &state)?;
+        self.read = read;
+        self.replies = replies;
+        self.sent = sent;
+        self.marks.clear();
         Ok(())
     }
 }
@@ -614,7 +796,9 @@ pub(crate) mod tests {
         let (bbs, conferences, messages) = sample();
         let data = qwk(&bbs, &conferences, &messages, Extras::HeadersDat);
         lib.import(&data, "VERT.QWK", 0).unwrap();
-        assert!(lib.waiting().is_empty());
+        let call = Line::new("Anywhere", "bbs.example", 23);
+        let waiting = || lib.waiting_for(&call, |_| true);
+        assert!(waiting().is_empty());
         let mut board = lib.load("VERT").unwrap();
         assert!(board.rep(0).is_err(), "nothing to send yet");
         let reply = |subject: &str| Reply {
@@ -633,8 +817,8 @@ pub(crate) mod tests {
         // On disk at once, and counted for the upload offer.
         let again = lib.load("VERT").unwrap();
         assert_eq!(again.replies(), [reply("First, edited"), reply("Second")]);
-        assert_eq!(lib.waiting().len(), 1);
-        assert_eq!(lib.waiting()[0].1, 2);
+        assert_eq!(waiting().len(), 1);
+        assert_eq!(waiting()[0].replies, 2);
         // The packet: from the name the board knows you by, at the time
         // given (2026-12-26 21:05 UTC).
         let path = board.write_rep(1_798_319_100).unwrap();
@@ -655,11 +839,161 @@ pub(crate) mod tests {
         assert_eq!(board.replies(), std::slice::from_ref(&late));
         assert_eq!(board.mark_sent(&went).unwrap(), 0);
         assert_eq!(board.mark_sent(&[late]).unwrap(), 1);
-        assert!(!path.exists() && lib.waiting().is_empty());
+        assert!(!path.exists() && waiting().is_empty());
         let again = lib.load("VERT").unwrap();
         assert!(again.replies().is_empty());
         assert_eq!(again.sent().len(), 3);
         assert!(again.is_read(0, 0) == board.is_read(0, 0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Three boards' mail in `dir`, each with a reply waiting.
+    fn three_boards(dir: &Path) -> Library {
+        let lib = Library::new(dir.to_path_buf());
+        for id in ["ONE", "TWO", "THREE"] {
+            let (mut bbs, conferences, messages) = sample();
+            bbs.id = id.into();
+            bbs.name = format!("Board {id}");
+            let data = qwk(&bbs, &conferences, &messages, Extras::None);
+            lib.import(&data, &format!("{id}.QWK"), 0).unwrap();
+            let mut board = lib.load(id).unwrap();
+            board.keep_reply(None, written("Hello")).unwrap();
+        }
+        lib
+    }
+
+    fn written(subject: &str) -> Reply {
+        Reply {
+            to: "All".into(),
+            subject: subject.into(),
+            body: "Text".into(),
+            ..Reply::default()
+        }
+    }
+
+    /// Only the called board's replies are offered (MAIL-04); mail whose
+    /// board isn't known is offered where nothing else is.
+    #[test]
+    fn replies_are_offered_to_their_own_board() {
+        let dir = temp("lines");
+        let lib = three_boards(&dir);
+        let one = Line::new("One", "One.Example", 23);
+        let two = Line::new("Two", "two.example", 23);
+        let offered = |call: &Line, book: &[&Line]| -> Vec<String> {
+            lib.waiting_for(call, |l| book.iter().any(|b| b.at == l.at))
+                .into_iter()
+                .map(|w| w.board.id)
+                .collect()
+        };
+        let book = [&one, &two];
+        // Mail from before boards were remembered: all of it.
+        assert!(lib.load("ONE").unwrap().lines.is_empty());
+        assert_eq!(offered(&one, &book), ["ONE", "THREE", "TWO"]);
+        lib.called_at("ONE", &one).unwrap();
+        assert_eq!(offered(&one, &book), ["ONE"]);
+        assert_eq!(offered(&two, &book), ["THREE", "TWO"]);
+        lib.called_at("TWO", &two).unwrap();
+        assert_eq!(offered(&two, &book), ["TWO"]);
+        // The same host by another way in is the same board; two boards
+        // on one host are told apart by the port.
+        for (address, port) in [("one.example", 22), ("wss://one.example/bbs", 443)] {
+            assert_eq!(offered(&Line::new("", address, port), &book), ["ONE"]);
+        }
+        let other = Line::new("Other", "one.example", 2323);
+        lib.called_at("THREE", &other).unwrap();
+        let book = [&one, &two, &other];
+        assert_eq!(offered(&one, &book), ["ONE"]);
+        assert_eq!(offered(&other, &book), ["THREE"]);
+        let nowhere = Line::new("New", "new.example", 23);
+        assert!(offered(&nowhere, &book).is_empty());
+        // An entry that's gone or was changed: that mail isn't lost.
+        assert_eq!(offered(&nowhere, &[&two, &other]), ["ONE"]);
+        // Nothing waiting for the board called: nobody else's either.
+        lib.load("ONE").unwrap().delete_reply(0).unwrap();
+        lib.choose_line("THREE", None).unwrap();
+        assert!(offered(&one, &book).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A board's addresses stay through everything else that's saved, and
+    /// saving them costs nothing else.
+    #[test]
+    fn where_a_board_is_called_is_kept() {
+        let dir = temp("called");
+        let lib = three_boards(&dir);
+        let line = |n: u16| Line::new(&format!("Entry {n}"), "BBS.example", n);
+        let mut board = lib.load("ONE").unwrap();
+        board.mark_read(0, 17);
+        lib.called_at("ONE", &line(1)).unwrap();
+        lib.called_at("ONE", &line(2)).unwrap();
+        lib.called_at("ONE", &line(1)).unwrap();
+        board.save().unwrap();
+        board.keep_reply(None, written("Again")).unwrap();
+        let again = lib.load("ONE").unwrap();
+        assert_eq!(again.lines, [line(1), line(2)]);
+        assert_eq!(again.lines[0].at, "bbs.example:1");
+        assert_eq!(again.replies().len(), 2);
+        assert!(again.is_read(0, 17));
+        // The next packet keeps them too.
+        let (mut bbs, conferences, messages) = sample();
+        bbs.id = "ONE".into();
+        let data = qwk(&bbs, &conferences, &messages[..2], Extras::None);
+        lib.import(&data, "ONE.QWK", 60).unwrap();
+        assert_eq!(lib.load("ONE").unwrap().lines.len(), 2);
+        lib.choose_line("ONE", Some(&line(3))).unwrap();
+        assert_eq!(lib.load("ONE").unwrap().lines, [line(3)]);
+        for n in 10..40 {
+            lib.called_at("ONE", &line(n)).unwrap();
+        }
+        let lines = lib.load("ONE").unwrap().lines;
+        assert_eq!((lines.len(), &lines[0]), (LINES_KEPT, &line(39)));
+        assert!(lib.called_at("../etc", &line(1)).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two copies of the program with one board's mail open (MAIL-05):
+    /// neither writes over what the other did.
+    #[test]
+    fn two_copies_keep_each_others_changes() {
+        let dir = temp("copies");
+        let lib = three_boards(&dir);
+        let mut a = lib.load("ONE").unwrap();
+        let mut b = lib.load("ONE").unwrap();
+        a.mark_read(0, 17);
+        b.keep_reply(None, written("From b")).unwrap();
+        b.mark_read(1001, 4242);
+        a.save().unwrap();
+        b.save().unwrap();
+        a.keep_reply(None, written("From a")).unwrap();
+        let now = lib.load("ONE").unwrap();
+        let all = [written("Hello"), written("From b"), written("From a")];
+        assert_eq!(now.replies(), all);
+        assert_eq!(a.replies(), all);
+        assert!(now.is_read(0, 17) && now.is_read(1001, 4242));
+        // One copy sends the first while the other changes and deletes.
+        b.mark_sent(&[written("Hello")]).unwrap();
+        a.keep_reply(Some(1), written("From b, edited")).unwrap();
+        assert_eq!(a.replies(), [written("From b, edited"), written("From a")]);
+        a.delete_reply(1).unwrap();
+        // One that has changed since isn't the one b deletes.
+        b.delete_reply(0).unwrap();
+        // Changing one that has gone keeps what was written.
+        let mut late = lib.load("ONE").unwrap();
+        assert_eq!(late.replies(), [written("From b, edited")]);
+        a.delete_reply(0).unwrap();
+        late.keep_reply(Some(0), written("Not lost")).unwrap();
+        let now = lib.load("ONE").unwrap();
+        assert_eq!(now.sent(), [written("Hello")]);
+        assert_eq!(now.replies(), [written("Not lost")]);
+        // A state file spoilt while the mail is open gets it all back.
+        std::fs::write(dir.join("ONE/state.json"), b"{ not json").unwrap();
+        late.mark_read(0, 9);
+        late.save().unwrap();
+        late.keep_reply(None, written("After")).unwrap();
+        let now = lib.load("ONE").unwrap();
+        assert_eq!(now.replies(), [written("Not lost"), written("After")]);
+        assert_eq!(now.sent().len(), 1);
+        assert!(now.is_read(0, 17) && now.is_read(0, 9));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

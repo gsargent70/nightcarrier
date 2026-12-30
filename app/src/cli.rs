@@ -27,7 +27,8 @@ Usage: nightcarrier [BOARD | FILE]
              telnets://host:port     (Telnet over TLS)
              ws://host:port/  wss://host:port/
   FILE     show an art file (.ans, .seq, .vdt, .ata and their kin) or
-           replay a saved session
+           replay a saved session; a .qwk mail packet opens in Offline
+           Mail
 
 Options:
   -h, --help       show this help

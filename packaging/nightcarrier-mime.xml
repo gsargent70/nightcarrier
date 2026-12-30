@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- File types NightCarrier opens as art (EDIT-11), so file managers offer
+<!-- File types NightCarrier opens: art (EDIT-11) and offline mail
+     packets (MAIL-05). With them, file managers offer
      "Open with NightCarrier" for them. Installed to
      share/mime/packages/nightcarrier.xml. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
@@ -24,5 +25,10 @@
     <comment>Atari ATASCII art</comment>
     <glob pattern="*.ata"/>
     <glob pattern="*.atascii"/>
+  </mime-type>
+  <mime-type type="application/x-qwk">
+    <comment>QWK offline mail packet</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.qwk"/>
   </mime-type>
 </mime-info>

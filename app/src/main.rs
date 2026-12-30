@@ -8,6 +8,7 @@
 //! * `nightcarrier host:port` — connect immediately, with the settings of
 //!   the address-book entry for that board if there is one.
 //! * `nightcarrier file.seq` — load the file into the buffer and replay it.
+//! * `nightcarrier board.qwk` — take in the mail packet and show it.
 //! * `nightcarrier --version`, `--help` — print and end (see `cli.rs`).
 
 use eframe::egui;

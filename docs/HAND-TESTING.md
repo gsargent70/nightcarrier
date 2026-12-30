@@ -171,7 +171,9 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       click **Read Mail in …** in the status bar and read a few messages:
       names, subjects, dates and text match what the board shows on line.
       By hand because the tests read packets made on this PC, not by a
-      board's own mail door, and that needs an account. (MAIL-02, #73, v1.6.0)
+      board's own mail door, and that needs an account. The mail window's
+      **In the address book** shows the entry you called, and the row looks
+      right. (MAIL-02, #73, v1.6.0; MAIL-04, #82)
 
 - [ ] **47.** On the same board, reply to a message and write a new one
       in Offline Mail, then call the board, start its reply-packet (REP)

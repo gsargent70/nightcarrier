@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
-# Checks "Open with NightCarrier" (EDIT-11): builds a release tree the way
+# Checks "Open with NightCarrier" (EDIT-11, MAIL-05): builds a release tree the way
 # build-linux.sh lays it out (with a stand-in program that records what it
 # was asked to open), installs it with its install.sh into a throwaway
 # HOME and XDG_DATA_HOME, and asks the desktop's own tools (xdg-mime, gio)
-# which program opens each art file (gio, as GNOME's and most file managers do) and what it is passed. Then
+# which program opens each art file and mail packet (gio, as GNOME's and most file managers do) and what it is passed. Then
 # uninstall.sh must take it all away. Never touches the real ~/.local.
 # Needs glib2 (gio) and shared-mime-info.
 set -eu
@@ -37,8 +37,12 @@ desktop-file-validate "$S/data/applications/nightcarrier.desktop"
 
 fail=0
 mkdir -p "$S/art"
-for f in logo.ans logo.ice menu.seq menu.pet page.vdt page.vtx pic.ata; do
-    printf 'x' > "$S/art/$f"
+for f in logo.ans logo.ice menu.seq menu.pet page.vdt page.vtx pic.ata mail.qwk VERT.QWK; do
+    case $f in
+    # A packet's contents are a ZIP's: its name must still win.
+    *.qwk | *.QWK) printf 'PK\005\006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0' > "$S/art/$f" ;;
+    *) printf 'x' > "$S/art/$f" ;;
+    esac
     type=$($E gio info -a standard::content-type "$S/art/$f" | sed -n 's/^ *standard::content-type: //p')
     app=$($E gio mime "$type" | sed -n 's/^Default application for .*: //p')
     : > "$S/opened"

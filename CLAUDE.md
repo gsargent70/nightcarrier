@@ -230,7 +230,12 @@ first machine profile. Private notes that must stay out of the repo are in
   being uploaded and what went into it (cleared by every other transfer
   start), and `finish_transfer` marks those sent only on a complete
   upload the board didn't skip. A `state.json` that can't be read is
-  never written over (`read_state`).
+  never written over (`read_state`). Two copies of the program may have
+  one board's mail open (MAIL-05), so `Board::change` and `save` edit the
+  file as it is now; never write back what was loaded earlier.
+  `calls` there says which addresses the board is called at (MAIL-04,
+  `Line`, keyed by `board_key`), and `Library::waiting_for` decides whose
+  replies a call offers.
   `App::rep_offer_window` offers them when a board asks for a ZMODEM
   upload.
   `app/session_text.rs` is View → Session Text (TERM-09): the scrollback

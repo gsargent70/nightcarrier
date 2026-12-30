@@ -157,8 +157,8 @@ struct Windows {
     /// Terminal → Offline Mail (MAIL-02), with the board it shows.
     mail: Option<mail::Mail>,
     /// The board asked for an upload while mail replies wait (MAIL-03):
-    /// the boards with replies, and how many each.
-    rep_offer: Option<Vec<(crate::mail::BoardName, usize)>>,
+    /// the boards whose replies may go on this call (MAIL-04).
+    rep_offer: Option<Vec<crate::mail::Waiting>>,
     /// The last connection that failed before it was made, to explain
     /// and offer another try.
     failure: Option<Failure>,
@@ -251,6 +251,9 @@ pub struct App {
     /// ZMODEM downloads saved during the current transfer, and the last
     /// save error.
     saved_files: Vec<PathBuf>,
+    /// The board the last download came from, for a mail packet in it
+    /// (MAIL-04).
+    saved_from: Option<crate::mail::Line>,
     /// Opening them in other programs (XFER-13).
     open_with: open_with::OpenWith,
     save_error: Option<String>,
@@ -472,6 +475,7 @@ impl App {
             zmodem_upload_wanted: false,
             rep_upload: None,
             saved_files: Vec::new(),
+            saved_from: None,
             open_with: Default::default(),
             save_error: None,
             dialog: None,
@@ -587,6 +591,11 @@ impl App {
                     entry.ssh_user = user;
                 }
                 app.connect(&cc.egui_ctx, entry);
+                return app;
+            }
+            // A mail packet opens in Offline Mail (MAIL-05).
+            if crate::mail::is_packet(&path) {
+                app.open_packet(&path);
                 return app;
             }
             // Art the extension names a machine for opens with it.

@@ -79,6 +79,7 @@ impl App {
         if files.is_empty() {
             return;
         }
+        self.saved_from = self.line();
         let dir = self.download_dir();
         for f in files {
             match downloads::save_unique(&dir, &f.name, &f.data) {
@@ -92,6 +93,10 @@ impl App {
     pub(super) fn save_punter_files(&mut self) {
         let Some(t) = &mut self.transfer else { return };
         let files = t.take_punter_files();
+        if files.is_empty() {
+            return;
+        }
+        self.saved_from = self.line();
         let dir = self.download_dir();
         for f in files {
             let name = downloads::petscii_file_name(&f.name, f.kind);
@@ -243,9 +248,9 @@ impl App {
     /// Drive the transfer's retry timer and handle completion.
     pub(super) fn step_transfer(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.zmodem_upload_wanted) && self.transfer.is_none() {
-            // Mail replies waiting (MAIL-03) are offered before a file is
-            // asked for.
-            let waiting = self.mail_library().waiting();
+            // This board's mail replies (MAIL-03) are offered before a file
+            // is asked for.
+            let waiting = self.replies_to_offer();
             if waiting.is_empty() {
                 self.choose_send_file(ctx, Kind::ZmodemSend);
             } else {
@@ -327,13 +332,14 @@ impl App {
         {
             self.status = format!("{} received {} bytes", kind.protocol(), data.len());
             self.received = Some(data);
+            self.saved_from = self.line();
             if self.config.prompt_after_receive {
                 let ctx = self.ctx.clone();
                 self.choose_save_received(&ctx);
             }
         }
         if let Some((id, went)) = replies_sent {
-            self.replies_sent(&id, &went);
+            self.replies_sent(&id, &went, self.line());
         }
         if replies_skipped {
             self.status = "The board didn't take the reply packet (it skipped the file): \

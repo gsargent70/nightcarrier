@@ -432,7 +432,11 @@ asks.
    download folder by itself.
 2. For a minute the status bar offers **Read Mail in BOARD.QWK**. Click
    it, or open **Terminal → Offline Mail** (Alt+O) and choose **Open
-   Packet…** for a packet you already have.
+   Packet…** for a packet you already have. A packet also opens from your
+   file manager (**Open with NightCarrier**) or the command line
+   (`nightcarrier BOARD.QWK`). On Windows and the Mac, use the command
+   line or Open Packet…, unless you set `.qwk` files to open with
+   NightCarrier yourself.
 
 The mail window lists, at the left, **To You** (messages addressed to you,
 from every conference), each conference that has messages with how many
@@ -447,6 +451,23 @@ older mail is still there after the next download. **Delete Mail…**
 removes a board's mail from NightCarrier (the files in your download
 folder are yours to keep or delete). Mail is kept in `mail` in
 NightCarrier's data folder.
+
+### Which board it's from
+
+A packet you open just after downloading it belongs to the address-book
+entry you called. **In the address book**, at the top of the mail window,
+shows that entry; choose another there if it's wrong or says *Not known*
+(a packet opened from a file). **Call** calls the board.
+
+When a board asks for an upload, NightCarrier offers only the replies
+that belong to it. Replies whose board isn't known are offered on calls to
+boards that have no mail of their own, and once sent, they belong to the
+board that took them. A board you reach in several ways (Telnet and SSH,
+say) counts as one if the host is the same.
+
+To fetch new mail with less typing, add steps to the entry's auto-login
+that go on to the board's QWK download: **Call** then logs in and starts
+it.
 
 ### Replying
 

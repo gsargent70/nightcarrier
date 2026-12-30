@@ -7,7 +7,7 @@
 //! for a ZMODEM upload ([`App::rep_offer_window`]).
 
 use super::*;
-use crate::mail::{Board, BoardName, Library};
+use crate::mail::{Board, BoardName, Library, Line};
 use nightcarrier_qwk::{Reply, SHORT_FIELD};
 
 /// The longest name or subject on a board that takes long ones.
@@ -102,6 +102,27 @@ enum Act {
     Upload(Kind),
     SaveRep,
     MarkSent,
+    /// Where the board shown is called.
+    Line(Option<Line>),
+    Call(Box<Entry>),
+}
+
+/// The address-book entry that calls the board with these `lines`: one of
+/// the same name, where several have the address.
+fn entry_for<'a>(book: &'a [Entry], lines: &[Line]) -> Option<&'a Entry> {
+    lines.iter().find_map(|l| {
+        let mut same = book.iter().filter(|e| line_of(e).at == l.at);
+        let first = same.next()?;
+        Some(if first.name == l.name {
+            first
+        } else {
+            same.find(|e| e.name == l.name).unwrap_or(first)
+        })
+    })
+}
+
+fn line_of(e: &Entry) -> Line {
+    Line::new(&e.name, &e.address, e.port)
 }
 
 impl Mail {
@@ -382,6 +403,7 @@ impl Mail {
 
     /// Keep what's being written, to send. `Err` says what it lacks.
     fn keep_draft(&mut self) -> Result<usize, String> {
+        let shown = self.reply_shown().cloned();
         let (Some(draft), Some(board)) = (&self.draft, &mut self.board) else {
             return Err("there's nothing being written".into());
         };
@@ -389,10 +411,24 @@ impl Mail {
         if r.to.trim().is_empty() || r.subject.trim().is_empty() || r.body.trim().is_empty() {
             return Err("A message needs someone to go to, a subject and some text.".into());
         }
-        board.keep_reply(draft.at, r.clone())?;
+        let (at, reply) = (draft.at, r.clone());
+        board.keep_reply(at, reply.clone())?;
         self.draft = None;
-        if self.view == View::Waiting {
+        if self.own() {
+            // The lists may hold what another copy of the program added:
+            // stay on the same message.
+            let shown = match at {
+                Some(_) => Some(reply),
+                None => shown,
+            };
             self.fill();
+            self.selected = self.board.as_ref().and_then(|b| {
+                let list = match self.view {
+                    View::Sent => b.sent(),
+                    _ => b.replies(),
+                };
+                list.iter().position(|r| Some(r) == shown.as_ref())
+            });
         }
         Ok(self.board.as_ref().map_or(0, |b| b.replies().len()))
     }
@@ -449,6 +485,11 @@ impl App {
             .to_string_lossy()
             .into_owned();
         let lib = self.mail_library();
+        // One just downloaded is mail from the board it came from.
+        let from = match &self.saved_from {
+            Some(line) if self.saved_files.iter().any(|p| p == path) => Some(line.clone()),
+            _ => None,
+        };
         let got = std::fs::read(path)
             .map_err(|e| e.to_string())
             .and_then(|data| lib.import(&data, &name, unix_now()));
@@ -460,6 +501,11 @@ impl App {
                     (false, 1) => format!("1 new message from {}", got.name),
                     (false, n) => format!("{n} new messages from {}", got.name),
                 };
+                if let Some(from) = from
+                    && let Err(why) = lib.called_at(&got.id, &from)
+                {
+                    self.status = why;
+                }
                 mail.boards = lib.boards();
                 if mail.board.as_ref().is_some_and(|b| b.id == got.id) {
                     mail.reload(&lib);
@@ -532,10 +578,7 @@ impl App {
         if self.transfer.is_some() || !self.open_with.offering() {
             return;
         }
-        let packet = self
-            .saved_files
-            .iter()
-            .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("qwk")));
+        let packet = self.saved_files.iter().find(|p| crate::mail::is_packet(p));
         let Some(packet) = packet.cloned() else {
             return;
         };
@@ -553,6 +596,22 @@ impl App {
             self.open_packet(&packet);
         }
         ui.separator();
+    }
+
+    /// The board on the line, as mail remembers it (MAIL-04).
+    pub(super) fn line(&self) -> Option<Line> {
+        let s = self.session.as_ref()?;
+        Some(Line::new(&s.name, &s.address, s.port))
+    }
+
+    /// The boards whose waiting replies may go on this call.
+    pub(super) fn replies_to_offer(&self) -> Vec<crate::mail::Waiting> {
+        let Some(call) = self.line() else {
+            return Vec::new();
+        };
+        let known = |l: &Line| entry_for(&self.config.address_book, std::slice::from_ref(l));
+        self.mail_library()
+            .waiting_for(&call, |l| known(l).is_some())
     }
 
     /// Write what the open window has changed, so the mail on disk is
@@ -589,13 +648,21 @@ impl App {
         }
     }
 
-    /// The reply packet for the board `id` reached it.
-    pub(super) fn replies_sent(&mut self, id: &str, went: &[Reply]) {
+    /// The reply packet for the board `id` reached it, on this call when
+    /// `line` is given.
+    pub(super) fn replies_sent(&mut self, id: &str, went: &[Reply], line: Option<Line>) {
         self.flush_mail();
         let lib = self.mail_library();
         let sent = lib.load(id).and_then(|mut board| {
             let name = board.packet.bbs.name.clone();
-            Ok((board.mark_sent(went)?, name))
+            let sent = board.mark_sent(went)?;
+            // Now it's known where this mail belongs, if it wasn't.
+            if let Some(line) = &line
+                && entry_for(&self.config.address_book, &board.lines).is_none()
+            {
+                lib.called_at(id, line)?;
+            }
+            Ok((sent, name))
         });
         self.status = match sent {
             Ok((n, name)) => format!("{} sent to {name}.", replies(n)),
@@ -654,7 +721,7 @@ impl App {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.label("The board is ready to receive a file.");
-                for (board, n) in waiting {
+                for crate::mail::Waiting { board, replies: n } in waiting {
                     let label = format!("Send {} to {}", replies(*n), board.name);
                     if ui
                         .button(label)
@@ -720,6 +787,8 @@ impl App {
                 Vec::new()
             },
             reveal: std::mem::take(&mut mail.reveal),
+            book: &self.config.address_book,
+            can_call: self.session.is_none() && self.dialog.is_none(),
         };
         let mut draft = mail.draft.take();
         ctx.show_viewport_immediate(
@@ -792,8 +861,21 @@ impl App {
                         .map(|b| (b.id.clone(), b.replies().to_vec()));
                     self.windows.mail = Some(mail);
                     if let Some((id, went)) = all {
-                        self.replies_sent(&id, &went);
+                        self.replies_sent(&id, &went, None);
                     }
+                    return;
+                }
+                Act::Line(line) => {
+                    if let Some(board) = &mut mail.board {
+                        match lib.choose_line(&board.id, line.as_ref()) {
+                            Ok(()) => board.lines = line.into_iter().collect(),
+                            Err(why) => mail.error = Some(why),
+                        }
+                    }
+                }
+                Act::Call(entry) => {
+                    self.windows.mail = Some(mail);
+                    self.connect(ctx, *entry);
                     return;
                 }
                 Act::View(view) => mail.show(view),
@@ -878,7 +960,11 @@ impl App {
 }
 
 /// What the window needs to know of the rest of the program.
-struct Around {
+struct Around<'a> {
+    /// The address book, to say which entry calls the board shown.
+    book: &'a [Entry],
+    /// No call is up, so one can be made.
+    can_call: bool,
     /// No file dialog is open.
     can_open: bool,
     /// The protocols replies can be uploaded with now.
@@ -892,7 +978,7 @@ fn mail_body(
     ui: &mut egui::Ui,
     mail: &Mail,
     draft: &mut Option<Draft>,
-    around: &Around,
+    around: &Around<'_>,
     acts: &mut Vec<Act>,
 ) {
     let waiting = mail.board.as_ref().map_or(0, |b| b.replies().len());
@@ -967,6 +1053,9 @@ fn mail_body(
                 }
             }
         });
+        if let Some(board) = &mail.board {
+            ui.horizontal_wrapped(|ui| line_row(ui, board, around, acts));
+        }
         if let Some(why) = &mail.error {
             ui.colored_label(ui.visuals().warn_fg_color, why);
         }
@@ -1240,6 +1329,53 @@ fn mail_body(
         );
         text_pane(ui, &m.body);
     });
+}
+
+/// Which address-book entry calls the board, and Call (MAIL-04).
+fn line_row(ui: &mut egui::Ui, board: &Board, around: &Around<'_>, acts: &mut Vec<Act>) {
+    let entry = entry_for(around.book, &board.lines);
+    ui.label("In the address book");
+    let shown = match (entry, board.lines.first()) {
+        (Some(e), _) => e.name.clone(),
+        (None, Some(l)) => format!("{} (no entry)", l.at),
+        (None, None) => "Not known".into(),
+    };
+    let combo = egui::ComboBox::from_id_salt("mail-line")
+        .width(220.0)
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            if ui
+                .selectable_label(board.lines.is_empty(), "Not known")
+                .clicked()
+            {
+                acts.push(Act::Line(None));
+            }
+            for (i, e) in around.book.iter().enumerate() {
+                let current = entry.is_some_and(|c| std::ptr::eq(c, e));
+                let row = ui.push_id(i, |ui| ui.selectable_label(current, &e.name));
+                if row.inner.on_hover_text(e.target()).clicked() {
+                    acts.push(Act::Line(Some(line_of(e))));
+                }
+            }
+        });
+    crate::theme::named(combo.response, "Address-book entry").on_hover_text(
+        "The board this mail comes from. Its replies are offered on calls there, and not on \
+         calls to other boards",
+    );
+    let can = entry.is_some() && around.can_call;
+    if ui
+        .add_enabled(can, egui::Button::new("Call"))
+        .on_hover_text("Call the board, to send your replies and fetch new mail")
+        .on_disabled_hover_text(if entry.is_some() {
+            "Hang up first"
+        } else {
+            "Choose the board's address-book entry first"
+        })
+        .clicked()
+        && let Some(e) = entry
+    {
+        acts.push(Act::Call(Box::new(e.clone())));
+    }
 }
 
 /// The form a reply or new message is written in.

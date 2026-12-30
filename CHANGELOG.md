@@ -16,6 +16,15 @@ All notable changes to NightCarrier. Versions follow
   capitals, or as real lower case if the entry's character set says so.
   New address books start with COCONet, a board that lays itself out for
   this screen; to add it yourself: `coconet.ddns.net`, port 6809, Telnet.
+- **Offline mail knows its board:** a packet you download belongs to the
+  address-book entry you called, so when a board asks for an upload you're
+  offered only the replies meant for it. The mail window shows the entry,
+  lets you choose another, and **Call** calls it. Mail you already have
+  finds its board the first time you send replies.
+- **Open `.qwk` files directly:** double-click a mail packet in your file
+  manager, or `nightcarrier BOARD.QWK`.
+- **Fixed:** with NightCarrier open twice, one copy could lose replies
+  written in the other.
 
 ## 1.6.0 — 2026-12-29
 

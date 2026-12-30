@@ -48,13 +48,11 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-71 | Offline mail: packets packed with ARJ, LHA or another packer | From MAIL-01. ZIP only today, with a message that says to choose ZIP on the board; each packer is its own unpacking code |
 | IDEA-72 | Offline mail: search the messages, and show replies as threads | From MAIL-02. Today a conference is one list by date |
 | IDEA-73 | Offline mail: colours in messages (ANSI and Synchronet's Ctrl-A codes) drawn rather than left out | From MAIL-02. Could reuse the ANSI machine's renderer |
-| IDEA-74 | Offline mail: open a `.qwk` file given on the command line or by the file manager's Open With | From MAIL-02. Like art files (EDIT-11) |
 | IDEA-75 | Offline mail: choose which conferences a board packs, from the mail window (the mail door's ADD and DROP messages) | From MAIL-02. Done on the board itself today |
 | IDEA-76 | Offline mail: replies in UTF-8 on boards that say they take it, and the PC's time rather than UTC on replies | From MAIL-03. Today replies are in the PC character set with `?` for what it lacks; the program has no time-zone code yet |
 | IDEA-77 | Offline mail: a signature or tagline added to replies, and a spelling check | From MAIL-03 |
-| IDEA-78 | Offline mail: know which address-book board a packet belongs to, so only that board's replies are offered on its calls and new mail can be fetched by a macro | From MAIL-03. Today every board with waiting replies is listed in the upload offer |
 | IDEA-79 | A ZMODEM upload the board skips says so, where today the status bar says the file was sent | Found reviewing MAIL-03, which already says so for reply packets (`Transfer::skipped`) |
-| IDEA-80 | A mail run: one click (or a set time) calls a board, downloads its new QWK packet, uploads the waiting replies and hangs up | Asked for ideas 2026-12-26. Builds on auto-login macros and IDEA-78; each mail door's menu keys differ, so it's a recorded macro per board |
+| IDEA-80 | A mail run: one click (or a set time) calls a board, downloads its new QWK packet, uploads the waiting replies and hangs up | Asked for ideas 2026-12-26. Builds on auto-login macros and MAIL-04; each mail door's menu keys differ, so it's a recorded macro per board |
 | IDEA-81 | Blue Wave mail packets, the other common offline mail format | Asked for ideas 2026-12-26. Same window as QWK; a reader and a reply writer of its own |
 | IDEA-82 | Web addresses on the screen open in the browser on Ctrl+click | Asked for ideas 2026-12-26. Nothing opens without the click; shows the address first |
 | IDEA-83 | Mouse clicks sent to boards that ask for them (xterm mouse reporting), for the clickable menus of Synchronet and Mystic | Asked for ideas 2026-12-26. Must not get in the way of selecting text: only while the board has turned it on, Shift still selects |
@@ -330,6 +328,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Done v1.6.0 (#72) | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
 | MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Done v1.6.0 (#73) | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
 | MAIL-03 | Replies and new messages written off line (quoted, private, long subjects where the board takes them), kept under To Send until they reach the board; the reply packet offered when the board asks for a ZMODEM upload, or sent with any protocol, or saved as a file | M | Done v1.6.0 (#74) | Was IDEA-37, third part. Whole-app tests upload the packet to lrzsz and read it back by the published layout. Hand check 47 (a real board takes it) |
+| MAIL-04 | Mail belongs to its address-book board: a call offers only that board's replies, and the mail window shows the entry, can change it, and calls it | M | Done (unreleased, #82) | Was IDEA-78. Kept in each board's `state.json` by address, as call history is; learned from a download or the first replies sent. Mail from before is offered anywhere until its board is known. Auto-login steps can go on to the board's QWK download; the one-click mail run is IDEA-80 |
+| MAIL-05 | Open a `.qwk` file from the command line or the file manager's Open With | S | Done (unreleased, #82) | Was IDEA-74. Two copies of the program can now easily have one board's mail open, so saves change what's on disk rather than write back what was loaded (`Board::change`) |
 
 ---
 
@@ -376,12 +376,14 @@ items inside a wave can come in any order.
 6. **v1.7, more machines (planned for 2027-01-09):** MACH-24 (Minitel; was IDEA-43; done)
    and MACH-18 (Tandy Color Computer; done). MACH-16 (ZX Spectrum) and
    MACH-17 (TI-99/4A) are parked: their boards send ordinary ANSI or ASCII.
-7. **v1.8, offline mail, second pass (planned for 2027-01-16):** IDEA-78
-   (a packet belongs to its address-book board, so only that board's
-   replies are offered on its calls), IDEA-80 (a mail run: call, fetch
-   the packet, send the replies, hang up; after IDEA-78), IDEA-72
-   (search, and replies as threads), IDEA-74 (open a `.qwk` from the
-   command line or the file manager), IDEA-77 (a signature on replies).
+   Two pieces of offline mail were moved here from v1.8 on 2026-12-30:
+   MAIL-04 (was IDEA-78: a packet belongs to its address-book board; done)
+   and MAIL-05 (was IDEA-74: open a `.qwk` from the command line or the
+   file manager; done).
+7. **v1.8, offline mail, second pass (planned for 2027-01-16):** IDEA-80
+   (a mail run: call, fetch the packet, send the replies, hang up; builds
+   on MAIL-04), IDEA-72 (search, and replies as threads), IDEA-77 (a
+   signature on replies).
    Whatever hand checks 46 and 47 find on a real board comes first, as a
    v1.6.1 if it can't wait.
 8. **v1.9, downloads and transfers (planned for 2027-01-23):** IDEA-68

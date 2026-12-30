@@ -46,6 +46,9 @@ fn a_downloaded_packet_is_read_off_line() {
     assert_eq!(h.state().status, "5 new messages from Vertrauen");
     assert!(shows_containing(&h, "Offline Mail: Vertrauen"));
     assert!(h.query_by_label("Read Mail in VERT.QWK").is_none());
+    // It's that board's mail (MAIL-04).
+    let line = crate::mail::Line::new("Mail board", "127.0.0.1", board.port);
+    assert_eq!(shown_board(&h).lines, [line]);
     // The download itself stays where it was.
     assert!(s.dir.join("downloads/VERT.QWK").exists());
 
@@ -181,6 +184,19 @@ fn type_into(
 fn waiting(h: &egui_kittest::Harness<'static, crate::app::App>) -> Vec<nightcarrier_qwk::Reply> {
     let mail = h.state().windows.mail.as_ref().unwrap();
     mail.board.as_ref().unwrap().replies().to_vec()
+}
+
+fn shown_board<'h>(
+    h: &'h egui_kittest::Harness<'static, crate::app::App>,
+) -> &'h crate::mail::Board {
+    h.state()
+        .windows
+        .mail
+        .as_ref()
+        .unwrap()
+        .board
+        .as_ref()
+        .unwrap()
 }
 
 /// The board whose replies are on their way up.
@@ -484,4 +500,132 @@ fn the_reply_packet_is_offered_saved_or_marked_sent() {
     click(&mut h, "Keep to Send");
     assert!(shows(&h, "To Send  (1)") && shows(&h, "Sent  (1)"));
     assert_eq!(waiting(&h)[0].subject, "Half written");
+}
+
+/// Mail with a reply waiting, from the board `id`, taken in from a file.
+fn mail_from(h: &mut egui_kittest::Harness<'static, crate::app::App>, s: &Scratch, id: &str) {
+    let (mut bbs, conferences, messages) = sample();
+    bbs.id = id.into();
+    bbs.name = format!("Board {id}");
+    let file = s.dir.join(format!("{id}.QWK"));
+    std::fs::write(&file, qwk(&bbs, &conferences, &messages, Extras::None)).unwrap();
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    click(h, "Next Unread");
+    click(h, "Reply");
+    click(h, "Keep to Send");
+}
+
+/// Replies are offered to the board they're for (MAIL-04): learned when
+/// they're first sent, or chosen in the mail window, which can call it.
+#[test]
+fn replies_go_to_their_own_board() {
+    use nightcarrier_transfer::zmodem::{
+        Header, ZFIN, ZRINIT, ZRINIT_SIGNATURE, ZRPOS, hex_header,
+    };
+    let s = Scratch::new("mail-lines");
+    let one = FakeBoard::start(Behaviour::Answer(b"Board one.".to_vec()));
+    let two = FakeBoard::start(Behaviour::Answer(b"Board two.".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![
+        one.entry("Entry one", "ansi"),
+        two.entry("Entry two", "ansi"),
+    ];
+    // The two are on one computer here: each is its own address.
+    config.address_book[1].address = "localhost".into();
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    mail_from(&mut h, &s, "ONE");
+    mail_from(&mut h, &s, "TWO");
+
+    // Where they belong isn't known, so there's nothing to call, and both
+    // are offered.
+    let call = |h: &egui_kittest::Harness<'static, crate::app::App>| {
+        h.get_by_label("Call").accesskit_node().is_disabled()
+    };
+    assert!(shown_board(&h).lines.is_empty() && call(&h));
+    super::keys::call(&mut h, "Entry one", "Board one.");
+    one.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "the offer", |h| {
+        h.query_by_label("Send 1 reply to Board ONE").is_some()
+    });
+    assert!(shows(&h, "Send 1 reply to Board TWO"));
+
+    // The board takes ONE's: that's where ONE belongs from now on.
+    click(&mut h, "Send 1 reply to Board ONE");
+    one.send(&hex_header(Header::flags(ZRINIT, 0)));
+    one.send(&hex_header(Header::pos(ZRPOS, 0)));
+    one.send(&hex_header(Header::flags(ZRINIT, 0)));
+    one.send(&hex_header(Header::pos(ZFIN, 0)));
+    wait_for(&mut h, 10.0, "the upload to end", |h| {
+        h.state().transfer.is_none()
+    });
+    assert_eq!(h.state().status, "1 reply sent to Board ONE.");
+    // With nothing waiting for it, a file is asked for: TWO isn't offered.
+    let before = script::seen().len();
+    wait_for(&mut h, 10.0, "the end of the transfer's own bytes", |h| {
+        h.state()
+            .drain_until
+            .is_none_or(|t| std::time::Instant::now() > t)
+    });
+    one.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "the file dialog", |_| {
+        script::seen().len() == before + 1
+    });
+    assert!(h.state().windows.rep_offer.is_none());
+
+    // TWO's entry is chosen by hand, off line, and called from there.
+    h.state_mut().hang_up();
+    h.run_steps(3);
+    assert_eq!(shown_board(&h).id, "TWO");
+    h.get_by_role_and_label(
+        eframe::egui::accesskit::Role::ComboBox,
+        "Address-book entry",
+    )
+    .click();
+    h.run_steps(3);
+    click(&mut h, "Entry two");
+    assert_eq!(shown_board(&h).lines[0].name, "Entry two");
+    assert!(!call(&h));
+    click(&mut h, "Call");
+    wait_for(&mut h, 5.0, "board two", |h| {
+        super::support::screen_text(h.state()).contains("Board two.")
+    });
+    assert!(call(&h), "one call at a time");
+    two.send(ZRINIT_SIGNATURE);
+    wait_for(&mut h, 5.0, "TWO's offer", |h| {
+        h.query_by_label("Send 1 reply to Board TWO").is_some()
+    });
+    assert!(h.query_by_label("Send 1 reply to Board ONE").is_none());
+
+    // It's all there next time.
+    drop(h);
+    let mut h = app(&s.config_path());
+    super::support::press(&mut h, eframe::egui::Modifiers::ALT, eframe::egui::Key::O);
+    h.run_steps(3);
+    assert_eq!(shown_board(&h).lines[0].name, "Entry one");
+}
+
+/// A packet named on the command line, as a file manager's Open With does,
+/// opens in Offline Mail (MAIL-05); one that isn't there says so.
+#[test]
+fn a_packet_on_the_command_line_opens_in_offline_mail() {
+    let s = Scratch::new("mail-arg");
+    s.save(&s.config());
+    let file = s.dir.join("My mail.Qwk");
+    std::fs::write(&file, packet()).unwrap();
+    let h = super::support::app_given(&s.config_path(), file.to_str().unwrap());
+    assert_eq!(h.state().status, "5 new messages from Vertrauen");
+    assert!(shows_containing(&h, "Offline Mail: Vertrauen"));
+    assert!(h.state().replay.is_none() && h.state().session.is_none());
+    assert!(shown_board(&h).lines.is_empty(), "no board sent it here");
+    assert!(file.exists());
+    drop(h);
+    let gone = s.dir.join("GONE.QWK");
+    let h = super::support::app_given(&s.config_path(), gone.to_str().unwrap());
+    assert!(
+        h.state().status.starts_with("GONE.QWK: "),
+        "{}",
+        h.state().status
+    );
 }
