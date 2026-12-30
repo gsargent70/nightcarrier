@@ -134,7 +134,7 @@ around).
       Suite, Retour, Sommaire and Correction do what the page says, and
       your typing appears once. By hand because Claude goes no further
       than a board's greeting; the tests cover the codes and the keys, and
-      the greetings of four services were looked at. (MACH-24, v1.7)
+      the greetings of four services were looked at. (MACH-24, #80, v1.7)
 
 ### At this PC: boards where you have an account
 

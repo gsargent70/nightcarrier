@@ -156,7 +156,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-21 | ANSI music: the tunes some PC boards and doors send play in the background; stopped from the status bar, by hanging up, or turned off in Settings → Sound | M | Done v1.5.0 (#60) | Was IDEA-27. On after updating (decided 2026-12-19). All three of CTerm's codes; `CSI M` still deletes a line when no tune follows. At most five minutes wait to be played |
 | MACH-22 | Apple II: ProTERM Special Emulation (cursor positioning and repeats on top of MouseText) | M | Idea | Needs a description of the codes; none is published |
 | MACH-23 | Apple II: compare the profile with a real IIe in MAME, like the Atari and Commodore oracles | S | Idea | Needs the user's own Apple IIe ROMs |
-| MACH-24 | Minitel: French Télétel pages, 40×25, with mosaics, four sizes of text, zones, the named keys and the answers services ask for | M | Done (unreleased) | Was IDEA-43. From the published Minitel 1B specification; greeting pages of four live services drawn. Its WebSocket calls carry no Telnet. MiniPAVI is in new address books (`docs/minitel-spec.md`) |
+| MACH-24 | Minitel: French Télétel pages, 40×25, with mosaics, four sizes of text, zones, the named keys and the answers services ask for | M | Done (unreleased, #80) | Was IDEA-43. From the published Minitel 1B specification; greeting pages of four live services drawn. Its WebSocket calls carry no Telnet. MiniPAVI is in new address books (`docs/minitel-spec.md`) |
 
 ## 2. Connections (CONN)
 
