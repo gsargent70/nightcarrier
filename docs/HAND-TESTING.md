@@ -142,7 +142,7 @@ around).
       menus and messages: lines fit the 32 columns, Backspace rubs out, and
       you can tell which lower case you prefer. By hand because Claude goes
       no further than a board's login; the screen up to there was looked
-      at, and the characters and keys match a CoCo's ROMs. (MACH-18, v1.7)
+      at, and the characters and keys match a CoCo's ROMs. (MACH-18, #81, v1.7)
 
 ### At this PC: boards where you have an account
 
