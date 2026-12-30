@@ -3,6 +3,15 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Minitel:** a new machine for the French videotex services that are
+  running again. 40×25 pages with colours, mosaics, accents and text in
+  four sizes; the named keys (Envoi, Suite, Retour, Sommaire, Guide…) are
+  on Enter, Page Down, Page Up, Home, F1 and their neighbours. New address
+  books start with MiniPAVI, the way in to most of the services; to add it
+  yourself: `go.minipavi.fr`, port 516, raw. `wss://` services work too.
+
 ## 1.6.0 — 2026-12-29
 
 - **Fixed on Windows:** NightCarrier didn't start on a PC without

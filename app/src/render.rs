@@ -7,18 +7,31 @@ use nightcarrier_core::{
     Attrs, BitmapFont, Cell, CursorColour, CursorShape, DEFAULT_BG, Machine, Row, Screen,
 };
 
-/// Glyphs per atlas row.
-const ATLAS_COLS: usize = 32;
+/// The tallest texture every graphics driver takes.
+const MAX_SIDE: usize = 2048;
+
+/// Glyphs per atlas row: 32, or as many more as keep a big font's atlas
+/// (the Minitel's four sizes of text) within [`MAX_SIDE`].
+fn atlas_cols(font: &BitmapFont) -> usize {
+    let mut cols = 32;
+    while font.glyph_count().div_ceil(cols) * usize::from(font.height) > MAX_SIDE
+        && cols * 2 * usize::from(font.width) <= MAX_SIDE
+    {
+        cols *= 2;
+    }
+    cols
+}
 
 /// Build a white-on-transparent glyph atlas; drawing tints it per cell.
 pub fn font_texture(ctx: &egui::Context, name: &str, font: &BitmapFont) -> TextureHandle {
     let (gw, gh) = (font.width as usize, font.height as usize);
     let count = font.glyph_count();
-    let rows = count.div_ceil(ATLAS_COLS);
-    let (w, h) = (ATLAS_COLS * gw, rows * gh);
+    let cols = atlas_cols(font);
+    let rows = count.div_ceil(cols);
+    let (w, h) = (cols * gw, rows * gh);
     let mut rgba = vec![0u8; w * h * 4];
     for g in 0..count {
-        let (ox, oy) = ((g % ATLAS_COLS) * gw, (g / ATLAS_COLS) * gh);
+        let (ox, oy) = ((g % cols) * gw, (g / cols) * gh);
         for y in 0..gh {
             for x in 0..gw {
                 if font.pixel(g as u16, x as u8, y as u8) {
@@ -124,7 +137,8 @@ impl Renderer<'_> {
             font.height as f32 / th as f32,
         );
         let g = glyph as usize;
-        let min = pos2((g % ATLAS_COLS) as f32 * gw, (g / ATLAS_COLS) as f32 * gh);
+        let cols = atlas_cols(font);
+        let min = pos2((g % cols) as f32 * gw, (g / cols) as f32 * gh);
         Some(Rect::from_min_size(min, vec2(gw, gh)))
     }
 

@@ -141,6 +141,8 @@ pub fn bytes_for(machine: &mut dyn Machine, press: Press) -> Vec<u8> {
 /// cursor moves one place right); control codes give `None`.
 pub fn cell_for(machine: &mut dyn Machine, byte: u8) -> Option<Cell> {
     let mut screen = machine.new_screen(false);
+    // A machine's page may not start at the top (the Minitel's doesn't).
+    machine.feed(&[], &mut screen);
     let (row, col) = screen.cursor();
     let at = screen.top() + row;
     machine.feed(&[byte], &mut screen);

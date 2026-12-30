@@ -18,11 +18,11 @@ const MOSAIC_BASE: usize = ALPHA * 3;
 pub const GLYPHS: usize = MOSAIC_BASE + MOSAICS * 3 * 2;
 
 /// A 12×20 glyph, one `u16` per pixel row (bit 15 leftmost).
-type Bitmap = [u16; HEIGHT];
+pub type Bitmap = [u16; HEIGHT];
 
 /// The 6×10 source cell of `G0` glyph `i` as rows of 6 bits (bit 5 left);
 /// the top row and left column are blank, as on the chip.
-fn source(i: usize) -> [u8; 10] {
+pub fn source(i: usize) -> [u8; 10] {
     let mut rows = [0u8; 10];
     for (y, &bits) in G0[i].iter().enumerate() {
         rows[y + 1] = bits & 0x1F;
@@ -32,7 +32,7 @@ fn source(i: usize) -> [u8; 10] {
 
 /// Double every pixel, then fill the inside corners of diagonals: the
 /// SAA5050's character rounding.
-fn rounded(src: [u8; 10]) -> Bitmap {
+pub fn rounded(src: [u8; 10]) -> Bitmap {
     let px = |y: usize, x: usize| y < 10 && x < 6 && src[y] & (0x20 >> x) != 0;
     let mut out = [0u16; HEIGHT];
     let mut set = |y: usize, x: usize| out[y] |= 0x8000 >> x;
@@ -64,7 +64,7 @@ fn rounded(src: [u8; 10]) -> Bitmap {
 /// Mosaic `m` (6 bits: top-left, top-right, middle-left, middle-right,
 /// bottom-left, bottom-right) as 2×3 blocks of 6×6, 6×8 and 6×6 pixels.
 /// Separated blocks lose their left two columns and bottom two rows.
-fn mosaic(m: usize, separated: bool) -> Bitmap {
+pub fn mosaic(m: usize, separated: bool) -> Bitmap {
     let bands = [(0, 6), (6, 14), (14, 20)];
     let mut out = [0u16; HEIGHT];
     for (band, &(y0, y1)) in bands.iter().enumerate() {

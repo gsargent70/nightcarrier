@@ -6,7 +6,7 @@ For what each machine's screen does in detail, see the machine notes:
 [Commodore variants](commodore-variants.md), [Atari 8-bit](atari-atascii-spec.md),
 [Apple II](apple2-spec.md),
 [ANSI / PC](ansi-bbs-spec.md), [Amiga ANSI](amiga-ansi-spec.md),
-[Viewdata](viewdata-spec.md) and [ZMODEM](zmodem.md).
+[Viewdata](viewdata-spec.md), [Minitel](minitel-spec.md) and [ZMODEM](zmodem.md).
 
 ## Getting started
 
@@ -37,8 +37,8 @@ For what each machine's screen does in detail, see the machine notes:
   the version (on Windows, both show a message box).
 - Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
   80 columns), C128 (80 columns), Atari 8-bit, Atari ST, Apple II (40 or
-  80 columns), MSX (40 or 80 columns), CP/M, VT52, ANSI / PC, Amiga ANSI or
-  Viewdata. The menus, keys, colours and fonts follow the machine.
+  80 columns), MSX (40 or 80 columns), CP/M, VT52, ANSI / PC, Amiga ANSI,
+  Viewdata or Minitel. The menus, keys, colours and fonts follow the machine.
 - **Help → Keyboard** lists the current machine's keys, and **Help →
   Manual** opens this manual.
 
@@ -258,6 +258,36 @@ screen with the Amiga console's rules:
   **Characters** to **IBM PC (CP437)** in the address book.
 
 Details are in [docs/amiga-ansi-spec.md](amiga-ansi-spec.md).
+
+## Minitel
+
+The Minitel was France's videotex terminal, and services for it are running
+again. The screen is 40 columns by 25 rows, with its own font built
+in: there's nothing to choose in Settings.
+
+- **MiniPAVI**, in a new address book, is the way in to most of today's
+  services: type a service's code and press **Enter**, or press **F1** for
+  the list. To add it to an address book you already have: address
+  `go.minipavi.fr`, port 516, raw, machine **Minitel**.
+- A Minitel is worked by its named keys, and pages tell you which to press:
+
+| Page says | Press | What it does |
+|---|---|---|
+| Envoi | Enter or F8 | Send what you typed |
+| Suite / Retour | Page Down / Page Up, or F4 / F3 | Next / previous page or field |
+| Sommaire | Home or F2 | Contents |
+| Guide | F1 | Help |
+| Correction | Backspace or F7 | Rub out a character |
+| Annulation | Esc or F6 | Clear what you typed |
+| Répétition | F5 | Draw the page again |
+| Connexion/Fin | End or F9 | Leave the service |
+
+- Letters come out as capitals, as on a Minitel, until the service asks for
+  small ones.
+- The arrow keys work only in services that turn them on.
+- Services with a `wss://` address work too (see [WebSocket](#websocket)).
+- The screen shows the eight colours, which a real Minitel showed as greys.
+- File transfers aren't something Minitel services offer.
 
 ## File transfers
 
@@ -495,6 +525,9 @@ the URL itself (`wss://bbs.example.org:11235/`) wins over the Port box.
   fails with what the server answered (for example `HTTP 404`): check
   the path and port on the board's web page.
 
+With the **Minitel** machine there's no Telnet inside: those services send
+their pages as they are.
+
 ### SSH
 
 Many Synchronet, Mystic and ENiGMA boards also take SSH, usually on port 22
@@ -537,7 +570,7 @@ or a port the board lists. Choose **SSH**, or use
 
 **Terminal → Open art file…** shows a BBS art file at once, on the machine
 its extension names: `.seq` (C64 PETSCII), `.ans` / `.asc` / `.ice` /
-`.diz` / `.nfo` (ANSI), `.vdt` / `.vtx` (Viewdata) or `.ata` (Atari);
+`.diz` / `.nfo` (ANSI), `.vdt` / `.vtx` (Viewdata or Minitel, whichever the page is) or `.ata` (Atari);
 other files open on the current machine. You can also open one from your
 file manager (**Open with NightCarrier**) or the command line
 (`nightcarrier picture.ans`).
@@ -624,8 +657,8 @@ A new address book starts with a few boards to try, one or more for each
 of the machines most boards are for: Antidote, Boar's Head Tavern,
 RetroCampus and The Hidden (Commodore 64), Vertrauen (ANSI / PC),
 Atari BBS Gateway (Atari 8-bit), Digital Highway (Amiga ANSI),
-Captain's Quarters BBS (Apple II, 80 columns), DarkForce! BBS (Atari ST)
-and Telstar (Viewdata). Delete any you don't want; [Import BBS
+Captain's Quarters BBS (Apple II, 80 columns), DarkForce! BBS (Atari ST),
+Telstar (Viewdata) and MiniPAVI (Minitel). Delete any you don't want; [Import BBS
 list…](#importing-a-public-bbs-list) adds hundreds more.
 
 Terminal → Address Book… lists your BBSes:
@@ -859,7 +892,7 @@ Sound below. Choose **Off** to ignore the bell altogether.
 **Motion**: **Follow desktop** (the default) keeps things still when your
 desktop asks for reduced motion; **Reduce** always does, and **Full**
 never does. With reduced motion, flashing and blinking text (ANSI blink,
-Viewdata and Commodore flashing) stays lit, the cursor doesn't blink,
+Viewdata, Minitel and Commodore flashing) stays lit, the cursor doesn't blink,
 windows and menus don't animate, and the bell shows **🔔 Bell** in the
 status bar for two seconds instead of flashing the screen (in full
 screen, the status bar comes back while it shows). On Linux NightCarrier

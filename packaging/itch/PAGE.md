@@ -59,7 +59,7 @@ NightCarrier is a terminal for the bulletin board systems still running for clas
 - **MSX** (40 or 80 columns)
 - **CP/M** (ADM-3A / Kaypro) and **VT52**
 - **ANSI / PC** (CP437) and **Amiga ANSI**
-- **Viewdata / Videotex** (Prestel-style teletext pages)
+- **Viewdata / Videotex** (Prestel-style teletext pages) and **Minitel** (the French Télétel services)
 
 The Commodore and Atari 8-bit screens are checked against the real machines' ROMs running in emulators, and the ANSI screen against tmux.
 

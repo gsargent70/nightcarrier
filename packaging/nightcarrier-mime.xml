@@ -16,7 +16,7 @@
     <glob pattern="*.petscii"/>
   </mime-type>
   <mime-type type="application/x-viewdata">
-    <comment>Viewdata page</comment>
+    <comment>Viewdata or Minitel page</comment>
     <glob pattern="*.vdt"/>
     <glob pattern="*.vtx"/>
   </mime-type>

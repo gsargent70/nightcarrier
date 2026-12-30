@@ -108,7 +108,11 @@ impl Session {
     fn line_mode(&self) -> String {
         match &self.telnet {
             None if self.ssh => "ssh".into(),
-            None => "raw".into(),
+            None => match self.websocket {
+                Some(true) => "wss".into(),
+                Some(false) => "ws".into(),
+                None => "raw".into(),
+            },
             Some(t) => format!(
                 "telnet{}{}",
                 match (self.websocket, self.tls) {
@@ -693,14 +697,21 @@ impl App {
         self.status = format!("Connecting to {}… (Alt+H to cancel)", entry.target());
         self.watcher = Watcher::default();
         self.login = login::AutoLogin::for_entry(&entry, ctx);
-        let telnet = ((entry.telnet || entry.tls || entry.websocket().is_some()) && !entry.ssh)
-            .then(|| {
-                nightcarrier_telnet::Telnet::new(
-                    self.machine.telnet_terminal_type(),
-                    g.cols as u16,
-                    g.rows as u16,
-                )
-            });
+        // Boards' WebSockets carry Telnet; Minitel services' carry the page
+        // itself, and would show Telnet's questions as text.
+        let ws = entry.websocket().is_some();
+        let telnet = if ws && self.machine_id == "minitel" {
+            false
+        } else {
+            (entry.telnet || entry.tls || ws) && !entry.ssh
+        };
+        let telnet = telnet.then(|| {
+            nightcarrier_telnet::Telnet::new(
+                self.machine.telnet_terminal_type(),
+                g.cols as u16,
+                g.rows as u16,
+            )
+        });
         let websocket = entry.websocket().filter(|_| !entry.ssh).map(|ws| ws.secure);
         self.session = Some(Session {
             conn,

@@ -125,3 +125,30 @@ fn a_web_page_without_a_websocket_fails_with_a_reason() {
         &format!("ws://127.0.0.1:{port}/nothing")
     ));
 }
+
+/// A Minitel service: its WebSocket carries the page itself, so no Telnet
+/// questions go out. It asks who's calling and is answered; typing sends
+/// capitals and Enter sends Envoi.
+#[test]
+fn a_minitel_service_gets_no_telnet() {
+    let s = Scratch::new("ws-minitel");
+    let page = b"\x1b9{\x0c\x1fBAWELCOME T\x19BeL\x19BeTEL\x11";
+    let board = FakeBoard::start(Behaviour::Answer(page.to_vec()));
+    let ws = front(Answer::Binary, board.port);
+    let mut config = s.config();
+    let mut entry = ws_entry("Service", "ws://127.0.0.1/", ws.port);
+    entry.machine = "minitel".into();
+    config.address_book = vec![entry];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    open_and_connect(&mut h, "Service");
+    wait_welcome(&mut h);
+    assert!(screen_text(h.state()).contains("TéLéTEL"));
+    assert_eq!(line_mode(&h).as_deref(), Some("ws"));
+    type_key(&mut h, Key::Q, "q");
+    h.key_press(Key::Enter);
+    wait_for(&mut h, 3.0, "Envoi at the service", |_| {
+        board.received().ends_with(&[0x13, 0x41])
+    });
+    assert_eq!(board.received(), b"\x01Cu<\x04Q\x13A");
+}

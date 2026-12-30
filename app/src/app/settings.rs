@@ -449,7 +449,7 @@ impl App {
         let mut pick = None;
         if let Some(name) = machines::builtin_only(id) {
             ui.label("Font");
-            ui.weak(format!("Viewdata uses its {name}"));
+            ui.weak(format!("{} uses its {name}", machines::display_name(id)));
             ui.end_row();
             return None;
         }

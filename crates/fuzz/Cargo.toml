@@ -15,6 +15,7 @@ nightcarrier-atari.workspace = true
 nightcarrier-apple2.workspace = true
 nightcarrier-vt52.workspace = true
 nightcarrier-viewdata.workspace = true
+nightcarrier-minitel.workspace = true
 nightcarrier-ansi.workspace = true
 nightcarrier-transfer.workspace = true
 nightcarrier-book.workspace = true

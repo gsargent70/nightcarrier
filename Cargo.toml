@@ -7,6 +7,7 @@ members = [
     "crates/apple2",
     "crates/vt52",
     "crates/viewdata",
+    "crates/minitel",
     "crates/ansi",
     "crates/transfer",
     "crates/qwk",
@@ -32,6 +33,7 @@ nightcarrier-atari = { path = "crates/atari" }
 nightcarrier-apple2 = { path = "crates/apple2" }
 nightcarrier-vt52 = { path = "crates/vt52" }
 nightcarrier-viewdata = { path = "crates/viewdata" }
+nightcarrier-minitel = { path = "crates/minitel" }
 nightcarrier-ansi = { path = "crates/ansi" }
 nightcarrier-transfer = { path = "crates/transfer" }
 nightcarrier-qwk = { path = "crates/qwk" }

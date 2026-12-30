@@ -1043,8 +1043,8 @@ fn sauce(title: &str, author: &str, group: &str) -> Vec<u8> {
     r
 }
 
-/// Terminal → Open art file…: an `.ans` with SAUCE, a C64 `.seq` and a
-/// Viewdata `.vdt` each show on the right machine; the Art window shows
+/// Terminal → Open art file…: an `.ans` with SAUCE, a C64 `.seq`, a
+/// Viewdata `.vdt` and a Minitel one each show on the right machine; the Art window shows
 /// the SAUCE details.
 #[test]
 fn art_files_open_on_the_right_machine() {
@@ -1058,12 +1058,15 @@ fn art_files_open_on_the_right_machine() {
     std::fs::write(&seq, b"\x93\x05PETSCII ART\r").unwrap();
     let vdt = s.dir.join("page.vdt");
     std::fs::write(&vdt, b"\x0cVIEWDATA PAGE\r\n").unwrap();
+    let minitel = s.dir.join("service.vdt");
+    std::fs::write(&minitel, b"\x0c\x1fCAPAGE T\x19BeL\x19BeTEL").unwrap();
     s.save(&s.config());
     let mut h = app(&s.config_path());
     for (path, machine, text) in [
         (&ans, "ansi", "NIGHT ART"),
         (&seq, "c64", "petscii art"),
         (&vdt, "viewdata", "VIEWDATA PAGE"),
+        (&minitel, "minitel", "PAGE TéLéTEL"),
     ] {
         script::answer(vec![path.clone()]);
         click(&mut h, "Terminal");

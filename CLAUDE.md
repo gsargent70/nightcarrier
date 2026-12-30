@@ -175,6 +175,12 @@ first machine profile. Private notes that must stay out of the repo are in
 - `crates/viewdata`: Viewdata / Videotex (teletext pages, mosaics, double
   height); the SAA5050 font is built in from Bedstead (CC0) via
   `tools/viewdata-font/extract_bedstead.py` (`docs/viewdata-spec.md`).
+- `crates/minitel`: Minitel (`docs/minitel-spec.md`). `page.rs` keeps what
+  was written and works zones (background, underline, conceal) out at every
+  draw; `protocol.rs` answers the service's commands; the font reuses
+  Viewdata's letters and mosaics. Its WebSocket calls carry no Telnet
+  (`App::connect`), and `.vdt` files are told from Viewdata's by
+  `looks_like`.
 - `crates/book`: `.ccgbbs`-compatible address book and config (serde);
   `lists.rs` reads `syncterm.lst`, `guide.rs` the Telnet BBS Guide's
   `full_*.txt` (machine guesses from each board's software, BOOK-16;

@@ -128,6 +128,14 @@ around).
       the board's screens and a download work as over Telnet. Tests use
       in-process WebSocket and TLS fronts. (CONN-13, #44, v1.4.0)
 
+- [ ] **48.** Call **MiniPAVI** with the **Minitel** machine (a new address
+      book has it; otherwise `go.minipavi.fr`, port 516, raw), press F1
+      for the list of services and use two or three: pages look right,
+      Suite, Retour, Sommaire and Correction do what the page says, and
+      your typing appears once. By hand because Claude goes no further
+      than a board's greeting; the tests cover the codes and the keys, and
+      the greetings of four services were looked at. (MACH-24, v1.7)
+
 ### At this PC: boards where you have an account
 
 You need: your logins for an SSH board and a C64 board with Multi-Punter.

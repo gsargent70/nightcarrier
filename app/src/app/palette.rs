@@ -228,6 +228,7 @@ mod tests {
             ("atari", &[0x9B, 0x7D][..]),
             ("ansi", &[0x0D, 0x0A, 0x1B, 0x08][..]),
             ("viewdata", &[0x0D, 0x0C][..]),
+            ("minitel", &[0x0D, 0x0E, 0x12, 0x19][..]),
         ] {
             let entries = palette_of(id);
             for &b in codes {
@@ -261,8 +262,10 @@ mod tests {
                 }
                 let mut m = machines::new_machine(id);
                 let mut screen = m.new_screen(false);
+                m.feed(&[], &mut screen);
+                let at = screen.cursor().0;
                 m.feed(&[e.byte], &mut screen);
-                let row = screen.row(screen.top()).expect("a row");
+                let row = screen.row(at).expect("a row");
                 assert_eq!(row.cells.first(), Some(&e.cell), "{id}: ${:02X}", e.byte);
             }
         }

@@ -482,6 +482,8 @@ pub fn default_book() -> Vec<Entry> {
         ),
         // The Prestel-style Viewdata service.
         board("Telstar", "glasstty.com", 6502, "viewdata", false, 7, 0),
+        // The way in to most of today's Minitel services.
+        board("MiniPAVI", "go.minipavi.fr", 516, "minitel", false, 7, 0),
     ]
 }
 
@@ -967,15 +969,24 @@ impl Config {
         self.builtin_fonts.insert(font_key(id).to_string());
     }
 
-    /// Display scale for machine `id`. 80-column machines and Viewdata
-    /// (whose font is already 12×20) default to 1×, other 40-column ones
+    /// Display scale for machine `id`. 80-column machines, Viewdata and
+    /// the Minitel (whose fonts are already 12×20) default to 1×, other 40-column ones
     /// to the general `scale`.
     pub fn scale_for(&self, id: &str) -> u8 {
-        // 80-column machines with tall cells, and Viewdata's 12 × 20 cells,
+        // 80-column machines with tall cells, and Viewdata's and the
+        // Minitel's 12 × 20 cells,
         // start at 1×.
         let fallback = if matches!(
             id,
-            "ansi" | "amiga" | "viewdata" | "c128" | "vt52" | "cpm" | "atarist" | "msx-80"
+            "ansi"
+                | "amiga"
+                | "viewdata"
+                | "minitel"
+                | "c128"
+                | "vt52"
+                | "cpm"
+                | "atarist"
+                | "msx-80"
         ) {
             1
         } else {

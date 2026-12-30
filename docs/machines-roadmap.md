@@ -121,14 +121,32 @@ Done in MACH-15 (`docs/vt52-spec.md`).
 - **Boards today:** about 1 in the list (Sotano MSX BBS). More exist in
   Brazil and Europe.
 
+## Minitel (French Télétel)
+
+Done in MACH-24 (`docs/minitel-spec.md`).
+
+- **Callers saw:** 40 × 25 videotex pages with mosaics, four sizes of text
+  and eight colours (greys on the usual terminal), worked with named keys.
+- **Services today:** MiniPAVI is a gateway to many; RetroCampus,
+  Passerelle Labbej and 3617 PAVI answered on 2026-12-30 too, on WebSocket
+  addresses or plain ports. All send real Télétel pages.
+
 ## ZX Spectrum
 
-- **Callers saw:** 32-column screens, or 42/64-column software fonts, with
-  the Spectrum's 8 colours plus BRIGHT. Many Spectrum boards today serve
-  ANSI to emulators instead.
-- **Boards today:** about 5 Spectrum-themed boards (Spectrum Next BBS,
-  Spectrum Syntax, Sinclair Retro BBS, …). The first job is to check what
-  they actually send.
+**Parked (2026-12-30, MACH-16):** none of the three boards that
+answered sends anything made for a Spectrum.
+
+- **What the boards send:** their greetings were recorded on 2026-12-30,
+  calling once as an ANSI terminal and once as a 32-column "ZX-SPECTRUM".
+  Both answers were the same on each board.
+  - Sinclair Retro BBS (Mystic): 80-column ANSI in CP437.
+  - Spectrum Next BBS (Mystic): offers only ASCII or ANSI.
+  - Spectrum Syntax (Synchronet): Synchronet's usual login.
+- **Terminals:** the Spectrum Next's NextTerm has ANSI, ATASCII and PETSCII,
+  and nothing of the Spectrum's own.
+- So there are no Spectrum colour or cursor codes to follow, and the
+  **ANSI / PC** profile is the one to call these boards with.
+- **Unpark it if** a board turns up that sends Spectrum codes.
 
 ## Others
 

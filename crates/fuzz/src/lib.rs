@@ -65,6 +65,7 @@ pub const TARGETS: &[&str] = &[
     "amiga",
     "amiga-pc",
     "viewdata",
+    "minitel",
     "telnet",
     "xmodem-rx",
     "xmodem-tx",
@@ -176,6 +177,39 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
                 d.push(vec![0x1B, a]);
                 d.push(vec![a + 0x40]);
             }
+        }
+        "minitel" => {
+            for c in 0..0x20u8 {
+                d.push(vec![c]);
+            }
+            for a in 0x40..=0x5Fu8 {
+                d.push(vec![0x1B, a]);
+                d.push(vec![0x1F, a, 0x40 + (a & 0x1F) * 2]);
+                d.push(vec![0x12, a]);
+                d.push(vec![0x19, a, b'e']);
+            }
+            for l in b'@'..=b'P' {
+                d.push(vec![0x1B, b'[', b'3', l]);
+            }
+            let more: &[&[u8]] = &[
+                b"\x1f\x57\x67",
+                b"\x1f\x58\x68",
+                b"\x1b[4h",
+                b"\x1b[24;40H",
+                b"\x1b[99999999999P",
+                b"\x1b:iC",
+                b"\x1b:iE",
+                b"\x1b;aXQ",
+                b"\x1b;iYA",
+                b"\x1b9{",
+                b"\x1b9\x7f",
+                b"\x1b:f\x05",
+                b"\x1b%",
+                b"\x1b%@",
+                b"\x1b# _",
+                b"\x1ba",
+            ];
+            d.extend(more.iter().map(|t| t.to_vec()));
         }
         "telnet" => add(&[
             b"\xff",
@@ -335,6 +369,7 @@ fn new_machine(target: &str) -> Box<dyn Machine> {
             Box::new(m)
         }
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
+        "minitel" => Box::new(nightcarrier_minitel::Minitel::new()),
         "vt52" => Box::new(nightcarrier_vt52::Vt52::new()),
         "cpm" => Box::new(nightcarrier_vt52::Vt52::cpm()),
         "atarist" => Box::new(nightcarrier_vt52::Vt52::atari_st()),

@@ -195,7 +195,7 @@ impl App {
         let art = art.to_vec();
         self.disconnect("");
         self.replay = None;
-        if let Some(m) = crate::art::machine_for(path) {
+        if let Some(m) = crate::art::machine_for_file(path, &data) {
             self.switch_machine(m);
         }
         // Art is drawn at the machine's own size, not the last call's.

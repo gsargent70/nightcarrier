@@ -34,7 +34,6 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 |---|---|---|
 | IDEA-32 | True CRT screen curvature (barrel distortion) | From TERM-18 (#25). Needs a post-process shader through eframe's paint callbacks, for both the OpenGL (Linux) and wgpu (Windows) back ends |
 | IDEA-31 | Drag-and-drop uploads under Wayland | From XFER-12 (#16). winit 0.30 only delivers dropped files on Windows, X11 and macOS; revisit when eframe moves to a winit that has Wayland drops |
-| IDEA-43 | Minitel profile (French Videotex, 40×25) | Minitel services are running again over Telnet and WebSocket; close to Viewdata, but different codes |
 | IDEA-49 | Export a session log or art file as an animated GIF, APNG or video, played at modem speed | For sharing BBS screens; uses EDIT-10's renderer and TERM-17's pacing |
 | IDEA-55 | Import the Commodore BBS Outpost list | A C64 list with PETSCII boards SyncTERM's list misses. **Checked 2026-12-13:** it's now a web app at commodorebbs.com with no download file (the page loads the list from the site's own server), and its terms (section 5) forbid copying or distributing its content without written consent. Waiting (decided 2026-12-13): picked up only if the site offers an export or gives consent; meanwhile BOOK-16 finds about 85 C64 boards in the Telnet BBS Guide |
 | IDEA-57 | Translations of the interface | Menus and windows only; the screens are the boards' own |
@@ -121,6 +120,9 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-143 | Address book sorted your way: by name, last call, most calls or date added, with saved orders | SyncTERM's manual read in full 2026-12-26. Goes with IDEA-88 |
 | IDEA-144 | Themes for NightCarrier's own windows: your colours, saved and shared as files | SyncTERM's manual read in full 2026-12-26. Beside Dark, Light and System |
 | IDEA-145 | Run a door game's own DOS client beside the call (through DOSBox), for boards whose games need one | SyncTERM's manual read in full 2026-12-26. Large and rare; needs the game's client files and a DOSBox on the PC |
+| IDEA-146 | Minitel: the Minitel 1B's 80-column mode | From MACH-24. No service met so far uses it |
+| IDEA-147 | Minitel: a grey screen, as most Minitels had, as a choice beside the colours | From MACH-24. The greys are documented |
+| IDEA-148 | **Bug:** Viewdata's block cursor doesn't show on a cell that has something in it, a space included | From MACH-24, found by reading the code: the font has no inverted characters, so the cell is drawn as it was. Minitel's font has them |
 
 ---
 
@@ -146,7 +148,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-13 | Atari ST: VT52 with the ST character set from a TOS ROM | M | Done v1.0.3 (#21) | About 5 boards. TOS's VT52 codes (colours, reverse, insert / delete line, erasing, wrap); font from a TOS / EmuTOS ROM by its GEM header, or built in (Hebrew and a few symbols are boxes). Not compared with Hatari: no ROM here |
 | MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Done v1.0.3 (#20) | About 5 boards. The ADM-3A codes plus the Kaypro's (insert / delete line, erase, attributes); CP/M boards that use VT52 take the VT52 profile |
 | MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Done v1.0.3 (#22) | 40 and 80 columns; the BIOS's CHPUT codes, `$01` graphics, international set only; font from the BIOS's `CGTABL` or a 2 KiB file, else built in (10 rare characters boxed). Not compared with openMSX: no ROM here |
-| MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | First check what Spectrum boards actually send |
+| MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | **Parked by the user 2026-12-30.** Checked first, as planned: the three Spectrum boards that answered send ordinary ANSI or ASCII, the same to a caller that says it's a Spectrum, and no Spectrum terminal codes were found. ANSI / PC suits them. Findings in `docs/machines-roadmap.md`; picked up if a board turns up that sends Spectrum codes |
 | MACH-17 | TI-99/4A | S | Idea | Mostly ASCII |
 | MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
 | MACH-19 | RIPscrip: vector graphics on top of ANSI | L | Idea | About 1 board |
@@ -154,6 +156,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-21 | ANSI music: the tunes some PC boards and doors send play in the background; stopped from the status bar, by hanging up, or turned off in Settings → Sound | M | Done v1.5.0 (#60) | Was IDEA-27. On after updating (decided 2026-12-19). All three of CTerm's codes; `CSI M` still deletes a line when no tune follows. At most five minutes wait to be played |
 | MACH-22 | Apple II: ProTERM Special Emulation (cursor positioning and repeats on top of MouseText) | M | Idea | Needs a description of the codes; none is published |
 | MACH-23 | Apple II: compare the profile with a real IIe in MAME, like the Atari and Commodore oracles | S | Idea | Needs the user's own Apple IIe ROMs |
+| MACH-24 | Minitel: French Télétel pages, 40×25, with mosaics, four sizes of text, zones, the named keys and the answers services ask for | M | Done (unreleased) | Was IDEA-43. From the published Minitel 1B specification; greeting pages of four live services drawn. Its WebSocket calls carry no Telnet. MiniPAVI is in new address books (`docs/minitel-spec.md`) |
 
 ## 2. Connections (CONN)
 
@@ -370,9 +373,9 @@ items inside a wave can come in any order.
 5. **v1.6.0, more transfers and offline mail, released 2026-12-29** (planned for 2027-01-02; brought forward because no earlier Windows zip starts on a PC without the Visual C++ runtime, SET-22): XFER-13 (was IDEA-48:
    open a download in VICE, atari800 or Sector64; done) and XFER-14 (was
    IDEA-36: Kermit; done), then MAIL-01 to MAIL-03 (was IDEA-37: QWK mail reader and replies).
-6. **v1.7, more machines (planned for 2027-01-09):** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
-   MACH-18 (TRS-80 / CoCo), IDEA-43 (Minitel). Each starts by recording
-   what its boards really send.
+6. **v1.7, more machines (planned for 2027-01-09):** MACH-24 (Minitel; was IDEA-43; done), MACH-17 (TI-99/4A),
+   MACH-18 (TRS-80 / CoCo). Each starts by recording what its boards really
+   send. MACH-16 (ZX Spectrum) is parked: its boards send ordinary ANSI.
 7. **v1.8, offline mail, second pass (planned for 2027-01-16):** IDEA-78
    (a packet belongs to its address-book board, so only that board's
    replies are offered on its calls), IDEA-80 (a mail run: call, fetch

@@ -201,7 +201,7 @@ fn the_settings_file_notice_fits() {
         }
         std::fs::write(s.config_path(), v.to_string()).unwrap();
         let h = app_sized(&s.config_path(), egui::vec2(800.0, 600.0));
-        assert!(h.query_by_label("… and 2 more").is_some());
+        assert!(h.query_by_label("… and 3 more").is_some());
         let found = window_problems(&h, "Settings file");
         assert!(found.is_empty(), "text size {size}: {}", found.join("\n"));
         for label in ["Close", "Open Folder"] {

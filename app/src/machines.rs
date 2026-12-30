@@ -26,6 +26,7 @@ pub const AVAILABLE: &[(&str, &str)] = &[
     ("msx-80", "MSX (80 columns)"),
     ("amiga", "Amiga ANSI"),
     ("viewdata", "Viewdata"),
+    ("minitel", "Minitel"),
 ];
 
 /// The profile id actually used for `id` (unknown ids fall back to the C64).
@@ -52,7 +53,7 @@ pub fn default_colours(id: &str) -> (u8, u8) {
         "vt52" | "cpm" | "atarist" => (nightcarrier_vt52::default_fg(vt52_flavour(id)), 0),
         "msx" | "msx-80" => nightcarrier_vt52::MSX_COLOURS, // white on dark blue
         "amiga" => (7, 0),                                  // white on black
-        "viewdata" => (7, 0),                               // white on black
+        "viewdata" | "minitel" => (7, 0),                   // white on black
         "vic20" => (1, 0),         // white on black (BBSes send white text)
         "plus4" => (0x71, 0),      // white on black
         "pet" | "pet80" => (1, 0), // green phosphor
@@ -85,6 +86,7 @@ pub fn short_name(id: &str) -> &'static str {
         "ansi" => "ANSI",
         "amiga" => "Amiga",
         "viewdata" => "Viewdata",
+        "minitel" => "Minitel",
         "vic20" => "VIC-20",
         "plus4" => "Plus/4",
         "pet" => "PET",
@@ -108,6 +110,7 @@ pub fn new_machine(id: &str) -> Box<dyn Machine> {
         "msx-80" => Box::new(nightcarrier_vt52::Vt52::msx80()),
         "amiga" => Box::new(nightcarrier_ansi::Ansi::amiga()),
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
+        "minitel" => Box::new(nightcarrier_minitel::Minitel::new()),
         "vic20" => Box::new(nightcarrier_c64::C64::vic20()),
         "plus4" => Box::new(nightcarrier_c64::C64::plus4()),
         "pet" => Box::new(nightcarrier_c64::C64::pet()),
@@ -295,7 +298,11 @@ type FindFn = fn() -> Option<(PathBuf, BitmapFont)>;
 pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
     if let Some(name) = builtin_only(id) {
         return FontInfo {
-            font: Some(nightcarrier_viewdata::font::build()),
+            font: Some(if resolve(id) == "minitel" {
+                nightcarrier_minitel::font::build()
+            } else {
+                nightcarrier_viewdata::font::build()
+            }),
             builtin: Some(name),
             kind: "teletext font",
             ..FontInfo::default()
@@ -438,9 +445,14 @@ pub fn builtin_font(id: &str) -> Option<(&'static str, BitmapFont)> {
 }
 
 /// The name of machine `id`'s font when it's always the built-in one
-/// (Viewdata's SAA5050 set comes from the CC0 Bedstead font).
+/// (Viewdata's SAA5050 set comes from the CC0 Bedstead font, and so do
+/// the Minitel's letters).
 pub fn builtin_only(id: &str) -> Option<&'static str> {
-    (resolve(id) == "viewdata").then_some("built-in SAA5050 (Bedstead, CC0)")
+    match resolve(id) {
+        "viewdata" => Some("built-in SAA5050 (Bedstead, CC0)"),
+        "minitel" => Some("built-in Minitel set (Bedstead, CC0)"),
+        _ => None,
+    }
 }
 
 /// Character sets machine `id` offers, as `(id, label)` (empty: no choice).
@@ -466,7 +478,9 @@ pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
         "msx" | "msx-80" => nightcarrier_vt52::msx::load(path).map(drop),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::load(path).map(drop),
         "amiga" => nightcarrier_ansi::amiga::load(path).map(drop),
-        "viewdata" => return Err("Viewdata uses its built-in font".into()),
+        "viewdata" | "minitel" => {
+            return Err(format!("{} uses its built-in font", display_name(id)));
+        }
         "plus4" => nightcarrier_c64::chargen::load_plus4(path).map(drop),
         "pet" | "pet80" => nightcarrier_c64::chargen::load_pet(path).map(drop),
         "c128" => nightcarrier_c64::chargen::load_c128(path).map(drop),
@@ -484,7 +498,7 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
         "msx" | "msx-80" => nightcarrier_vt52::msx::search_paths(),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::search_paths(),
         "amiga" => nightcarrier_ansi::amiga::search_paths(),
-        "viewdata" => Vec::new(),
+        "viewdata" | "minitel" => Vec::new(),
         "vic20" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Vic20),
         "plus4" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Plus4),
         "pet" | "pet80" => {
@@ -562,6 +576,7 @@ mod tests {
             "apple2-80",
             "atarist",
             "viewdata",
+            "minitel",
         ] {
             assert!(
                 book.iter().any(|e| e.machine == m),
@@ -613,11 +628,18 @@ mod tests {
     }
 
     #[test]
-    fn viewdata_font_is_built_in() {
-        let info = load_font("viewdata", FontChoice::File(Path::new("/nonexistent")));
-        assert_eq!(info.font.map(|f| (f.width, f.height)), Some((12, 20)));
-        assert!(info.problem.is_none());
-        assert!(check_font("viewdata", Path::new("/x")).is_err());
+    fn viewdata_and_minitel_fonts_are_built_in() {
+        for (id, glyphs) in [
+            ("viewdata", nightcarrier_viewdata::font::GLYPHS),
+            ("minitel", nightcarrier_minitel::font::GLYPHS),
+        ] {
+            let info = load_font(id, FontChoice::File(Path::new("/nonexistent")));
+            let font = info.font.unwrap();
+            assert_eq!((font.width, font.height), (12, 20), "{id}");
+            assert_eq!(font.glyph_count(), glyphs, "{id}");
+            assert!(info.problem.is_none());
+            assert!(check_font(id, Path::new("/x")).is_err());
+        }
     }
 
     #[test]

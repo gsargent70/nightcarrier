@@ -124,6 +124,15 @@ pub fn machine_for(path: &Path) -> Option<&'static str> {
     })
 }
 
+/// The machine for a file with these contents: its extension's, except
+/// that Viewdata and Minitel pages share theirs.
+pub fn machine_for_file(path: &Path, data: &[u8]) -> Option<&'static str> {
+    match machine_for(path) {
+        Some("viewdata") if nightcarrier_minitel::looks_like(data) => Some("minitel"),
+        m => m,
+    }
+}
+
 /// Extensions the open dialog offers.
 pub const EXTENSIONS: &[&str] = &[
     "seq", "pet", "petscii", "ans", "asc", "ice", "diz", "nfo", "vdt", "vtx", "tt", "ata",
@@ -192,6 +201,11 @@ mod tests {
         assert_eq!(machine_for(Path::new("logo.ans")), Some("ansi"));
         assert_eq!(machine_for(Path::new("page.vdt")), Some("viewdata"));
         assert_eq!(machine_for(Path::new("notes.txt")), None);
+        // `.vdt` is Viewdata's or the Minitel's; the bytes tell.
+        let vdt = Path::new("page.vdt");
+        assert_eq!(machine_for_file(vdt, b"\x0c\x1bAPAGE"), Some("viewdata"));
+        assert_eq!(machine_for_file(vdt, b"\x0c\x1fBCPAGE"), Some("minitel"));
+        assert_eq!(machine_for_file(Path::new("a.seq"), b"\x1fBC"), Some("c64"));
         assert_eq!(machine_for(Path::new("noext")), None);
     }
 }

@@ -2765,6 +2765,7 @@ dependencies = [
  "nightcarrier-book",
  "nightcarrier-c64",
  "nightcarrier-core",
+ "nightcarrier-minitel",
  "nightcarrier-qwk",
  "nightcarrier-sound",
  "nightcarrier-telnet",
@@ -2839,6 +2840,7 @@ dependencies = [
  "nightcarrier-book",
  "nightcarrier-c64",
  "nightcarrier-core",
+ "nightcarrier-minitel",
  "nightcarrier-qwk",
  "nightcarrier-sound",
  "nightcarrier-telnet",
@@ -2846,6 +2848,14 @@ dependencies = [
  "nightcarrier-viewdata",
  "nightcarrier-vt52",
  "serde_json",
+]
+
+[[package]]
+name = "nightcarrier-minitel"
+version = "1.6.0"
+dependencies = [
+ "nightcarrier-core",
+ "nightcarrier-viewdata",
 ]
 
 [[package]]
