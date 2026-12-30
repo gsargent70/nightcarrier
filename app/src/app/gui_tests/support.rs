@@ -340,8 +340,18 @@ impl FakeBoard {
 
     /// A port where nothing listens (connection refused).
     pub fn closed_port() -> u16 {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().port()
+        // Not one that was free a moment ago: another test's board may be
+        // given it. The system never hands out one this low.
+        1
+    }
+
+    /// A port where nothing listens yet, for a board that comes up later
+    /// ([`FakeBoard::start_on`]): below the ones the system hands out.
+    pub fn later_port() -> u16 {
+        let first = 20_000 + (std::process::id() % 10_000) as u16;
+        (first..first + 100)
+            .find(|&p| TcpListener::bind(("127.0.0.1", p)).is_ok())
+            .expect("a free port")
     }
 
     pub fn calls(&self) -> usize {

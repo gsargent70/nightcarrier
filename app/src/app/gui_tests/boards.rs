@@ -73,7 +73,7 @@ fn failed_calls_explain_and_offer_the_way_on() {
 #[test]
 fn keep_trying_redials_until_the_board_answers() {
     let s = Scratch::new("keeptrying");
-    let port = FakeBoard::closed_port();
+    let port = FakeBoard::later_port();
     let mut config = s.config();
     config.dial_pause = 5;
     config.address_book = vec![nightcarrier_book::Entry::new(

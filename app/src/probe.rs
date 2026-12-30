@@ -179,13 +179,9 @@ mod tests {
             check("127.0.0.1", open, TIMEOUT),
             BoardStatus::Answers(_)
         ));
-        // A port that was just free is very likely closed.
-        let closed = {
-            let l = TcpListener::bind("127.0.0.1:0").unwrap();
-            l.local_addr().unwrap().port()
-        };
+        // Not a port that was just free: another test may be given it.
         assert_eq!(
-            check("127.0.0.1", closed, TIMEOUT),
+            check("127.0.0.1", 1, TIMEOUT),
             BoardStatus::NoAnswer("refused".into())
         );
         assert_eq!(
