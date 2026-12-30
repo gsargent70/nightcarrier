@@ -3,8 +3,14 @@
 All notable changes to NightCarrier. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.6.0 — 2026-12-29
 
+- **Fixed on Windows:** NightCarrier didn't start on a PC without
+  Microsoft's Visual C++ runtime ("VCRUNTIME140.dll was not found"). Every
+  Windows version before this one has the fault; if yours doesn't start,
+  download this one. It needs nothing installed.
+- **Fixed on Windows:** a window closed maximised comes back filling the
+  screen, not at its old size.
 - **Offline mail (QWK):** download a board's mail packet and read it off
   line in **Terminal → Offline Mail** (Alt+O): mail to you first, then
   each conference with what's new, and the board's bulletins. For a
@@ -25,11 +31,6 @@ All notable changes to NightCarrier. Versions follow
   VICE, C64 archives in Sector64, Atari programs and disks in atari800 or
   Altirra; Settings → Transfers lets you choose others. Nothing opens
   without a click. Not in the Flatpak, which can't start other programs.
-- **Fixed on Windows:** NightCarrier didn't start on a PC without
-  Microsoft's Visual C++ runtime ("VCRUNTIME140.dll was not found"). It
-  needs nothing installed now.
-- **Fixed on Windows:** a window closed maximised comes back filling the
-  screen, not at its old size.
 
 ## 1.5.0 — 2026-12-26
 

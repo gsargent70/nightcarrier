@@ -148,14 +148,14 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       download a file, choosing binary if it asks: NightCarrier starts by
       itself and the file opens. Then upload one with **Transfer → Kermit
       Send…**. By hand because the tests use C-Kermit and G-Kermit on this
-      PC, not a board's own older Kermit. (XFER-14, #69)
+      PC, not a board's own older Kermit. (XFER-14, #69, v1.6.0)
 
 - [ ] **46.** On a board where you have an account and that offers QWK
       mail (Synchronet, Mystic or WWIV; choose ZIP), download a packet,
       click **Read Mail in …** in the status bar and read a few messages:
       names, subjects, dates and text match what the board shows on line.
       By hand because the tests read packets made on this PC, not by a
-      board's own mail door, and that needs an account. (MAIL-02, #73)
+      board's own mail door, and that needs an account. (MAIL-02, #73, v1.6.0)
 
 - [ ] **47.** On the same board, reply to a message and write a new one
       in Offline Mail, then call the board, start its reply-packet (REP)
@@ -164,7 +164,8 @@ You need: your logins for an SSH board and a C64 board with Multi-Punter.
       to the right person, with your name. Try a subject of more than 25
       characters if the board is Synchronet. By hand because only a real
       mail door shows whether it accepts the packet; the tests check the
-      file against the published layout and upload it to lrzsz. (MAIL-03, #74)
+      file against the published layout and upload it to lrzsz. (MAIL-03, #74,
+      v1.6.0)
 
 ### At this PC: ROMs and files of your own
 
@@ -233,7 +234,7 @@ You need: a Windows PC and the Windows zip from the next release.
       programs and disks > **Choose…** its `x64sc.exe`, download a `.prg`
       or `.d64`, and click **Open … in VICE** in the status bar: VICE
       starts with it. No emulator runs on CI's Windows. (XFER-13, #68,
-      unreleased)
+      v1.6.0)
 - [ ] **20.** SSH: log in to a board, reconnect, a ZMODEM download.
       (CONN-06, #11, v1.0.3)
 - [ ] **22.** Drag to upload: start an Xmodem upload on a board, drop a
@@ -281,7 +282,7 @@ release.
       have no speakers. (TERM-28, #59, v1.5.0)
 - [ ] **44.** The same as 43 with VICE's `x64sc.app`: the file chooser
       lets you pick an application, and it starts with the file. Needs a
-      Mac's own file chooser. (XFER-13, #68, unreleased)
+      Mac's own file chooser. (XFER-13, #68, v1.6.0)
 
 ## Done
 

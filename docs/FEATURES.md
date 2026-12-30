@@ -24,7 +24,7 @@ release) · `Dropped` (reason in Notes)
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
 
 Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
-1.0.3 (2026-12-01), 1.4.0 (2026-12-19) and 1.5.0 (2026-12-26). 1.0.0's features were built before this repository was published, so they have no PR number.
+1.0.3 (2026-12-01), 1.4.0 (2026-12-19), 1.5.0 (2026-12-26) and 1.6.0 (2026-12-29). 1.0.0's features were built before this repository was published, so they have no PR number.
 
 ---
 
@@ -230,7 +230,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-26 | Screen reader: what the board sends is read aloud once it stops sending (the newest 4,000 characters of a flood), **View → Read Screen Aloud** (Alt+L) reads the whole screen, the terminal hands its text to the screen reader row by row, and every control has a name | M | Done v1.4.0 (#49) | Was IDEA-52. Through egui's AccessKit (AT-SPI on Linux, UI Automation on Windows, the Mac's accessibility); nothing runs unless a screen reader asks. **Decided 2026-12-14:** new lines read as they arrive, the whole screen on request. `tools/a11y-test/run.sh` listens over real AT-SPI |
 | TERM-27 | **Alt+Enter** toggles full screen on Windows, as F11 does | S | Done v1.5.0 (#58) | Was IDEA-65. Windows only: elsewhere desktops use Alt+Enter themselves. Neither key reaches the board, and a held key toggles once |
 | TERM-28 | An audible bell: a short beep when the board rings the bell, as well as the flash; Settings → Sound has the volume and a switch | M | Done v1.5.0 (#59) | Was IDEA-30. On after updating (decided 2026-12-19) unless the bell is off; bells within 0.4 s of each other are one beep. No sound library is linked on Linux, so the program starts without one |
-| TERM-29 | Bug: on Windows, a window closed maximised came back at its old size but marked as maximised | S | Done (unreleased, #77) | Found 2026-12-29 on Windows 11 (hand check 21). eframe applies the size after maximising, so the window is maximised just after it opens instead |
+| TERM-29 | Bug: on Windows, a window closed maximised came back at its old size but marked as maximised | S | Done v1.6.0 (#77) | Found 2026-12-29 on Windows 11 (hand check 21). eframe applies the size after maximising, so the window is maximised just after it opens instead |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -266,8 +266,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | XFER-10 | Multi-Punter: the C64's batch version of Punter, used by many C64 boards' file sections | M | Done v1.0.3 (#17) | Was IDEA-17. The CCGMS framing (TAB header, `NAME,P`, Ctrl-D end), taken from CCGMS's published source; downloads start on a header. Not yet checked against a real C64 terminal |
 | XFER-11 | YMODEM (batch) and YMODEM-G transfers | M | Done v1.0.3 (#19) | Was IDEA-18. Checked against lrzsz `sb` / `rb` (128 and 1K blocks, YMODEM and YMODEM-G, empty and exact-1K files); a sender that hangs up after the last file ends the batch |
 | XFER-12 | Drag a file onto the window to upload it with the board's protocol | S | Done v1.0.3 (#16) | Was IDEA-19. Asks for the protocol unless the board waits for a ZMODEM upload. winit 0.30 has no file drops on Wayland, so only Windows, X11 (and macOS) |
-| XFER-13 | Open a finished download in another program: C64 programs and disks in VICE, C64 archives in Sector64, Atari programs and disks in atari800 | S | Done (unreleased, #68) | Was IDEA-48. A status-bar button for a minute, and Transfer → Open Downloaded File; programs are found or chosen in Settings → Transfers. Nothing starts without a click. Not in the Flatpak, whose sandbox can't start other programs |
-| XFER-14 | Kermit transfers, both ways: batches, long packets, a download starts by itself | M | Done (unreleased, #69) | Was IDEA-36. Checked against C-Kermit 9.0.302 and G-Kermit 2.01, 32 runs (`tools/kermit-test/run.sh`): each block check, short and long packets, 7-bit lines, no attributes, no repeat counts, damaged lines. Files travel byte for byte; no sliding windows (IDEA-70) or server commands |
+| XFER-13 | Open a finished download in another program: C64 programs and disks in VICE, C64 archives in Sector64, Atari programs and disks in atari800 | S | Done v1.6.0 (#68) | Was IDEA-48. A status-bar button for a minute, and Transfer → Open Downloaded File; programs are found or chosen in Settings → Transfers. Nothing starts without a click. Not in the Flatpak, whose sandbox can't start other programs |
+| XFER-14 | Kermit transfers, both ways: batches, long packets, a download starts by itself | M | Done v1.6.0 (#69) | Was IDEA-36. Checked against C-Kermit 9.0.302 and G-Kermit 2.01, 32 runs (`tools/kermit-test/run.sh`): each block check, short and long packets, 7-bit lines, no attributes, no repeat counts, damaged lines. Files travel byte for byte; no sliding windows (IDEA-70) or server commands |
 
 ## 7. Keyboard (KEY)
 
@@ -303,7 +303,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | SET-19 | Portable mode: an empty file named `portable` beside the program (or in the Linux release folder) keeps settings, the address book, logs and ROMs in a `data` folder beside it, for a USB stick; About says so | S | Done v1.4.0 (#52) | Was IDEA-53. **Decided 2026-12-14:** settings, the address book and data go in the folder; saved passwords stay in each computer's own password store (asked for again on another PC), never on the stick. Download and Install leaves `portable` and `data` alone |
 | SET-20 | `nightcarrier --version` and `--help`, printed without opening a window; an unknown option or a second file is refused by name (exit code 2), and `--` ends the options | S | Done v1.5.0 (#57) | Was IDEA-66. `app/src/cli.rs`. A Windows release build has no console, so there the text is a message box. The release check runs `--version` on each Linux with no display |
 | SET-21 | A settings file with a mistake in it never costs the address book: everything readable is used, a window names the rest, and the file is kept as `config-kept-DATE.json` before anything is saved over it | S | Done v1.5.0 (#66, #67) | Was IDEA-67, from the v1.5 review. `crates/book/src/rescue.rs`. A board whose `ssh`, `tls` or `telnet` can't be read is left out (never called without its encryption), and login steps are kept whole or not at all, with the user name they send. On that start a `host:port` on the command line is called only if it's in the book. If the file can't be copied, nothing is saved that time |
-| SET-22 | Bug: on a fresh Windows, NightCarrier didn't start ("VCRUNTIME140.dll was not found"). The program now carries Microsoft's C runtime itself | S | Done (unreleased, #77) | The v1.4.0 and v1.5.0 zips have it, and earlier ones were built the same way. Found 2026-12-29 on a new Windows 11; CI's Windows has the DLL, so its start check passed. `packaging/build-windows.sh` now refuses a program that needs it |
+| SET-22 | Bug: on a fresh Windows, NightCarrier didn't start ("VCRUNTIME140.dll was not found"). The program now carries Microsoft's C runtime itself | S | Done v1.6.0 (#77) | The v1.4.0 and v1.5.0 zips have it, and earlier ones were built the same way. Found 2026-12-29 on a new Windows 11; CI's Windows has the DLL, so its start check passed. `packaging/build-windows.sh` now refuses a program that needs it |
 
 ## 9. Test tools (TEST)
 
@@ -324,9 +324,9 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 
 | ID | Feature | Size | Status | Notes |
 |---|---|---|---|---|
-| MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Done (unreleased, #72) | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
-| MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Done (unreleased, #73) | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
-| MAIL-03 | Replies and new messages written off line (quoted, private, long subjects where the board takes them), kept under To Send until they reach the board; the reply packet offered when the board asks for a ZMODEM upload, or sent with any protocol, or saved as a file | M | Done (unreleased, #74) | Was IDEA-37, third part. Whole-app tests upload the packet to lrzsz and read it back by the published layout. Hand check 47 (a real board takes it) |
+| MAIL-01 | QWK packets read and reply packets written (`crates/qwk`): ZIP packets, long names and subjects (QWKE lines and Synchronet's `HEADERS.DAT`), UTF-8 messages, bulletins | M | Done v1.6.0 (#72) | Was IDEA-37, first part. `docs/qwk.md`. Checked against a separate Python reader and writer (`tools/qwk-test/run.sh`, in CI) and fuzzed; not yet against a real board's door |
+| MAIL-02 | Offline Mail window (Alt+O): a downloaded packet offered in the status bar or opened from a file, mail to you first, conferences with what's new, bulletins; packets kept and joined per board | M | Done v1.6.0 (#73) | Was IDEA-37, second part. Whole-app tests download a packet from a local board with lrzsz. Hand check 46 (a real board's packet) |
+| MAIL-03 | Replies and new messages written off line (quoted, private, long subjects where the board takes them), kept under To Send until they reach the board; the reply packet offered when the board asks for a ZMODEM upload, or sent with any protocol, or saved as a file | M | Done v1.6.0 (#74) | Was IDEA-37, third part. Whole-app tests upload the packet to lrzsz and read it back by the published layout. Hand check 47 (a real board takes it) |
 
 ---
 
@@ -367,7 +367,7 @@ items inside a wave can come in any order.
    modem sounds), and SET-21 (was IDEA-67: a mistake in the settings file
    no longer costs the address book). **Decided 2026-12-19:** the beep and ANSI music are on
    after updating, modem sounds off.
-5. **v1.6, more transfers and offline mail (all merged; cut planned for 2027-01-02):** XFER-13 (was IDEA-48:
+5. **v1.6.0, more transfers and offline mail, released 2026-12-29** (planned for 2027-01-02; brought forward because no earlier Windows zip starts on a PC without the Visual C++ runtime, SET-22): XFER-13 (was IDEA-48:
    open a download in VICE, atari800 or Sector64; done) and XFER-14 (was
    IDEA-36: Kermit; done), then MAIL-01 to MAIL-03 (was IDEA-37: QWK mail reader and replies).
 6. **v1.7, more machines (planned for 2027-01-09):** MACH-16 (ZX Spectrum), MACH-17 (TI-99/4A),
@@ -478,6 +478,7 @@ items inside a wave can come in any order.
 
 ## Done by release
 
+- **v1.6.0 (2026-12-29):** XFER-13, XFER-14, MAIL-01–03, TERM-29, SET-22.
 - **v1.5.0 (2026-12-26):** MACH-21, CONN-14, TERM-27, TERM-28, SET-20, SET-21.
 - **v1.4.0 (2026-12-19):** CONN-09–13, BOOK-14–19, TERM-09, TERM-21–26,
   EDIT-12, EDIT-13, KEY-04, SET-13–19, TEST-10.

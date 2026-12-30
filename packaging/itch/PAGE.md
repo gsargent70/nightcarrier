@@ -67,7 +67,9 @@ The Commodore and Atari 8-bit screens are checked against the real machines' ROM
 
 - **No ROMs needed:** every machine has a built-in font. For the original look, choose your own character ROMs (for example VICE's) in Settings.
 - **Telnet, raw or SSH** per board, plus **Telnet over TLS** and **WebSocket** for boards that offer them: raw by default, as PETSCII boards expect; Telnet with binary mode, terminal type and window size; SSH with host keys checked.
-- **File transfers:** XMODEM (CRC, checksum and 1K), YMODEM and YMODEM-G, Punter and Multi-Punter for the C64, and ZMODEM. Batch downloads start by themselves; drag a file onto the window to upload it.
+- **File transfers:** XMODEM (CRC, checksum and 1K), YMODEM and YMODEM-G, Punter and Multi-Punter for the C64, ZMODEM and Kermit. Batch downloads start by themselves; drag a file onto the window to upload it.
+- **Offline mail (QWK):** download a board's mail packet, read it and write replies off line, then send them on your next call.
+- **Open a download in another program:** C64 files in VICE, Atari files in atari800 or Altirra, with one click (not in the Flatpak).
 - **Auto-login and macros:** an entry can answer its board's prompts with your name and password, kept in the desktop keyring. Macros on Alt+1 … Alt+0.
 - **Address book** with screenshot previews, your own notes, one group per machine, a filter, which boards answer, and how often you've called. Import public BBS lists (SyncTERM's, guessing each board's machine), and import or export `.ncbook` and `.ccgbbs` files.
 - **Dial queue:** tick several boards and NightCarrier calls them in turn until one answers.
@@ -84,7 +86,7 @@ The Commodore and Atari 8-bit screens are checked against the real machines' ROM
 
 ### Downloads
 
-- **Windows** (64-bit Windows 10 and 11): unzip anywhere and run `nightcarrier.exe`. It isn't signed, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. The Windows version is new, so please report any problems on GitHub.
+- **Windows** (64-bit Windows 10 and 11): unzip anywhere and run `nightcarrier.exe`; nothing else needs installing. It isn't signed, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. The Windows version is new, so please report any problems on GitHub.
 - **macOS** (experimental, Apple Silicon and Intel): unzip and open `NightCarrier.app`. It isn't signed, so macOS blocks it the first time; `README-MACOS.txt` in the download shows how to allow it.
 - **Linux tarball:** unpack it and run `sh install.sh` to add NightCarrier to your app menu (no root needed), or run `bin/nightcarrier` straight away.
 - **Linux AppImage:** one file. Make it executable (`chmod +x`) and run it.
