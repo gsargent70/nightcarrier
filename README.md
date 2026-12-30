@@ -21,6 +21,7 @@ codes and keys.
 - **ANSI / PC** (CP437) and **Amiga ANSI**
 - **Viewdata / Videotex** (Prestel-style teletext pages) and **Minitel**
   (the French Télétel services)
+- **Tandy Color Computer** (the CoCo's 32×16 screen)
 
 The Commodore and Atari screens are checked against the machines' real ROMs
 running in emulators; the ANSI screen against tmux.
@@ -156,7 +157,8 @@ The machine notes describe each screen in detail:
 [Commodore](docs/commodore-variants.md), [Atari](docs/atari-atascii-spec.md),
 [Apple II](docs/apple2-spec.md), [VT52, CP/M, Atari ST and MSX](docs/vt52-spec.md),
 [ANSI / PC](docs/ansi-bbs-spec.md), [Amiga](docs/amiga-ansi-spec.md),
-[Viewdata](docs/viewdata-spec.md), [Minitel](docs/minitel-spec.md).
+[Viewdata](docs/viewdata-spec.md), [Minitel](docs/minitel-spec.md),
+[Color Computer](docs/coco-spec.md).
 
 ## Building and developing
 
@@ -201,6 +203,7 @@ MSRV is Rust 1.90; eframe is held at 0.33 for that reason.
 | `crates/apple2` (`nightcarrier-apple2`) | Apple II profile (40 and 80 columns): IIe / IIc firmware text output with inverse and MouseText, keymap, text export, video-ROM loading (`docs/apple2-spec.md`) | core |
 | `crates/viewdata` (`nightcarrier-viewdata`) | Viewdata / Videotex profile: teletext pages, mosaics, double height, the built-in SAA5050 font (`docs/viewdata-spec.md`) | core |
 | `crates/minitel` (`nightcarrier-minitel`) | Minitel profile: French Télétel pages, zones and four sizes of text, commands and answers, the built-in font (`docs/minitel-spec.md`) | core, viewdata (letters and mosaics) |
+| `crates/coco` (`nightcarrier-coco`) | Tandy Color Computer profile: 32×16 text and block graphics, keymap, the built-in font (`docs/coco-spec.md`) | core, apple2 (letters) |
 | `crates/transfer` (`nightcarrier-transfer`) | Sans-IO XMODEM (CRC/checksum/1K), YMODEM / YMODEM-G, Punter, Multi-Punter, ZMODEM (batch receive, send) and Kermit | none |
 | `crates/sound` (`nightcarrier-sound`) | Sounds worked out as samples, and their mixer; no sound device | none |
 | `crates/telnet` (`nightcarrier-telnet`) | Sans-IO Telnet client codec: IAC escaping, option negotiation (BINARY, SGA, ECHO, TTYPE, NAWS) | none |

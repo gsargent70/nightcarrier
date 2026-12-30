@@ -2764,6 +2764,7 @@ dependencies = [
  "nightcarrier-atari",
  "nightcarrier-book",
  "nightcarrier-c64",
+ "nightcarrier-coco",
  "nightcarrier-core",
  "nightcarrier-minitel",
  "nightcarrier-qwk",
@@ -2827,6 +2828,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nightcarrier-coco"
+version = "1.6.0"
+dependencies = [
+ "nightcarrier-apple2",
+ "nightcarrier-core",
+]
+
+[[package]]
 name = "nightcarrier-core"
 version = "1.6.0"
 
@@ -2839,6 +2848,7 @@ dependencies = [
  "nightcarrier-atari",
  "nightcarrier-book",
  "nightcarrier-c64",
+ "nightcarrier-coco",
  "nightcarrier-core",
  "nightcarrier-minitel",
  "nightcarrier-qwk",

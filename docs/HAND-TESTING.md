@@ -136,6 +136,14 @@ around).
       than a board's greeting; the tests cover the codes and the keys, and
       the greetings of four services were looked at. (MACH-24, #80, v1.7)
 
+- [ ] **49.** Call **COCONet** with the **Tandy Color Computer** machine (a
+      new address book has it; otherwise `coconet.ddns.net`, port 6809,
+      Telnet), choose screen size 5, log in or join, and read a few
+      menus and messages: lines fit the 32 columns, Backspace rubs out, and
+      you can tell which lower case you prefer. By hand because Claude goes
+      no further than a board's login; the screen up to there was looked
+      at, and the characters and keys match a CoCo's ROMs. (MACH-18, v1.7)
+
 ### At this PC: boards where you have an account
 
 You need: your logins for an SSH board and a C64 board with Multi-Punter.

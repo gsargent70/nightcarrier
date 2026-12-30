@@ -148,11 +148,39 @@ answered sends anything made for a Spectrum.
   **ANSI / PC** profile is the one to call these boards with.
 - **Unpark it if** a board turns up that sends Spectrum codes.
 
+## TI-99/4A
+
+**Parked (2026-12-30, MACH-17):** no board that answered offers anything
+made for a TI. They were called on 2026-12-30, going no further than the
+login prompt or first menus.
+
+- **What the boards send:**
+  - Heatwave (listed as running on a Geneve; FuSiON BBS's address leads to
+    it too): plain ASCII, with one ANSI colour code and one clear-screen.
+  - The Keep's TI board (port 9918): asks for 40, 64 or 80 columns, then
+    offers ASCII or ANSI.
+  - The Keep's main board (port 23): offers ANSI, RIPscrip or 40 columns.
+  - 9640 News (Mystic): offers ASCII or ANSI.
+  - TBox99 didn't answer.
+- **Terminals:** TI's Terminal Emulator II cartridge had graphics and sound
+  codes of its own. No board was found offering them; what boards send
+  after login wasn't checked.
+- The **ANSI / PC** profile is the one to call these boards with.
+- **Unpark it if** a board turns up that sends TI codes, or for a
+  40-column TI look.
+
+## Tandy Color Computer
+
+Done in MACH-18 (`docs/coco-spec.md`).
+
+- **Callers saw:** 32 × 16 text, dark green on green, with coloured blocks.
+- **Boards today:** COCONet (Synchronet) offers a 32 × 16 layout in plain
+  ASCII. Outwest BBS is ordinary Synchronet.
+
 ## Others
 
-- **TI-99/4A:** a few TI boards (e.g. Heatwave); mostly ASCII.
-- **TRS-80 / Color Computer:** a few boards (e.g. Mega BBS). The CoCo's
-  32×16 semigraphics would need their own profile.
+- **TRS-80 Model I / III / 4:** the one board listed (TBBS on a Model I) no
+  longer has an address (2026-12-30).
 - **Macintosh (Hermes):** Hermes boards serve ANSI / plain text, so they
   should already work with the ANSI / PC profile. FirstClass needs its own
   graphical client, which is out of scope.

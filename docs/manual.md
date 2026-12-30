@@ -6,7 +6,7 @@ For what each machine's screen does in detail, see the machine notes:
 [Commodore variants](commodore-variants.md), [Atari 8-bit](atari-atascii-spec.md),
 [Apple II](apple2-spec.md),
 [ANSI / PC](ansi-bbs-spec.md), [Amiga ANSI](amiga-ansi-spec.md),
-[Viewdata](viewdata-spec.md), [Minitel](minitel-spec.md) and [ZMODEM](zmodem.md).
+[Viewdata](viewdata-spec.md), [Minitel](minitel-spec.md), [Color Computer](coco-spec.md) and [ZMODEM](zmodem.md).
 
 ## Getting started
 
@@ -38,7 +38,7 @@ For what each machine's screen does in detail, see the machine notes:
 - Each entry picks its **machine**: Commodore 64, VIC-20, Plus/4, PET (40 or
   80 columns), C128 (80 columns), Atari 8-bit, Atari ST, Apple II (40 or
   80 columns), MSX (40 or 80 columns), CP/M, VT52, ANSI / PC, Amiga ANSI,
-  Viewdata or Minitel. The menus, keys, colours and fonts follow the machine.
+  Viewdata, Minitel or Tandy Color Computer. The menus, keys, colours and fonts follow the machine.
 - **Help → Keyboard** lists the current machine's keys, and **Help →
   Manual** opens this manual.
 
@@ -288,6 +288,27 @@ in: there's nothing to choose in Settings.
 - Services with a `wss://` address work too (see [WebSocket](#websocket)).
 - The screen shows the eight colours, which a real Minitel showed as greys.
 - File transfers aren't something Minitel services offer.
+
+## Tandy Color Computer
+
+**Tandy Color Computer** is the CoCo 1 and 2's screen: 32 columns by 16
+rows, dark green on green, with its own font built in.
+
+- **COCONet**, in a new address book, lays itself out for this screen: when
+  it asks for your screen size, choose **32 X 16**. To add it to an address
+  book you already have: address `coconet.ddns.net`, port 6809, Telnet,
+  machine **Tandy Color Computer**. Other boards usually send wider lines,
+  which wrap.
+- **Lower case** shows as light capitals on dark, as on most CoCos. For
+  real small letters, as on later ones, edit the entry and choose **Real
+  lower case** as its character set. What you type and copy is the same
+  either way.
+- The CoCo's coloured block graphics show if a board sends them.
+- **Keys:** Backspace and ← are the CoCo's left arrow, Esc is BREAK, Home
+  is CLEAR and Shift+← is its "rub out the line". The up arrow types `^`,
+  as on a CoCo.
+
+Details are in [docs/coco-spec.md](coco-spec.md).
 
 ## File transfers
 
@@ -658,7 +679,7 @@ of the machines most boards are for: Antidote, Boar's Head Tavern,
 RetroCampus and The Hidden (Commodore 64), Vertrauen (ANSI / PC),
 Atari BBS Gateway (Atari 8-bit), Digital Highway (Amiga ANSI),
 Captain's Quarters BBS (Apple II, 80 columns), DarkForce! BBS (Atari ST),
-Telstar (Viewdata) and MiniPAVI (Minitel). Delete any you don't want; [Import BBS
+Telstar (Viewdata), MiniPAVI (Minitel) and COCONet (Tandy Color Computer). Delete any you don't want; [Import BBS
 list…](#importing-a-public-bbs-list) adds hundreds more.
 
 Terminal → Address Book… lists your BBSes:

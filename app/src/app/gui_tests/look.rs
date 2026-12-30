@@ -137,7 +137,9 @@ fn all_problems(text_size: u16, size: egui::Vec2) -> Vec<String> {
     let s = Scratch::new("look");
     let mut config = s.config();
     config.text_size = text_size;
-    config.address_book = nightcarrier_book::default_book();
+    // Without two of the C64 boards, so the list needn't scroll:
+    // rows scrolled out of sight would count as drawn over its buttons.
+    config.address_book = nightcarrier_book::default_book().split_off(2);
     // A download folder deep in a long path, like macOS's temporary
     // folders (/var/folders/…/T/…), which once made Settings too wide.
     config.download_dir = Some(
@@ -201,7 +203,7 @@ fn the_settings_file_notice_fits() {
         }
         std::fs::write(s.config_path(), v.to_string()).unwrap();
         let h = app_sized(&s.config_path(), egui::vec2(800.0, 600.0));
-        assert!(h.query_by_label("… and 3 more").is_some());
+        assert!(h.query_by_label("… and 4 more").is_some());
         let found = window_problems(&h, "Settings file");
         assert!(found.is_empty(), "text size {size}: {}", found.join("\n"));
         for label in ["Close", "Open Folder"] {

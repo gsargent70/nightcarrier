@@ -66,6 +66,7 @@ pub const TARGETS: &[&str] = &[
     "amiga-pc",
     "viewdata",
     "minitel",
+    "coco",
     "telnet",
     "xmodem-rx",
     "xmodem-tx",
@@ -178,6 +179,20 @@ fn dictionary(target: &str) -> Vec<Vec<u8>> {
                 d.push(vec![a + 0x40]);
             }
         }
+        "coco" => add(&[
+            b"\x0d\x0a",
+            b"\x08",
+            b"\x09",
+            b"\x0c",
+            b"\x1b",
+            b"\x1b[",
+            b"\x1b[6n",
+            b"\x1b[!_",
+            b"\x80",
+            b"\x8f",
+            b"\xff",
+            b"\x7f",
+        ]),
         "minitel" => {
             for c in 0..0x20u8 {
                 d.push(vec![c]);
@@ -370,6 +385,11 @@ fn new_machine(target: &str) -> Box<dyn Machine> {
         }
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
         "minitel" => Box::new(nightcarrier_minitel::Minitel::new()),
+        "coco" => {
+            let mut m = nightcarrier_coco::Coco::new();
+            m.set_font(Some(nightcarrier_coco::font::build()));
+            Box::new(m)
+        }
         "vt52" => Box::new(nightcarrier_vt52::Vt52::new()),
         "cpm" => Box::new(nightcarrier_vt52::Vt52::cpm()),
         "atarist" => Box::new(nightcarrier_vt52::Vt52::atari_st()),

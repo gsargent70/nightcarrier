@@ -18,7 +18,7 @@ nightly). It isn't coverage-guided, so it makes up for that with structure:
 
 | Target | What it covers |
 |---|---|
-| `c64`, `vic20`, `plus4`, `pet`, `pet80`, `c128`, `atari`, `ansi`, `amiga`, `amiga-pc`, `viewdata`, `minitel` | The machine's interpreter, in random-sized pieces, on a scrollback and a fixed screen; then export of the screen, fed back in; glyph and fallback lookups |
+| `c64`, `vic20`, `plus4`, `pet`, `pet80`, `c128`, `atari`, `ansi`, `amiga`, `amiga-pc`, `viewdata`, `minitel`, `coco` | The machine's interpreter, in random-sized pieces, on a scrollback and a fixed screen; then export of the screen, fed back in; glyph and fallback lookups |
 | `telnet` | The Telnet decoder and encoder |
 | `xmodem-rx`, `punter-rx`, `multi-rx`, `ymodem-rx`, `zmodem-rx`, `kermit-rx` | Receivers, with time passing (timeouts, retries) and cancel |
 | `xmodem-tx`, `punter-tx`, `multi-tx`, `ymodem-tx`, `zmodem-tx`, `kermit-tx` | Senders, fed what a receiver might answer |

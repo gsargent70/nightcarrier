@@ -27,6 +27,7 @@ pub const AVAILABLE: &[(&str, &str)] = &[
     ("amiga", "Amiga ANSI"),
     ("viewdata", "Viewdata"),
     ("minitel", "Minitel"),
+    ("coco", "Tandy Color Computer"),
 ];
 
 /// The profile id actually used for `id` (unknown ids fall back to the C64).
@@ -54,6 +55,7 @@ pub fn default_colours(id: &str) -> (u8, u8) {
         "msx" | "msx-80" => nightcarrier_vt52::MSX_COLOURS, // white on dark blue
         "amiga" => (7, 0),                                  // white on black
         "viewdata" | "minitel" => (7, 0),                   // white on black
+        "coco" => nightcarrier_coco::DEFAULT_COLOURS,       // dark green on green
         "vic20" => (1, 0),         // white on black (BBSes send white text)
         "plus4" => (0x71, 0),      // white on black
         "pet" | "pet80" => (1, 0), // green phosphor
@@ -87,6 +89,7 @@ pub fn short_name(id: &str) -> &'static str {
         "amiga" => "Amiga",
         "viewdata" => "Viewdata",
         "minitel" => "Minitel",
+        "coco" => "CoCo",
         "vic20" => "VIC-20",
         "plus4" => "Plus/4",
         "pet" => "PET",
@@ -111,6 +114,7 @@ pub fn new_machine(id: &str) -> Box<dyn Machine> {
         "amiga" => Box::new(nightcarrier_ansi::Ansi::amiga()),
         "viewdata" => Box::new(nightcarrier_viewdata::Viewdata::new()),
         "minitel" => Box::new(nightcarrier_minitel::Minitel::new()),
+        "coco" => Box::new(nightcarrier_coco::Coco::new()),
         "vic20" => Box::new(nightcarrier_c64::C64::vic20()),
         "plus4" => Box::new(nightcarrier_c64::C64::plus4()),
         "pet" => Box::new(nightcarrier_c64::C64::pet()),
@@ -298,13 +302,17 @@ type FindFn = fn() -> Option<(PathBuf, BitmapFont)>;
 pub fn load_font(id: &str, choice: FontChoice) -> FontInfo {
     if let Some(name) = builtin_only(id) {
         return FontInfo {
-            font: Some(if resolve(id) == "minitel" {
-                nightcarrier_minitel::font::build()
-            } else {
-                nightcarrier_viewdata::font::build()
+            font: Some(match resolve(id) {
+                "minitel" => nightcarrier_minitel::font::build(),
+                "coco" => nightcarrier_coco::font::build(),
+                _ => nightcarrier_viewdata::font::build(),
             }),
             builtin: Some(name),
-            kind: "teletext font",
+            kind: if resolve(id) == "coco" {
+                "CoCo font"
+            } else {
+                "teletext font"
+            },
             ..FontInfo::default()
         };
     }
@@ -446,11 +454,12 @@ pub fn builtin_font(id: &str) -> Option<(&'static str, BitmapFont)> {
 
 /// The name of machine `id`'s font when it's always the built-in one
 /// (Viewdata's SAA5050 set comes from the CC0 Bedstead font, and so do
-/// the Minitel's letters).
+/// the Minitel's letters; the CoCo's own are inside its video chip).
 pub fn builtin_only(id: &str) -> Option<&'static str> {
     match resolve(id) {
         "viewdata" => Some("built-in SAA5050 (Bedstead, CC0)"),
         "minitel" => Some("built-in Minitel set (Bedstead, CC0)"),
+        "coco" => Some("built-in CoCo set (Unscii, public domain)"),
         _ => None,
     }
 }
@@ -478,7 +487,7 @@ pub fn check_font(id: &str, path: &Path) -> Result<(), String> {
         "msx" | "msx-80" => nightcarrier_vt52::msx::load(path).map(drop),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::load(path).map(drop),
         "amiga" => nightcarrier_ansi::amiga::load(path).map(drop),
-        "viewdata" | "minitel" => {
+        "viewdata" | "minitel" | "coco" => {
             return Err(format!("{} uses its built-in font", display_name(id)));
         }
         "plus4" => nightcarrier_c64::chargen::load_plus4(path).map(drop),
@@ -498,7 +507,7 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
         "msx" | "msx-80" => nightcarrier_vt52::msx::search_paths(),
         "ansi" | "vt52" | "cpm" => nightcarrier_ansi::font::search_paths(),
         "amiga" => nightcarrier_ansi::amiga::search_paths(),
-        "viewdata" | "minitel" => Vec::new(),
+        "viewdata" | "minitel" | "coco" => Vec::new(),
         "vic20" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Vic20),
         "plus4" => nightcarrier_c64::chargen::search_paths_for(nightcarrier_c64::Model::Plus4),
         "pet" | "pet80" => {
@@ -577,6 +586,7 @@ mod tests {
             "atarist",
             "viewdata",
             "minitel",
+            "coco",
         ] {
             assert!(
                 book.iter().any(|e| e.machine == m),
@@ -628,14 +638,15 @@ mod tests {
     }
 
     #[test]
-    fn viewdata_and_minitel_fonts_are_built_in() {
-        for (id, glyphs) in [
-            ("viewdata", nightcarrier_viewdata::font::GLYPHS),
-            ("minitel", nightcarrier_minitel::font::GLYPHS),
+    fn fonts_that_are_always_built_in() {
+        for (id, glyphs, size) in [
+            ("viewdata", nightcarrier_viewdata::font::GLYPHS, (12, 20)),
+            ("minitel", nightcarrier_minitel::font::GLYPHS, (12, 20)),
+            ("coco", 256, (8, 12)),
         ] {
             let info = load_font(id, FontChoice::File(Path::new("/nonexistent")));
             let font = info.font.unwrap();
-            assert_eq!((font.width, font.height), (12, 20), "{id}");
+            assert_eq!((font.width, font.height), size, "{id}");
             assert_eq!(font.glyph_count(), glyphs, "{id}");
             assert!(info.problem.is_none());
             assert!(check_font(id, Path::new("/x")).is_err());

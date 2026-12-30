@@ -11,6 +11,11 @@ All notable changes to NightCarrier. Versions follow
   on Enter, Page Down, Page Up, Home, F1 and their neighbours. New address
   books start with MiniPAVI, the way in to most of the services; to add it
   yourself: `go.minipavi.fr`, port 516, raw. `wss://` services work too.
+- **Tandy Color Computer (CoCo):** a new machine with the CoCo 1 and 2's
+  32×16 green screen, block graphics and keys. Lower case shows as inverse
+  capitals, or as real lower case if the entry's character set says so.
+  New address books start with COCONet, a board that lays itself out for
+  this screen; to add it yourself: `coconet.ddns.net`, port 6809, Telnet.
 
 ## 1.6.0 — 2026-12-29
 

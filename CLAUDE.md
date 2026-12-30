@@ -181,6 +181,9 @@ first machine profile. Private notes that must stay out of the repo are in
   Viewdata's letters and mosaics. Its WebSocket calls carry no Telnet
   (`App::connect`), and `.vdt` files are told from Viewdata's by
   `looks_like`.
+- `crates/coco`: Tandy Color Computer, 32×16 (`docs/coco-spec.md`); plain
+  text and block graphics, checked against Color BASIC in MAME. The font
+  puts the Apple II crate's Unscii letters in 8×12 cells.
 - `crates/book`: `.ccgbbs`-compatible address book and config (serde);
   `lists.rs` reads `syncterm.lst`, `guide.rs` the Telnet BBS Guide's
   `full_*.txt` (machine guesses from each board's software, BOOK-16;

@@ -484,6 +484,8 @@ pub fn default_book() -> Vec<Entry> {
         board("Telstar", "glasstty.com", 6502, "viewdata", false, 7, 0),
         // The way in to most of today's Minitel services.
         board("MiniPAVI", "go.minipavi.fr", 516, "minitel", false, 7, 0),
+        // Lays itself out for the CoCo's 32 × 16 screen.
+        board("COCONet", "coconet.ddns.net", 6809, "coco", true, 9, 1),
     ]
 }
 

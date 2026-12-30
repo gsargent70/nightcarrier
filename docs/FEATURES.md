@@ -149,8 +149,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-14 | CP/M: ADM-3A / VT52, 80×24 ASCII | S | Done v1.0.3 (#20) | About 5 boards. The ADM-3A codes plus the Kaypro's (insert / delete line, erase, attributes); CP/M boards that use VT52 take the VT52 profile |
 | MACH-15 | MSX: VT52 with the MSX character set from a BIOS ROM | S | Done v1.0.3 (#22) | 40 and 80 columns; the BIOS's CHPUT codes, `$01` graphics, international set only; font from the BIOS's `CGTABL` or a 2 KiB file, else built in (10 rare characters boxed). Not compared with openMSX: no ROM here |
 | MACH-16 | ZX Spectrum: 32 (or 42/64) columns, 8 colours plus BRIGHT | M | Idea | **Parked by the user 2026-12-30.** Checked first, as planned: the three Spectrum boards that answered send ordinary ANSI or ASCII, the same to a caller that says it's a Spectrum, and no Spectrum terminal codes were found. ANSI / PC suits them. Findings in `docs/machines-roadmap.md`; picked up if a board turns up that sends Spectrum codes |
-| MACH-17 | TI-99/4A | S | Idea | Mostly ASCII |
-| MACH-18 | TRS-80 / Color Computer: CoCo 32×16 semigraphics | M | Idea | |
+| MACH-17 | TI-99/4A | S | Idea | **Parked by the user 2026-12-30.** Checked first: the TI boards that answered offer only plain ASCII or ANSI, with no TI codes seen up to their login. ANSI / PC suits them. Findings in `docs/machines-roadmap.md`; picked up if a board turns up that sends TI codes, or for a 40-column TI look |
+| MACH-18 | Tandy Color Computer: 32×16 text and block graphics, two kinds of lower case, the CoCo's keys | S | Done (unreleased) | COCONet lays itself out for this screen, in plain ASCII; it's in new address books. Characters, blocks and keys match Color BASIC 1.2 and 1.3 in MAME (`docs/coco-spec.md`). No profile for the older TRS-80s: the one board listed no longer has an address |
 | MACH-19 | RIPscrip: vector graphics on top of ANSI | L | Idea | About 1 board |
 | MACH-20 | An option to read the PET editor's own codes (`$60`–`$7F` as `$20`–`$3F`; `$95`/`$96`/`$99` as insert line, erase to start, scroll down) | S | Idea | Was IDEA-01. Only worth it if a board written for a real PET turns up. The PET profiles read C64 PETSCII instead. |
 | MACH-21 | ANSI music: the tunes some PC boards and doors send play in the background; stopped from the status bar, by hanging up, or turned off in Settings → Sound | M | Done v1.5.0 (#60) | Was IDEA-27. On after updating (decided 2026-12-19). All three of CTerm's codes; `CSI M` still deletes a line when no tune follows. At most five minutes wait to be played |
@@ -373,9 +373,9 @@ items inside a wave can come in any order.
 5. **v1.6.0, more transfers and offline mail, released 2026-12-29** (planned for 2027-01-02; brought forward because no earlier Windows zip starts on a PC without the Visual C++ runtime, SET-22): XFER-13 (was IDEA-48:
    open a download in VICE, atari800 or Sector64; done) and XFER-14 (was
    IDEA-36: Kermit; done), then MAIL-01 to MAIL-03 (was IDEA-37: QWK mail reader and replies).
-6. **v1.7, more machines (planned for 2027-01-09):** MACH-24 (Minitel; was IDEA-43; done), MACH-17 (TI-99/4A),
-   MACH-18 (TRS-80 / CoCo). Each starts by recording what its boards really
-   send. MACH-16 (ZX Spectrum) is parked: its boards send ordinary ANSI.
+6. **v1.7, more machines (planned for 2027-01-09):** MACH-24 (Minitel; was IDEA-43; done)
+   and MACH-18 (Tandy Color Computer; done). MACH-16 (ZX Spectrum) and
+   MACH-17 (TI-99/4A) are parked: their boards send ordinary ANSI or ASCII.
 7. **v1.8, offline mail, second pass (planned for 2027-01-16):** IDEA-78
    (a packet belongs to its address-book board, so only that board's
    replies are offered on its calls), IDEA-80 (a mail run: call, fetch
