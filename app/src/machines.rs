@@ -518,6 +518,15 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
     }
 }
 
+/// Show `bytes` on `screen` in pieces, as they'd come from a board. A
+/// machine drops old history only after each piece, so a big file of
+/// clear-screen codes given whole could fill the memory (CONN-16).
+pub fn feed(machine: &mut dyn Machine, bytes: &[u8], screen: &mut nightcarrier_core::Screen) {
+    for piece in bytes.chunks(crate::line::PIECE) {
+        machine.feed(piece, screen);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

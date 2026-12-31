@@ -696,7 +696,7 @@ impl App {
                 let path = [arg, rest].join(" ");
                 match std::fs::read(path.trim()) {
                     Ok(data) => {
-                        self.machine.feed(&data, &mut self.screen);
+                        machines::feed(self.machine.as_mut(), &data, &mut self.screen);
                         format!("fed {}", data.len())
                     }
                     Err(e) => format!("error: {e}"),

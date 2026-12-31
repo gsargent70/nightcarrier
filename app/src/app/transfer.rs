@@ -260,12 +260,25 @@ impl App {
         self.save_zmodem_files();
         self.save_punter_files();
         let Some(t) = &mut self.transfer else { return };
-        let out = t.poll(Instant::now());
+        // While what was sent is still leaving, no answer is late.
+        let line = self.session.as_ref().map_or(0, |s| s.conn.waiting());
+        if line > 0 && line != std::mem::replace(&mut self.line_waiting, line) {
+            t.still_sending(Instant::now());
+        }
+        // A stream is handed over as the line takes it.
+        let mut out = Vec::new();
+        while !t.streaming() || line + out.len() < ROOM {
+            out.extend(t.poll(Instant::now()));
+            if !t.streaming() {
+                break;
+            }
+        }
         self.status = t.progress_text();
         let finished = t.is_finished();
+        let wait = if t.streaming() { 10 } else { 200 };
         self.send_raw(&out);
         if !finished {
-            ctx.request_repaint_after(Duration::from_millis(200));
+            ctx.request_repaint_after(Duration::from_millis(wait));
             return;
         }
         let t = self.transfer.take().expect("transfer");
@@ -284,8 +297,8 @@ impl App {
     pub(super) fn finish_transfer(&mut self, t: Transfer) {
         self.status = t.progress_text();
         // Mail replies that reached the board are sent (MAIL-03).
-        // A board that skips the file ends the transfer in order too, and
-        // has nothing.
+        // A board that skips or refuses the file ends the transfer in order
+        // too, and has nothing.
         let (replies_sent, replies_skipped) = match self.rep_upload.take() {
             Some(up) if t.status() == &Status::Complete && !t.kind().is_receive() => {
                 if t.skipped() {

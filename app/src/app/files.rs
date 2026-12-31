@@ -208,7 +208,7 @@ impl App {
         if sauce.as_ref().is_some_and(|s| s.ice) && self.machine_id == "ansi" {
             self.machine.feed(b"\x1b[?33h", &mut self.screen);
         }
-        self.machine.feed(&art, &mut self.screen);
+        machines::feed(self.machine.as_mut(), &art, &mut self.screen);
         self.machine.take_reply();
         self.active = art.clone();
         self.buffer = art;

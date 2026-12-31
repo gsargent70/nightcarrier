@@ -25,6 +25,7 @@ mod desktop;
 mod dialogs;
 mod downloads;
 mod keys;
+mod line;
 mod machines;
 mod mail;
 mod net;

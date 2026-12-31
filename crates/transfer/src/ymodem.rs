@@ -26,6 +26,17 @@ pub const G_REQUEST: u8 = b'G';
 const CANCEL: [u8; 2] = [CAN, CAN];
 /// Handshake tries before giving up.
 const MAX_HANDSHAKES: u32 = 30;
+/// How much of a YMODEM-G file is handed over at once.
+const PIECE: usize = 16 * 1024;
+
+/// How many timeouts to wait for the answer to a YMODEM-G file. All of it
+/// has been handed over by then, but much may still be on its way: the
+/// systems in between hold up to about 4 MB, and a modem at the other end
+/// takes 960 characters a second or more. A minute at least.
+fn g_patience(bytes: usize) -> u32 {
+    let seconds = 60 + bytes.min(4 << 20) as u64 / 960;
+    (seconds * 1000 / crate::TIMEOUT_MS) as u32
+}
 /// Unanswered requests after a finished file that end the batch.
 const END_SILENCE: u32 = 3;
 
@@ -363,6 +374,8 @@ enum TxState {
     DataAck,
     /// Sent EOT; waiting for ACK (NAK: send it again).
     EotAck,
+    /// YMODEM-G: sending the file, a piece at a time ([`Sender::more`]).
+    Streaming,
     /// Sent the empty block 0; waiting for its ACK.
     EndAck,
 }
@@ -436,6 +449,19 @@ impl Sender {
             return Vec::new();
         }
         match self.state {
+            TxState::Streaming => self.more(),
+            // Nothing is lost on a line good enough for YMODEM-G, so the
+            // EOT isn't repeated: the extra ones would come in the middle
+            // of what follows.
+            TxState::EotAck if self.g => {
+                self.errors += 1;
+                let bytes = self.files.get(self.index).map_or(0, |f| f.data.len());
+                if self.errors > g_patience(bytes) {
+                    self.status = Status::Failed("the receiver didn't answer");
+                    return CANCEL.to_vec();
+                }
+                Vec::new()
+            }
             TxState::WantHeader | TxState::WantData => {
                 self.errors += 1;
                 if self.errors > MAX_HANDSHAKES {
@@ -446,6 +472,31 @@ impl Sender {
             }
             _ => self.resend(),
         }
+    }
+
+    /// A YMODEM-G file is on its way: call [`Sender::more`] whenever the
+    /// line has room.
+    pub fn streaming(&self) -> bool {
+        self.state == TxState::Streaming && !self.status.is_finished()
+    }
+
+    /// The next piece of a YMODEM-G file, the last with its EOT.
+    pub fn more(&mut self) -> Vec<u8> {
+        let mut out = Vec::new();
+        if !self.streaming() {
+            return out;
+        }
+        while self.offset < self.files[self.index].data.len() && out.len() < PIECE {
+            out.extend(self.next_block());
+            self.offset += self.current_len;
+            self.block = self.block.wrapping_add(1);
+        }
+        if self.offset >= self.files[self.index].data.len() {
+            out.push(EOT);
+            self.errors = 0;
+            self.state = TxState::EotAck;
+        }
+        out
     }
 
     fn resend(&mut self) -> Vec<u8> {
@@ -493,14 +544,8 @@ impl Sender {
                         out.push(EOT);
                         self.state = TxState::EotAck;
                     } else if self.g {
-                        // Stream the whole file, then EOT.
-                        while self.offset < self.files[self.index].data.len() {
-                            out.extend(self.next_block());
-                            self.offset += self.current_len;
-                            self.block = self.block.wrapping_add(1);
-                        }
-                        out.push(EOT);
-                        self.state = TxState::EotAck;
+                        self.state = TxState::Streaming;
+                        out.extend(self.more());
                     } else {
                         out.extend(self.next_block());
                         self.state = TxState::DataAck;
@@ -580,7 +625,8 @@ mod tests {
         let mut to_tx = rx.start();
         let mut got = Vec::new();
         for _ in 0..20_000 {
-            let to_rx = tx.on_bytes(&to_tx);
+            let mut to_rx = tx.on_bytes(&to_tx);
+            to_rx.extend(tx.more());
             to_tx = rx.on_bytes(&to_rx);
             got.extend(rx.take_completed());
             if tx.status().is_finished() && rx.status().is_finished() {
@@ -617,7 +663,7 @@ mod tests {
         vec![
             OutgoingFile {
                 name: "big.bin".into(),
-                data: data(5000, 1),
+                data: data(50_000, 1),
             },
             OutgoingFile {
                 name: "../etc/small".into(),
@@ -639,15 +685,15 @@ mod tests {
             assert_eq!(got.len(), 3);
             assert_eq!(
                 (got[0].name.as_str(), &got[0].data),
-                ("big.bin", &data(5000, 1))
+                ("big.bin", &data(50_000, 1))
             );
             assert_eq!(
                 (got[1].name.as_str(), &got[1].data),
                 ("small", &data(100, 2))
             );
             assert!(got[2].data.is_empty());
-            assert_eq!(rx.totals(), (3, 5100));
-            assert_eq!(tx.sent(), 5100);
+            assert_eq!(rx.totals(), (3, 50_100));
+            assert_eq!(tx.sent(), 50_100);
         }
     }
 

@@ -314,10 +314,14 @@ impl Transfer {
         each!(&self.engine, e => e.status())
     }
 
-    /// The other end turned the file down (ZMODEM's skip): the transfer
-    /// completed, and the file didn't go.
+    /// The other end turned a file down (ZMODEM's skip, Kermit's refusal):
+    /// the transfer completed, and the file didn't go.
     pub fn skipped(&self) -> bool {
-        matches!(&self.engine, Engine::ZmodemSend(s) if s.skipped())
+        match &self.engine {
+            Engine::ZmodemSend(s) => s.skipped(),
+            Engine::KermitSend(s) => s.skipped(),
+            _ => false,
+        }
     }
 
     pub fn is_finished(&self) -> bool {
@@ -330,9 +334,26 @@ impl Transfer {
         each!(&mut self.engine, e => e.on_bytes(input))
     }
 
-    /// Call regularly; fires the protocol timeout after [`TIMEOUT_MS`] of
-    /// silence. Returns bytes to transmit.
+    /// A file is being sent without waiting for answers (YMODEM-G):
+    /// [`Transfer::poll`] gives the next piece each time.
+    pub fn streaming(&self) -> bool {
+        matches!(&self.engine, Engine::YmodemSend(s) if s.streaming())
+    }
+
+    /// What was sent is still leaving, so an answer can't be due yet.
+    pub fn still_sending(&mut self, now: Instant) {
+        self.last_activity = now;
+    }
+
+    /// Call regularly, while the line has room for more; fires the protocol
+    /// timeout after [`TIMEOUT_MS`] of silence. Returns bytes to transmit.
     pub fn poll(&mut self, now: Instant) -> Vec<u8> {
+        if let Engine::YmodemSend(s) = &mut self.engine
+            && s.streaming()
+        {
+            self.last_activity = now;
+            return s.more();
+        }
         if self.is_finished() || now.duration_since(self.last_activity) < self.timeout {
             return Vec::new();
         }
@@ -764,6 +785,78 @@ mod tests {
             assert_eq!(got[0].data, data(3000));
             assert_eq!(got[1].name, "B.TXT");
         }
+    }
+
+    /// A megabyte by YMODEM-G to a board on a 14,400 bps modem, with half
+    /// a megabyte of room in the systems between: it takes 12 minutes, and
+    /// used to be given up 12 seconds after the last byte was handed over.
+    #[test]
+    fn ymodem_g_waits_for_a_slow_line() {
+        let mut now = Instant::now();
+        let file = data(1 << 20);
+        let (mut rx, mut to_tx) = Transfer::ymodem_receive(true, now);
+        let mut tx = Transfer::ymodem_send(
+            vec![ymodem::OutgoingFile {
+                name: "BIG.BIN".into(),
+                data: file.clone(),
+            }],
+            now,
+        );
+        // Handed over; then on its way.
+        let (mut waiting, mut between) = (Vec::new(), std::collections::VecDeque::new());
+        let mut got = Vec::new();
+        let mut most = 0;
+        for _ in 0..3000 {
+            now += Duration::from_millis(500);
+            waiting.extend(tx.on_bytes(&std::mem::take(&mut to_tx), now));
+            let room = (1usize << 19).saturating_sub(between.len());
+            let leaving = room.min(waiting.len());
+            between.extend(waiting.drain(..leaving));
+            if leaving > 0 && !waiting.is_empty() {
+                tx.still_sending(now);
+            }
+            if waiting.len() < 64 * 1024 {
+                waiting.extend(tx.poll(now));
+            }
+            most = most.max(waiting.len());
+            let arrived: Vec<u8> = between.drain(..between.len().min(720)).collect();
+            to_tx = rx.on_bytes(&arrived, now);
+            to_tx.extend(rx.poll(now));
+            got.extend(rx.take_files());
+            if rx.is_finished() && tx.is_finished() {
+                break;
+            }
+        }
+        assert_eq!(tx.status(), &Status::Complete);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].data, file);
+        assert!(most < 100 * 1024, "handed over a piece at a time: {most}");
+    }
+
+    /// A receiver that never answers the end of the file is given up.
+    #[test]
+    fn ymodem_g_gives_up_in_the_end() {
+        let mut now = Instant::now();
+        let mut tx = Transfer::ymodem_send(
+            vec![ymodem::OutgoingFile {
+                name: "A".into(),
+                data: data(5000),
+            }],
+            now,
+        );
+        tx.on_bytes(b"G", now);
+        tx.on_bytes(&[0x06], now);
+        assert!(!tx.on_bytes(b"G", now).is_empty());
+        let start = now;
+        while !tx.is_finished() {
+            now += Duration::from_secs(1);
+            // Not with the EOT again: it would come in the middle of what
+            // follows.
+            let sent = tx.poll(now);
+            assert!(sent.is_empty() || tx.is_finished(), "{sent:?}");
+        }
+        let took = now.duration_since(start).as_secs();
+        assert!((60..90).contains(&took), "{took} s");
     }
 
     #[test]

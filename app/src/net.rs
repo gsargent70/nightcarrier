@@ -5,8 +5,23 @@
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Weak};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+use crate::line::{PIECE, Piece, Socket, Waiting};
+
+/// How many events wait for the window; then the connection's thread waits
+/// too, and the board with it (CONN-16). With [`PIECE`] this is half a
+/// megabyte, taken in one frame.
+const EVENTS: usize = 128;
+
+/// The most that waits to be sent. A board that leaves this much isn't
+/// reading, and what it's still answered is dropped.
+const MOST_WAITING: usize = 1 << 20;
+
+/// How long a call that's been hung up may take to say goodbye.
+const GOODBYE: Duration = Duration::from_secs(2);
 
 pub enum NetEvent {
     Connected,
@@ -41,11 +56,18 @@ pub enum Question {
 
 /// Where typed bytes go.
 enum Writer {
-    Tcp(TcpStream),
-    Ssh(tokio::sync::mpsc::UnboundedSender<Vec<u8>>),
-    /// A connection thread that owns its stream (TLS) and writes what
-    /// arrives here.
-    Thread(mpsc::Sender<Vec<u8>>),
+    Ssh(tokio::sync::mpsc::UnboundedSender<Piece>),
+    /// A thread that writes what arrives here.
+    Thread(mpsc::Sender<Piece>),
+}
+
+/// Pass data on in pieces, so one enormous WebSocket message is no more
+/// for the screen than the same bytes from a plain line. `false` once
+/// nobody's listening.
+fn send_data(bytes: &[u8], send: impl Fn(NetEvent) -> bool) -> bool {
+    bytes
+        .chunks(PIECE)
+        .all(|piece| send(NetEvent::Data(piece.to_vec())))
 }
 
 /// What goes around the TCP connection.
@@ -65,6 +87,7 @@ fn open_line(
     port: u16,
     tls: Option<rustls::RootCertStore>,
     timeout: Duration,
+    socket: &Socket,
     send: &impl Fn(NetEvent) -> bool,
 ) -> Option<crate::tls::Line> {
     use crate::tls::Line;
@@ -75,6 +98,7 @@ fn open_line(
             return None;
         }
     };
+    socket.set(&s);
     let Some(roots) = tls else {
         return Some(Line::Plain(s));
     };
@@ -131,7 +155,11 @@ fn dial(host: &str, port: u16, timeout: Duration) -> Result<TcpStream, String> {
 pub struct Connection {
     writer: Option<Writer>,
     writer_rx: Receiver<Writer>,
-    events: Receiver<NetEvent>,
+    events: Option<Receiver<NetEvent>>,
+    waiting: Waiting,
+    socket: Socket,
+    /// Gone when the call's threads have ended.
+    running: Weak<()>,
 }
 
 impl Connection {
@@ -144,8 +172,10 @@ impl Connection {
         timeout: Duration,
         wake: impl Fn() + Send + 'static,
     ) -> Connection {
-        let (tx, events) = mpsc::channel();
+        let (tx, events) = mpsc::sync_channel(EVENTS);
         let (wtx, writer_rx) = mpsc::channel();
+        let (socket, alive) = (Socket::default(), Arc::new(()));
+        let (call_socket, running) = (socket.clone(), Arc::downgrade(&alive));
         thread::spawn(move || {
             let send = |ev| {
                 let ok = tx.send(ev).is_ok();
@@ -159,10 +189,24 @@ impl Connection {
                     return;
                 }
             };
-            let Ok(w) = s.try_clone() else { return };
-            if wtx.send(Writer::Tcp(w)).is_err() {
+            let Ok(mut w) = s.try_clone() else { return };
+            call_socket.set(&s);
+            let (out, to_write) = mpsc::channel::<Piece>();
+            if wtx.send(Writer::Thread(out)).is_err() {
                 return; // UI side went away (cancelled)
             }
+            let writing = alive.clone();
+            thread::spawn(move || {
+                let _writing = writing;
+                // Until it's hung up, or can't be written to: the other
+                // thread then says why.
+                for piece in to_write {
+                    if w.write_all(&piece).is_err() {
+                        break;
+                    }
+                }
+                w.shutdown(Shutdown::Both).ok();
+            });
             if !send(NetEvent::Connected) {
                 return;
             }
@@ -185,11 +229,15 @@ impl Connection {
                     }
                 }
             }
+            drop(alive);
         });
         Connection {
             writer: None,
             writer_rx,
-            events,
+            events: Some(events),
+            waiting: Waiting::default(),
+            socket,
+            running,
         }
     }
 
@@ -204,9 +252,12 @@ impl Connection {
         timeout: Duration,
         wake: impl Fn() + Send + 'static,
     ) -> Connection {
-        let (tx, events) = mpsc::channel();
+        let (tx, events) = mpsc::sync_channel(EVENTS);
         let (wtx, writer_rx) = mpsc::channel();
+        let (socket, alive) = (Socket::default(), Arc::new(()));
+        let (call_socket, running) = (socket.clone(), Arc::downgrade(&alive));
         thread::spawn(move || {
+            let _alive = alive;
             let send = |ev| {
                 let ok = tx.send(ev).is_ok();
                 wake();
@@ -214,7 +265,8 @@ impl Connection {
             };
             let subprotocols = [Some(crate::websocket::SUBPROTOCOL), None];
             for (attempt, subprotocol) in subprotocols.into_iter().enumerate() {
-                let Some(mut line) = open_line(&host, port, wrap.tls.clone(), timeout, &send)
+                let tls = wrap.tls.clone();
+                let Some(mut line) = open_line(&host, port, tls, timeout, &call_socket, &send)
                 else {
                     return;
                 };
@@ -225,7 +277,7 @@ impl Connection {
                         if wtx.send(Writer::Thread(out_tx)).is_err() || !send(NetEvent::Connected) {
                             return;
                         }
-                        let end = crate::tls::pump(&mut line, &out_rx, |b| send(NetEvent::Data(b)));
+                        let end = crate::tls::pump(&mut line, &out_rx, |b| send_data(&b, send));
                         if end.is_ok() {
                             line.close();
                         }
@@ -253,7 +305,7 @@ impl Connection {
                         if wtx.send(Writer::Thread(out_tx)).is_err() || !send(NetEvent::Connected) {
                             return;
                         }
-                        crate::websocket::pump(&mut ws, &out_rx, |b| send(NetEvent::Data(b)))
+                        crate::websocket::pump(&mut ws, &out_rx, |b| send_data(&b, send))
                     }
                 };
                 if let Err(why) = end {
@@ -265,7 +317,10 @@ impl Connection {
         Connection {
             writer: None,
             writer_rx,
-            events,
+            events: Some(events),
+            waiting: Waiting::default(),
+            socket,
+            running,
         }
     }
 
@@ -277,23 +332,35 @@ impl Connection {
         timeout: Duration,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Connection {
-        let (tx, events) = mpsc::channel();
+        let (tx, events) = mpsc::sync_channel(EVENTS);
         let (wtx, writer_rx) = mpsc::channel();
+        let (socket, alive) = (Socket::default(), Arc::new(()));
+        let (call_socket, running) = (socket.clone(), Arc::downgrade(&alive));
         let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
         wtx.send(Writer::Ssh(out_tx)).ok();
         let tx = std::sync::Mutex::new(tx);
         let send: crate::ssh::Send = std::sync::Arc::new(move |ev| {
-            let ok = tx.lock().is_ok_and(|tx| tx.send(ev).is_ok());
-            wake();
-            ok
+            let send = |ev| {
+                let ok = tx.lock().is_ok_and(|tx| tx.send(ev).is_ok());
+                wake();
+                ok
+            };
+            match ev {
+                NetEvent::Data(b) => send_data(&b, send),
+                ev => send(ev),
+            }
         });
         thread::spawn(move || {
-            crate::ssh::run(host, port, params, timeout, send, out_rx);
+            let _alive = alive;
+            crate::ssh::run(host, port, params, timeout, send, out_rx, call_socket);
         });
         Connection {
             writer: None,
             writer_rx,
-            events,
+            events: Some(events),
+            waiting: Waiting::default(),
+            socket,
+            running,
         }
     }
 
@@ -303,35 +370,206 @@ impl Connection {
         {
             self.writer = Some(w);
         }
-        self.events.try_iter().collect()
+        // As much as was waiting: a fast board sends more meanwhile, and
+        // the window has other things to do.
+        let events = self.events.iter().flat_map(|e| e.try_iter());
+        events.take(EVENTS).collect()
+    }
+
+    /// Bytes handed over that the board hasn't been sent yet.
+    pub fn waiting(&self) -> usize {
+        self.waiting.bytes()
     }
 
     pub fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
-        match &mut self.writer {
-            Some(Writer::Tcp(w)) => w.write_all(bytes),
-            Some(Writer::Ssh(out)) => out
-                .send(bytes.to_vec())
-                .map_err(|_| io::Error::new(io::ErrorKind::NotConnected, "session ended")),
-            Some(Writer::Thread(out)) => out
-                .send(bytes.to_vec())
-                .map_err(|_| io::Error::new(io::ErrorKind::NotConnected, "session ended")),
-            None => Ok(()),
+        let Some(writer) = &self.writer else {
+            return Ok(());
+        };
+        if self.waiting.bytes() > MOST_WAITING {
+            return Err(io::Error::other("the board isn't reading"));
         }
+        for piece in self.waiting.pieces(bytes) {
+            let sent = match writer {
+                Writer::Ssh(out) => out.send(piece).is_ok(),
+                Writer::Thread(out) => out.send(piece).is_ok(),
+            };
+            if !sent {
+                return Err(io::Error::new(io::ErrorKind::NotConnected, "session ended"));
+            }
+        }
+        Ok(())
     }
 
+    /// Hang up. What was already handed over still goes, if the board takes
+    /// it soon.
     pub fn close(&mut self) {
-        match self.writer.take() {
-            Some(Writer::Tcp(w)) => {
-                w.shutdown(Shutdown::Both).ok();
-            }
-            // Dropping the sender ends the session.
-            Some(Writer::Ssh(_) | Writer::Thread(_)) | None => {}
+        // Without these the call's threads end by themselves...
+        self.writer = None;
+        let (_, nobody) = mpsc::channel();
+        self.writer_rx = nobody;
+        if self.events.take().is_none() {
+            return; // closed before
         }
+        // ...unless the board has one stuck.
+        let (socket, running) = (self.socket.clone(), self.running.clone());
+        thread::spawn(move || {
+            let end = Instant::now() + GOODBYE;
+            while running.strong_count() > 0 {
+                if Instant::now() > end {
+                    return socket.shut();
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
     }
 }
 
 impl Drop for Connection {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn listener() -> (TcpListener, u16) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        (l, port)
+    }
+
+    fn connected(port: u16) -> Connection {
+        let secs = Duration::from_secs(5);
+        let mut c = Connection::open("127.0.0.1".into(), port, secs, || {});
+        until(5, || {
+            c.poll().iter().any(|e| matches!(e, NetEvent::Connected))
+        });
+        c
+    }
+
+    fn until(secs: u64, mut done: impl FnMut() -> bool) {
+        let end = Instant::now() + Duration::from_secs(secs);
+        while !done() {
+            assert!(Instant::now() < end, "it took more than {secs} s");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// The review's report: a board that stops reading froze the window.
+    #[test]
+    fn a_board_that_never_reads_holds_nothing_up() {
+        let (l, port) = listener();
+        let mut c = connected(port);
+        let _board = l.accept().unwrap();
+        let start = Instant::now();
+        let mut refused = false;
+        // More than any system's own buffers hold.
+        for _ in 0..1000 {
+            refused |= c.send(&[b'x'; 64 * 1024]).is_err();
+        }
+        assert!(refused, "what waits has a limit");
+        assert!(c.waiting() <= MOST_WAITING + 64 * 1024);
+        assert!(start.elapsed() < Duration::from_secs(2));
+        // And hanging up ends the call, though its thread is stuck.
+        let running = c.running.clone();
+        c.close();
+        assert!(start.elapsed() < Duration::from_secs(2));
+        until(10, || running.strong_count() == 0);
+        assert_eq!(c.waiting(), 0);
+    }
+
+    /// The same inside TLS, where one thread reads and writes.
+    #[test]
+    fn a_tls_board_that_never_reads_can_be_hung_up() {
+        let (l, port) = listener();
+        let front = crate::tls::test_board::front(&crate::tls::test_board::SELF_MADE, port);
+        let wrap = Wrap {
+            tls: Some(rustls::RootCertStore::empty()),
+            websocket: None,
+        };
+        let secs = Duration::from_secs(5);
+        let mut c = Connection::open_wrapped("127.0.0.1".into(), front, wrap, secs, || {});
+        let mut up = false;
+        until(5, || {
+            for e in c.poll() {
+                match e {
+                    NetEvent::Ask(Question::Certificate { reply, .. }) => {
+                        reply.send(true).unwrap();
+                    }
+                    NetEvent::Connected => up = true,
+                    _ => {}
+                }
+            }
+            up
+        });
+        let _board = l.accept().unwrap();
+        for _ in 0..1000 {
+            let _ = c.send(&[b'x'; 64 * 1024]);
+        }
+        let running = c.running.clone();
+        c.close();
+        until(10, || running.strong_count() == 0);
+    }
+
+    /// What was typed just before hanging up still goes.
+    #[test]
+    fn the_last_words_arrive() {
+        let (l, port) = listener();
+        let mut c = connected(port);
+        let (mut board, _) = l.accept().unwrap();
+        let words = vec![b'g'; 200_000];
+        c.send(&words).unwrap();
+        c.close();
+        drop(c);
+        let mut heard = Vec::new();
+        board.read_to_end(&mut heard).unwrap();
+        assert_eq!(heard, words);
+    }
+
+    /// A board faster than the window waits; nothing it sent is lost.
+    #[test]
+    fn a_flood_waits_at_the_board() {
+        const FLOOD: usize = 100 << 20;
+        let (l, port) = listener();
+        let mut c = connected(port);
+        let (mut board, _) = l.accept().unwrap();
+        let sent = Arc::new(AtomicUsize::new(0));
+        let count = sent.clone();
+        thread::spawn(move || {
+            while count.load(Ordering::SeqCst) < FLOOD {
+                if board.write_all(&[b'x'; 64 * 1024]).is_err() {
+                    return;
+                }
+                count.fetch_add(64 * 1024, Ordering::SeqCst);
+            }
+        });
+        // The window is busy with something else.
+        let mut last = usize::MAX;
+        until(20, || {
+            thread::sleep(Duration::from_millis(300));
+            let now = sent.load(Ordering::SeqCst);
+            std::mem::replace(&mut last, now) == now
+        });
+        assert!(last < FLOOD / 2, "{last} bytes were taken in");
+        let mut got = 0;
+        until(30, || {
+            let events = c.poll();
+            assert!(events.len() <= EVENTS);
+            for e in events {
+                match e {
+                    NetEvent::Data(b) => {
+                        assert!(b.len() <= PIECE);
+                        got += b.len();
+                    }
+                    NetEvent::Closed(_) => {}
+                    _ => panic!("something else"),
+                }
+            }
+            got == FLOOD
+        });
     }
 }

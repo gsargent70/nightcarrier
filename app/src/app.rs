@@ -60,6 +60,18 @@ use select::SelAction;
 /// terminal as garbage.
 const DRAIN_AFTER_ABORT: Duration = Duration::from_secs(2);
 
+/// The most text that waits to be shown at the modem speed: past it the
+/// board waits (CONN-16).
+const MOST_QUEUED: usize = 1 << 20;
+
+/// The most of a session kept as "Active", and how much goes at once when
+/// there's more (CONN-16). The screen's own history is far shorter.
+const MOST_ACTIVE: usize = 64 << 20;
+const ACTIVE_STEP: usize = 8 << 20;
+
+/// While less than this waits to be sent, a transfer hands over more.
+const ROOM: usize = 64 * 1024;
+
 /// Replay speed: about 2400 baud.
 const REPLAY_CPS: f64 = 240.0;
 
@@ -255,6 +267,8 @@ pub struct App {
     /// ZMODEM downloads saved during the current transfer, and the last
     /// save error.
     saved_files: Vec<PathBuf>,
+    /// What waited to be sent when the transfer was last looked at.
+    line_waiting: usize,
     /// The board the last download came from, for a mail packet in it
     /// (MAIL-04).
     saved_from: Option<crate::mail::Line>,
@@ -486,6 +500,7 @@ impl App {
             zmodem_upload_wanted: false,
             rep_upload: None,
             saved_files: Vec::new(),
+            line_waiting: 0,
             saved_from: None,
             open_with: Default::default(),
             save_error: None,
@@ -870,6 +885,9 @@ impl App {
     }
 
     fn poll_network(&mut self) {
+        if self.display_queue.len() > MOST_QUEUED {
+            return; // show_queued() makes room, and asks for more frames
+        }
         let Some(session) = &mut self.session else {
             return;
         };
@@ -945,7 +963,15 @@ impl App {
                         // A Multi-Punter header: the board is offering a
                         // batch (C64 boards; XFER-10).
                         let mut batch = None;
+                        // As `can_start_transfer`: a paste would type into
+                        // it. The board offers again.
+                        let free = self.paste.is_none() && self.dialog.is_none();
+                        if !free {
+                            self.punter_spot = multi::HeaderParser::default();
+                            self.kermit_spot.clear();
+                        }
                         if found.is_none()
+                            && free
                             && self.config.multi_punter_auto
                             && self.machine.punter_transfers()
                             && let Some((header, at)) = multi::spot(&mut self.punter_spot, &bytes)
@@ -956,6 +982,7 @@ impl App {
                         // A Kermit sender's first packet (XFER-14).
                         let mut kermit = None;
                         if found.is_none()
+                            && free
                             && batch.is_none()
                             && self.config.kermit_auto
                             && let Some((rest, at)) = kermit::spot(&mut self.kermit_spot, &bytes)
@@ -964,6 +991,9 @@ impl App {
                             kermit = Some(rest);
                         }
                         self.active.extend_from_slice(&bytes[..shown]);
+                        if self.active.len() > MOST_ACTIVE + ACTIVE_STEP {
+                            self.active.drain(..self.active.len() - MOST_ACTIVE);
+                        }
                         if let Some(log) = &mut self.log
                             && let Err(e) = log.write(&bytes[..shown])
                         {
@@ -977,7 +1007,11 @@ impl App {
                             }
                             self.display_queue.extend(&bytes[..shown]);
                         } else {
-                            self.machine.feed(&bytes[..shown], &mut self.screen);
+                            machines::feed(
+                                self.machine.as_mut(),
+                                &bytes[..shown],
+                                &mut self.screen,
+                            );
                             // e.g. ANSI cursor-position reports.
                             outgoing.extend(self.machine.take_reply());
                         }
@@ -1095,7 +1129,7 @@ impl App {
         self.tx += bytes.len() as u64;
         self.cursor_activity = Instant::now();
         if session.echo {
-            self.machine.feed(bytes, &mut self.screen);
+            machines::feed(self.machine.as_mut(), bytes, &mut self.screen);
             // What's shown is what's logged.
             if let Some(log) = &mut self.log {
                 let _ = log.write(bytes);
@@ -1220,7 +1254,11 @@ impl App {
         let Some(r) = &mut self.replay else { return };
         let target = ((r.started.elapsed().as_secs_f64() * REPLAY_CPS) as usize).min(r.data.len());
         if target > r.pos {
-            self.machine.feed(&r.data[r.pos..target], &mut self.screen);
+            machines::feed(
+                self.machine.as_mut(),
+                &r.data[r.pos..target],
+                &mut self.screen,
+            );
             r.pos = target;
         }
         if r.pos >= r.data.len() {
@@ -1235,7 +1273,7 @@ impl App {
     fn rerender_active(&mut self) {
         self.reset_screen();
         let data = std::mem::take(&mut self.active);
-        self.machine.feed(&data, &mut self.screen);
+        machines::feed(self.machine.as_mut(), &data, &mut self.screen);
         self.active = data;
         // Its bells have rung and its tunes have played already.
         self.machine.take_bell();
@@ -1276,7 +1314,7 @@ impl App {
         self.display_last = now;
         if n > 0 {
             let bytes: Vec<u8> = self.display_queue.drain(..n).collect();
-            self.machine.feed(&bytes, &mut self.screen);
+            machines::feed(self.machine.as_mut(), &bytes, &mut self.screen);
             let reply = self.machine.take_reply();
             self.send_raw(&reply);
             self.cursor_activity = now;

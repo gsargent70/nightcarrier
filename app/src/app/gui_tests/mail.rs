@@ -715,3 +715,68 @@ fn a_message_being_written_is_never_lost() {
     assert_eq!(body(&h), None, "discarded");
     assert!(!std::fs::read_to_string(&state).unwrap().contains("draft"));
 }
+
+/// A Kermit packet with its one-character check.
+fn kermit(seq: u8, kind: u8, data: &[u8]) -> Vec<u8> {
+    let mut p = vec![data.len() as u8 + 3 + 32, seq + 32, kind];
+    p.extend(data);
+    let sum: u32 = p.iter().map(|&b| u32::from(b)).sum();
+    p.push(((sum + ((sum & 0xC0) >> 6)) & 0x3F) as u8 + 32);
+    p.insert(0, 1);
+    p.push(b'\r');
+    p
+}
+
+/// A board that refuses the reply packet over Kermit has none of the
+/// replies: they still wait (XFER-16).
+#[test]
+fn replies_refused_over_kermit_still_wait() {
+    use nightcarrier_transfer::Kind;
+    let s = Scratch::new("mail-kermit");
+    let board = FakeBoard::start(Behaviour::Answer(b"Ready.".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Test board", "ansi")];
+    s.save(&config);
+    let file = s.dir.join("VERT.QWK");
+    std::fs::write(&file, packet()).unwrap();
+    let mut h = app(&s.config_path());
+    super::keys::call(&mut h, "Test board", "Ready.");
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    click(&mut h, "Next Unread");
+    click(&mut h, "Reply");
+    click(&mut h, "Keep to Send");
+    for refuse in [true, false] {
+        board.clear();
+        h.state_mut().upload_replies("VERT", Kind::KermitSend);
+        // Answer each packet once: Y, and N in it for the file's details.
+        let mut answered = 0;
+        wait_for(&mut h, 20.0, "the end of the upload", |h| {
+            let got = board.received();
+            let packets: Vec<&[u8]> = got.split(|&b| b == 1).skip(1).collect();
+            if let Some(p) = packets.get(answered)
+                && p.last() == Some(&b'\r')
+            {
+                let (seq, kind) = (p[1] - 32, p[2]);
+                let data: &[u8] = match kind {
+                    // It takes file details, and nothing else special.
+                    b'S' => b"~% @-#N1 (",
+                    b'A' if refuse => b"N",
+                    _ => b"",
+                };
+                board.send(&kermit(seq, b'Y', data));
+                answered += 1;
+            }
+            h.state().transfer.is_none()
+        });
+        h.run_steps(3);
+        assert!(answered >= 4, "{answered} packets");
+        if refuse {
+            assert_eq!(waiting(&h).len(), 1);
+            assert!(h.state().status.contains("still waiting"));
+        } else {
+            assert!(waiting(&h).is_empty());
+            assert_eq!(h.state().status, "1 reply sent to Vertrauen.");
+        }
+    }
+}

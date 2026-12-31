@@ -22,6 +22,7 @@ use russh::keys::ssh_key::{Fingerprint, HashAlg, public::KeyData};
 use russh::{ChannelMsg, Disconnect, Preferred, cipher, kex, mac};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::line::{Piece, Socket};
 use crate::net::{NetEvent, Question};
 
 /// What the session asks the server for.
@@ -49,7 +50,8 @@ pub fn run(
     params: SshParams,
     connect_timeout: Duration,
     send: Send,
-    out: mpsc::UnboundedReceiver<Vec<u8>>,
+    out: mpsc::UnboundedReceiver<Piece>,
+    socket: Socket,
 ) {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -68,6 +70,7 @@ pub fn run(
         connect_timeout,
         send.clone(),
         out,
+        socket,
     ));
     match result {
         Ok(Some(why)) => {
@@ -169,7 +172,8 @@ async fn session(
     params: SshParams,
     connect_timeout: Duration,
     send: Send,
-    mut out: mpsc::UnboundedReceiver<Vec<u8>>,
+    mut out: mpsc::UnboundedReceiver<Piece>,
+    socket: Socket,
 ) -> Result<Option<String>, String> {
     // The timeout covers the connection and the start of the SSH
     // handshake, up to the board showing its host key: a board that takes
@@ -192,6 +196,14 @@ async fn session(
         Ok(Ok(s)) => s,
     };
     stream.set_nodelay(true).ok();
+    // By way of the plain kind, which can be shut from another thread.
+    let stream = stream
+        .into_std()
+        .and_then(|s| {
+            socket.set(&s);
+            tokio::net::TcpStream::from_std(s)
+        })
+        .map_err(|e| format!("Connection failed ({e})"))?;
     let config = Arc::new(client::Config {
         preferred: preferred(),
         keepalive_interval: Some(Duration::from_secs(60)),
@@ -256,8 +268,8 @@ async fn session(
                 Some(_) => {}
             },
             bytes = out.recv() => match bytes {
-                Some(bytes) => {
-                    if let Err(e) = channel.data_bytes(bytes).await {
+                Some(piece) => {
+                    if let Err(e) = channel.data_bytes(piece.to_vec()).await {
                         break Some(format!("Disconnected ({e})"));
                     }
                 }
@@ -610,7 +622,7 @@ mod tests {
     ) -> (
         std_mpsc::Receiver<String>,
         std_mpsc::Receiver<Vec<u8>>,
-        mpsc::UnboundedSender<Vec<u8>>,
+        mpsc::UnboundedSender<Piece>,
     ) {
         let (log_tx, log_rx) = std_mpsc::channel::<String>();
         let (raw_tx, raw_rx) = std_mpsc::channel::<Vec<u8>>();
@@ -660,6 +672,7 @@ mod tests {
                 Duration::from_secs(5),
                 send,
                 out_rx,
+                Socket::default(),
             )
         });
         (log_rx, raw_rx, out_tx)
@@ -697,12 +710,12 @@ mod tests {
         assert!(seen.contains(&"connected".to_string()));
         assert!(!seen.iter().any(|l| l.starts_with("login")), "{seen:?}");
         assert_eq!(*term.lock().unwrap(), "ansi-bbs 80x25");
-        out.send(b"hi".to_vec()).unwrap();
+        out.send(b"hi".to_vec().into()).unwrap();
         read_until(&log, "data [hi]");
         // Every byte value arrives unchanged (transfers depend on it).
         let all: Vec<u8> = (0..=255).collect();
         while raw.try_recv().is_ok() {} // the replies read above
-        out.send(all.clone()).unwrap();
+        out.send(all.clone().into()).unwrap();
         // The board answers each chunk it gets with "[chunk]".
         let mut got = Vec::new();
         while got.len() < all.len() {
@@ -712,7 +725,7 @@ mod tests {
             got.extend_from_slice(&reply[1..reply.len() - 1]);
         }
         assert_eq!(got, all);
-        out.send(b"bye".to_vec()).unwrap();
+        out.send(b"bye".to_vec().into()).unwrap();
         read_until(&log, "closed Disconnected (the board ended the session)");
     }
 

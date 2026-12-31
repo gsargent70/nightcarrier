@@ -961,7 +961,7 @@ impl App {
             m.reset();
             let mut s = m.new_screen(true);
             s.set_background(e.background);
-            m.feed(&bytes, &mut s);
+            machines::feed(m.as_mut(), &bytes, &mut s);
             self.preview = Some(Preview { key, screen: s });
         }
         let Some(p) = &self.preview else { return };

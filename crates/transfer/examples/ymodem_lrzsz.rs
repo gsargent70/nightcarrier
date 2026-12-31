@@ -107,7 +107,7 @@ fn main() {
                 Err(e) => eprintln!("{:6.2} {e:?}", start.elapsed().as_secs_f32()),
             }
         }
-        let out = match got {
+        let mut out = match got {
             Ok(bytes) => match &mut e {
                 E::R(r) => r.on_bytes(&bytes),
                 E::S(s) => s.on_bytes(&bytes),
@@ -128,6 +128,12 @@ fn main() {
                 break;
             }
         };
+        // (YMODEM-G's file comes in pieces.)
+        if let E::S(s) = &mut e {
+            while s.streaming() {
+                out.extend(s.more());
+            }
+        }
         if let E::R(r) = &mut e {
             for f in r.take_completed() {
                 std::fs::write(std::path::Path::new(dir).join(&f.name), &f.data).unwrap();

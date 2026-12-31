@@ -36,6 +36,16 @@ All notable changes to NightCarrier. Versions follow
   there.
 - **Fixed:** deleting an address-book entry also deleted its password from
   the keyring when another entry for the same board still used it.
+- **Fixed:** mail replies the board refused over Kermit were marked as
+  sent. They stay under To Send.
+- **Fixed:** a board that stopped reading what NightCarrier sent froze the
+  window, and Alt+H with it. A board that sends faster than NightCarrier
+  can show, or one enormous WebSocket message, could fill the computer's
+  memory.
+- **Fixed:** YMODEM-G uploads failed on slow lines when the last of the
+  file took more than about 12 seconds to leave.
+- **Fixed:** a Kermit or Multi-Punter download could start while a paste
+  was still being typed, which then typed into it.
 - **Fixed:** a power cut just after a save could leave the settings file
   empty.
 

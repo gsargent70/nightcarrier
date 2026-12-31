@@ -246,7 +246,7 @@ pub fn would_block(e: &io::Error) -> bool {
 /// else the reason the board's side ended.
 pub fn pump<S: Read + Write>(
     stream: &mut S,
-    outgoing: &std::sync::mpsc::Receiver<Vec<u8>>,
+    outgoing: &std::sync::mpsc::Receiver<crate::line::Piece>,
     mut incoming: impl FnMut(Vec<u8>) -> bool,
 ) -> Result<(), String> {
     use std::sync::mpsc::TryRecvError;
@@ -482,7 +482,7 @@ mod tests {
         let (mut s, _) = call(port, "localhost", RootCertStore::empty()).unwrap();
         s.sock.set_read_timeout(Some(POLL)).unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
-        tx.send(b"abc".to_vec()).unwrap();
+        tx.send(b"abc".to_vec().into()).unwrap();
         let mut got = Vec::new();
         let end = pump(&mut s, &rx, |b| {
             got.extend(b);

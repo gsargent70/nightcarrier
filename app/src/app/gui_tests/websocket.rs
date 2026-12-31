@@ -152,3 +152,57 @@ fn a_minitel_service_gets_no_telnet() {
     });
     assert_eq!(board.received(), b"\x01Cu<\x04Q\x13A");
 }
+
+/// One WebSocket message of clear-screen codes is shown in pieces: as one
+/// batch, 256 KB of them took 3 GB (CONN-16).
+#[test]
+fn a_huge_message_comes_in_pieces() {
+    use crate::net::{Connection, NetEvent, Wrap};
+    use std::time::{Duration, Instant};
+    use tungstenite::Message;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    // The second is more than is taken.
+    std::thread::spawn(move || {
+        for size in [1 << 20, 5 << 20] {
+            let (sock, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept_hdr(
+                sock,
+                |_: &tungstenite::handshake::server::Request,
+                 mut r: tungstenite::handshake::server::Response| {
+                    let binary = "binary".parse().unwrap();
+                    r.headers_mut().insert("Sec-WebSocket-Protocol", binary);
+                    Ok(r)
+                },
+            )
+            .unwrap();
+            let _ = ws.send(Message::binary(vec![0x0C; size]));
+            let _ = ws.read();
+        }
+    });
+    for (size, taken) in [(1usize << 20, true), (5 << 20, false)] {
+        let wrap = Wrap {
+            tls: None,
+            websocket: Some(format!("ws://127.0.0.1:{port}/")),
+        };
+        let wait = Duration::from_secs(5);
+        let mut c = Connection::open_wrapped("127.0.0.1".into(), port, wrap, wait, || {});
+        let end = Instant::now() + Duration::from_secs(20);
+        let (mut got, mut closed) = (0, false);
+        while got < size && !closed {
+            assert!(Instant::now() < end, "{got} bytes after 20 s");
+            for e in c.poll() {
+                match e {
+                    NetEvent::Data(b) => {
+                        assert!(b.len() <= crate::line::PIECE);
+                        got += b.len();
+                    }
+                    NetEvent::Closed(_) | NetEvent::Failed(_) => closed = true,
+                    _ => {}
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!((got == size, closed), (taken, !taken));
+    }
+}

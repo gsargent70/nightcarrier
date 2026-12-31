@@ -386,7 +386,8 @@ Telnet or SSH, **Ymodem-G Receive** is faster: it streams without waiting
 for each block to be acknowledged, so a damaged block stops the transfer
 instead of being sent again. To upload, start the board's YMODEM upload,
 then **Ymodem Send…** (Alt+T) and pick the files; NightCarrier follows the
-board's choice of YMODEM or YMODEM-G. YMODEM has been checked against
+board's choice of YMODEM or YMODEM-G. At the end of a YMODEM-G upload it
+may wait a while on a slow line, until the board has all of it. YMODEM has been checked against
 `lrzsz` (`sb` / `rb`), both ways and in both modes.
 
 **Kermit** is offered by many CP/M, Atari ST, Apple and Unix boards. Start

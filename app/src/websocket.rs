@@ -15,12 +15,17 @@ use std::time::Duration;
 use tungstenite::client::IntoClientRequest;
 use tungstenite::error::{ProtocolError, SubProtocolError};
 use tungstenite::handshake::HandshakeError;
+use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Error, Message, WebSocket};
 
 use crate::tls::{Line, would_block};
 
 /// The subprotocol offered first.
 pub const SUBPROTOCOL: &str = "binary";
+
+/// The largest message taken. Boards send a screen or so at a time; one
+/// that sends more than this at once means no good.
+const MAX_MESSAGE: usize = 4 << 20;
 
 /// Why the WebSocket handshake failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -51,7 +56,10 @@ pub fn handshake(
             .insert("Sec-WebSocket-Protocol", value);
     }
     line.socket().set_read_timeout(Some(timeout)).ok();
-    match tungstenite::client(request, line) {
+    let limits = WebSocketConfig::default()
+        .max_message_size(Some(MAX_MESSAGE))
+        .max_frame_size(Some(MAX_MESSAGE));
+    match tungstenite::client::client_with_config(request, line, Some(limits)) {
         Ok((ws, _)) => Ok(ws),
         Err(HandshakeError::Interrupted(_)) => Err(Refused::Other("timeout".into())),
         Err(HandshakeError::Failure(Error::Protocol(
@@ -72,7 +80,7 @@ pub fn handshake(
 /// Text frames from the board count as their UTF-8 bytes.
 pub fn pump(
     ws: &mut WebSocket<Line>,
-    outgoing: &Receiver<Vec<u8>>,
+    outgoing: &Receiver<crate::line::Piece>,
     mut incoming: impl FnMut(Vec<u8>) -> bool,
 ) -> Result<(), String> {
     ws.get_ref()
@@ -82,7 +90,7 @@ pub fn pump(
     loop {
         loop {
             match outgoing.try_recv() {
-                Ok(bytes) => ws.send(Message::binary(bytes)).map_err(short)?,
+                Ok(piece) => ws.send(Message::binary(piece.to_vec())).map_err(short)?,
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     let _ = ws.close(None);
@@ -272,7 +280,7 @@ mod tests {
         assert_eq!(f.offered.lock().unwrap().as_slice(), ["binary"]);
         assert_eq!(f.paths.lock().unwrap().as_slice(), ["/telnet"]);
         let (tx, rx) = std::sync::mpsc::channel();
-        tx.send(b"\xffabc".to_vec()).unwrap();
+        tx.send(b"\xffabc".to_vec().into()).unwrap();
         let mut got = Vec::new();
         let end = pump(&mut ws, &rx, |b| {
             got.extend(b);

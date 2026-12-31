@@ -432,3 +432,78 @@ fn two_open_copies_keep_each_others_boards() {
     let calls = saved.call_stats("127.0.0.1", board.port).unwrap().calls;
     assert_eq!((calls, saved.theme.as_str()), (1, "light"));
 }
+
+/// A board that floods the caller with questions and never reads the
+/// answers (CONN-16): the window keeps working, and hangs up when told.
+#[test]
+fn a_board_that_floods_and_never_reads_can_be_hung_up() {
+    use std::io::Write;
+    use std::time::Instant;
+    let s = Scratch::new("flood");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut sock, _) = listener.accept().unwrap();
+        let ask = b"\x1b[6n".repeat(16 * 1024);
+        // Forty megabytes, unless it's hung up.
+        for _ in 0..640 {
+            if sock.write_all(&ask).is_err() {
+                return;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(30));
+    });
+    let mut config = s.config();
+    let mut e = nightcarrier_book::Entry::new("Flood", "127.0.0.1", port);
+    e.machine = "ansi".into();
+    config.address_book = vec![e];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    super::keys::open_and_connect(&mut h, "Flood");
+    let refused = "Send failed: the board isn't reading";
+    let mut longest = Duration::ZERO;
+    let end = Instant::now() + Duration::from_secs(60);
+    while h.state().status != refused {
+        assert!(Instant::now() < end, "status: {}", h.state().status);
+        let start = Instant::now();
+        h.step();
+        longest = longest.max(start.elapsed());
+    }
+    // (12 seconds before; this is a slow debug build on a busy machine.)
+    assert!(longest < Duration::from_secs(3), "a frame took {longest:?}");
+    press(&mut h, Modifiers::ALT, Key::H);
+    assert!(h.state().session.is_none());
+}
+
+/// A Kermit download offered while a paste is being typed waits for it:
+/// the paste would go on into the transfer.
+#[test]
+fn a_kermit_download_waits_for_a_paste() {
+    let s = Scratch::new("kermit-paste");
+    let board = FakeBoard::start(Behaviour::Answer(b"Ready.".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Files", "ansi")];
+    config.paste_char_delay_ms = 200;
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Files", "Ready.");
+    let file = nightcarrier_transfer::kermit::OutgoingFile {
+        name: "A.TXT".into(),
+        data: b"text".to_vec(),
+    };
+    let (_, first) =
+        nightcarrier_transfer::Transfer::kermit_send(vec![file], std::time::Instant::now());
+    h.state_mut().start_paste(&"typing ".repeat(50));
+    board.send(&first);
+    let rx = h.state().rx;
+    wait_for(&mut h, 5.0, "the offer", |h| h.state().rx > rx);
+    idle(&mut h, 0.3);
+    assert!(h.state().transfer.is_none());
+    assert!(h.state().paste.is_some());
+    // The board asks again once it's done.
+    h.state_mut().stop_paste();
+    board.send(&first);
+    wait_for(&mut h, 5.0, "the download", |h| {
+        h.state().transfer.is_some()
+    });
+}

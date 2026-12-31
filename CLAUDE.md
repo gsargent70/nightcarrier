@@ -204,7 +204,12 @@ first machine profile. Private notes that must stay out of the repo are in
   (`crates/book/src/rescue.rs` reads one),
   `app/unsaved.rs` the received files that couldn't be saved (XFER-15),
   `app/dial.rs` the dial queue (a pure state machine plus its window) and
-  `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP,
+  `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP
+  (CONN-16: the window never writes to a socket or waits for one. Bytes go
+  out through `Connection::send` as counted `line::Piece`s, events come in
+  through a bounded channel, both in 4 KB pieces, and `machines::feed`
+  gives a machine nothing bigger: it drops old history only between
+  pieces. A transfer that streams is polled only while the line has room),
   Telnet over TLS via `tls.rs` (CONN-12: rustls with *ring*, a
   certificate no authority vouches for is asked about like an SSH host
   key and kept in `Config::tls_certs`; `tls::test_board::front` puts a TLS

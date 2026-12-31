@@ -826,6 +826,12 @@ impl Sender {
         (self.sent_files, self.sent_bytes)
     }
 
+    /// The batch ended in order, and the receiver refused a file or gave
+    /// one up.
+    pub fn skipped(&self) -> bool {
+        self.status == Status::Complete && self.sent_files < self.files.len()
+    }
+
     pub fn cancel(&mut self) -> Vec<u8> {
         if self.status.is_finished() {
             return Vec::new();
@@ -1227,6 +1233,7 @@ mod tests {
             let names: Vec<_> = got.iter().map(|f| f.name.as_str()).collect();
             assert_eq!(names, want);
             assert_eq!(tx.sent().0, want.len());
+            assert!(tx.skipped(), "a file didn't go");
         }
     }
 
