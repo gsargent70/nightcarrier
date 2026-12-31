@@ -955,6 +955,8 @@ pub(crate) mod tests {
     }
 
     /// A copy started from inside another AppImage isn't that AppImage.
+    /// (AppImages are Linux's, and so are these paths.)
+    #[cfg(unix)]
     #[test]
     fn only_its_own_appimage_counts() {
         let own = |exe: &str, folder: Option<&str>| {
