@@ -24,7 +24,7 @@ pub(super) struct SessionText {
     /// `first` rows from the start of the session.
     history: VecDeque<String>,
     first: u64,
-    /// Machine and character set the lines were made with.
+    /// Machine, character set and screen the lines were made with.
     made_for: String,
     /// The screen's rows, as text lines, without its empty bottom rows.
     screen: Vec<String>,
@@ -106,6 +106,12 @@ impl SessionText {
 }
 
 impl App {
+    /// What the text was made from: another machine, character set or
+    /// screen means starting again.
+    fn session_text_key(&self) -> String {
+        format!("{}|{}|{}", self.machine_id, self.charset, self.screens)
+    }
+
     pub(super) fn toggle_session_text(&mut self) {
         self.windows.session_text = match self.windows.session_text {
             Some(_) => None,
@@ -115,7 +121,7 @@ impl App {
 
     /// Save the session's text (from the window's Save button).
     pub(super) fn save_session_text(&mut self, path: &std::path::Path) {
-        let made_for = format!("{}|{}", self.machine_id, self.charset);
+        let made_for = self.session_text_key();
         let mut st = SessionText::new();
         st.refresh(&self.screen, self.machine.as_ref(), &made_for);
         let lines = st.len();
@@ -132,7 +138,7 @@ impl App {
             return;
         };
         if st.refreshed.is_none_or(|t| t.elapsed() >= REFRESH) {
-            let made_for = format!("{}|{}", self.machine_id, self.charset);
+            let made_for = self.session_text_key();
             st.refresh(&self.screen, self.machine.as_ref(), &made_for);
         }
         ctx.request_repaint_after(REFRESH);

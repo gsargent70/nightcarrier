@@ -16,7 +16,8 @@ first machine profile. Private notes that must stay out of the repo are in
   - `cargo clippy -p nightcarrier --features test-control --all-targets`
   - `cargo test --workspace`
 - GitHub Actions (`.github/workflows/ci.yml`) runs the same checks, with
-  clippy warnings as errors, on every PR and on `main`. Check it's green
+  clippy warnings as errors, on every PR and on `main` (there with a Mac
+  test run too, TEST-11). Check it's green
   before asking for a merge (`gh pr checks N`).
 - MSRV is 1.90, so newer crates are held back: **eframe 0.33**, **rfd 0.17**.
   `cargo add` warns when it skips a version; keep `rust-version` as is unless

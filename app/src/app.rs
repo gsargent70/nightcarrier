@@ -341,6 +341,8 @@ pub struct App {
     applied_text_size: Option<u16>,
     /// The entry of the latest connection, for Try again.
     last_entry: Option<Entry>,
+    /// Screens begun so far: tells a new one from the last scrolled on.
+    screens: u64,
     /// Boards being called in turn until one answers.
     dial: Option<dial::DialQueue>,
     notes_dirty: bool,
@@ -543,6 +545,7 @@ impl App {
             terminal_cell: egui::Vec2::splat(16.0),
             applied_text_size: None,
             last_entry: None,
+            screens: 0,
             dial: None,
             notes_dirty: false,
             fullscreen_hint: None,
@@ -660,6 +663,7 @@ impl App {
         self.selection = None;
         self.display_queue.clear();
         self.screen = self.machine.new_screen(self.config.fixed_screen);
+        self.screens += 1;
         self.machine.reset();
     }
 

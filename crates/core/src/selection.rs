@@ -105,17 +105,22 @@ impl Selection {
     }
 
     /// The word around column `col` of `row`: the run of non-blank cells.
-    /// `None` if that cell is blank.
-    pub fn word_at(screen: &Screen, row: usize, col: usize) -> Option<Selection> {
+    /// `None` if that cell is blank. `blank` is the machine's word on that:
+    /// a space's code differs between them.
+    pub fn word_at(
+        screen: &Screen,
+        row: usize,
+        col: usize,
+        blank: impl Fn(&Cell) -> bool,
+    ) -> Option<Selection> {
         let cells = &screen.row(row)?.cells;
-        let blank = |c: &Cell| c.is_empty() || matches!(c.code, 0x20 | 0xA0);
-        if cells.get(col).is_none_or(blank) {
+        if cells.get(col).is_none_or(&blank) {
             return None;
         }
-        let start = cells[..col].iter().rposition(blank).map_or(0, |i| i + 1);
+        let start = cells[..col].iter().rposition(&blank).map_or(0, |i| i + 1);
         let end = cells[col..]
             .iter()
-            .position(blank)
+            .position(&blank)
             .map_or(cells.len(), |i| col + i);
         Some(Selection::new(Point::new(row, start), Point::new(row, end)))
     }
@@ -208,11 +213,12 @@ mod tests {
     #[test]
     fn empty_and_word() {
         let s = screen(&["GO TO BED"]);
+        let blank = |c: &Cell| c.is_empty() || c.code == 0x20;
         assert!(Selection::new(Point::new(0, 3), Point::new(0, 3)).is_empty());
-        let w = Selection::word_at(&s, 0, 4).unwrap();
+        let w = Selection::word_at(&s, 0, 4, blank).unwrap();
         assert_eq!(text(&w.extract(&s)), ["TO"]);
-        assert!(Selection::word_at(&s, 0, 2).is_none(), "blank cell");
-        let w = Selection::word_at(&s, 0, 8).unwrap();
+        assert!(Selection::word_at(&s, 0, 2, blank).is_none(), "blank cell");
+        let w = Selection::word_at(&s, 0, 8, blank).unwrap();
         assert_eq!(text(&w.extract(&s)), ["BED"]);
     }
 

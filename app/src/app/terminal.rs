@@ -21,9 +21,28 @@ impl App {
             );
             self.machine.key(&ev, &mut self.screen);
         }
+        // On a Mac, Cmd is the app's own key, never the board's; it may be
+        // let go in the same frame as the letter.
+        let cmd = mods.mac_cmd || self.prev_mods.mac_cmd;
         self.prev_mods = mods;
 
         for ev in events {
+            if cmd {
+                match &ev {
+                    egui::Event::Paste(text) => {
+                        self.paste_requested = None;
+                        self.start_paste(text);
+                        continue;
+                    }
+                    egui::Event::Copy => {
+                        self.selection_action(ctx, SelAction::CopyText);
+                        continue;
+                    }
+                    egui::Event::Cut => continue,
+                    egui::Event::Key { modifiers, .. } if modifiers.mac_cmd => continue,
+                    _ => {}
+                }
+            }
             // egui turns Ctrl+V/C/X into clipboard events and drops the key
             // press. Ctrl is the C= key, so give those back to the machine
             // (unless the paste is the one we asked for).
@@ -326,7 +345,9 @@ impl App {
                     {
                         let p = to_point(pos);
                         let col = ((pos.x - rect.min.x) / cell.x).floor().max(0.0) as usize;
-                        *selection = Selection::word_at(screen, p.row, col);
+                        *selection = Selection::word_at(screen, p.row, col, |c| {
+                            machines::is_blank(renderer.machine, c)
+                        });
                     } else if resp.clicked() {
                         *selection = None;
                     }

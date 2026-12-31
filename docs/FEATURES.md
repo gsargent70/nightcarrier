@@ -121,6 +121,10 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-146 | Minitel: the Minitel 1B's 80-column mode | From MACH-24. No service met so far uses it |
 | IDEA-147 | Minitel: a grey screen, as most Minitels had, as a choice beside the colours | From MACH-24. The greys are documented |
 | IDEA-148 | **Bug:** Viewdata's block cursor doesn't show on a cell that has something in it, a space included | From MACH-24, found by reading the code: the font has no inverted characters, so the cell is drawn as it was. Minitel's font has them |
+| IDEA-149 | A board's cancel is noticed at once during a YMODEM-G upload over TLS or `wss://` | From the second independent review (2026-12-31). By reading: what is waiting is written before anything is read, so on a slow line the cancel comes late |
+| IDEA-150 | A limit on downloads kept in memory because they can't be saved (XFER-15) | From the second independent review (2026-12-31). Each is bounded by its transfer; together they are not |
+| IDEA-151 | Settings lock: say so when another copy holds the settings file for more than 2 seconds | From the second independent review (2026-12-31). Today the save goes ahead without the lock |
+| IDEA-152 | Address-book import says which entries it left out because their address is there already, and offers to add them | From the second independent review (2026-12-31). Today a board's second entry (as C64 and as PC, say) is dropped and counted as "already in the address book" |
 
 ---
 
@@ -174,7 +178,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | CONN-12 | Telnet over TLS ("telnets", usually port 992): a protocol of its own in the editor and Quick connect, `telnets://` on the command line; a certificate no authority vouches for is asked about once and remembered per board, as SSH host keys are | M | Done v1.4.0 (#43) | Was IDEA-39 |
 | CONN-13 | WebSocket addresses, for boards that only open a web port (fTelnet, Synchronet's and ENiGMA's WebSocket services): a WebSocket protocol whose address is a `ws://` or `wss://` URL, Telnet inside; `wss://` has CONN-12's certificate rules; offers the `binary` subprotocol and calls again without it if the server names none | M | Done v1.4.0 (#44) | Was IDEA-40 |
 | CONN-14 | Optional modem sounds while a board is called: dial tone, its number, ringing, then a handshake or a busy signal | S | Done v1.5.0 (#61) | Was IDEA-56. Off until turned on (Settings → Sound). Made from tones, not a recording; each board always has the same made-up 555 number; the call never waits for the sound |
-| CONN-15 | A password in the keyring stays while any address-book entry still logs in with it | S | Done (unreleased, #83) | From the independent review of 2026-12-31. Entries for one board with one user name share a password; deleting or changing one no longer takes it from the others |
+| CONN-15 | A password in the keyring stays while any address-book entry still logs in with it | S | Done (unreleased, #83, #86) | From the independent review of 2026-12-31. Entries for one board with one user name share a password; deleting or changing one no longer takes it from the others, and an entry changed to a login another one has takes on its password (#86) |
 | CONN-16 | The window never waits for the line, and what waits both ways has a limit: a board that stops reading, floods, or sends one huge WebSocket message can't freeze NightCarrier or fill the memory | M | Done (unreleased, #84) | From the independent review of 2026-12-31. `app/src/line.rs`, `net.rs`. A thread writes; past 1 MB unread, more is refused ("the board isn't reading"). 128 pieces of 4 KB wait for the window, then the board does. Hanging up shuts the socket after 2 s if the board has the thread stuck (on Windows that thread then lasts until the board hangs up; nothing waits for it). The Active capture keeps the last 64 MB |
 
 ## 3. Address book (BOOK)
@@ -200,6 +204,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | BOOK-17 | Starter boards for more machines in a new address book: one each for ANSI, Atari 8-bit, Amiga, Apple II, Atari ST and Viewdata, besides the four C64 boards | S | Done v1.4.0 (#40) | Was IDEA-35 (2026-12 review, #29). Chosen from the December 2026 guide, all answering; existing books don't change. `starter_boards_answer` (on demand) calls each one, greeting only |
 | BOOK-18 | An online timer in the status bar, and call statistics per board (calls that got through, total time) in the address book's details | S | Done v1.4.0 (#41) | Was IDEA-45; builds on BOOK-12's last-called times. `callStats` in the settings file, by address and port. Also fixes the status bar running its items into each other at 800 px or a large text size (found by the new look test) |
 | BOOK-19 | Offer the screen you hang up on as the entry's preview: after a call of 10 seconds or more that you end, for an entry with no preview, once per board | S | Done v1.4.0 (#42) | Was IDEA-46 (BOOK-05 is by hand). Not when the board hangs up (its goodbye screen). `previewAsked` in the settings file |
+| BOOK-20 | A board in the address book twice: notes and the preview offer go to the entry called | S | Done (unreleased, #86) | From the second independent review (2026-12-31). `App::entry_index`: address and port, then the name and machine most like the call |
 
 ## 4. Terminal display (TERM)
 
@@ -234,6 +239,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TERM-27 | **Alt+Enter** toggles full screen on Windows, as F11 does | S | Done v1.5.0 (#58) | Was IDEA-65. Windows only: elsewhere desktops use Alt+Enter themselves. Neither key reaches the board, and a held key toggles once |
 | TERM-28 | An audible bell: a short beep when the board rings the bell, as well as the flash; Settings → Sound has the volume and a switch | M | Done v1.5.0 (#59) | Was IDEA-30. On after updating (decided 2026-12-19) unless the bell is off; bells within 0.4 s of each other are one beep. No sound library is linked on Linux, so the program starts without one |
 | TERM-29 | Bug: on Windows, a window closed maximised came back at its old size but marked as maximised | S | Done v1.6.0 (#77) | Found 2026-12-29 on Windows 11 (hand check 21). eframe applies the size after maximising, so the window is maximised just after it opens instead |
+| TERM-30 | Session Text starts again with each new screen | S | Done (unreleased, #86) | From the second independent review (2026-12-31). It could keep the first lines of the session or art file before |
 
 ## 5. Selection, clipboard and buffer (EDIT)
 
@@ -252,6 +258,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | EDIT-11 | Art viewer: open `.seq`, `.ans` and `.vdt` files from the file manager, with SAUCE information (title, author, width, iCE colours) for ANSI art | M | Done v1.0.3 (#24) | Was IDEA-14. Machine by extension; SAUCE (with comments) read and kept off the screen, iCE flag honoured; the desktop entry passes the file (`%f`) |
 | EDIT-12 | Esc closes the Find bar instead of sending ESC to the board | S | Done v1.4.0 (#32) | Found by the whole-app tests (TEST-10) |
 | EDIT-13 | File managers offer "Open with NightCarrier" for art files: a shared-mime-info package for the art types, named in the desktop entry and installed by every package | S | Done v1.4.0 (#32) | Found by `tools/desktop-test/run.sh` (TEST-10); EDIT-11 had only passed the file (`%f`) |
+| EDIT-14 | Double-click takes one word on every machine | S | Done (unreleased, #86) | From the second independent review (2026-12-31). The machine says what a blank cell is; before, five of them took the whole line |
+| EDIT-15 | On a Mac, Cmd+C and Cmd+V copy and paste, and nothing typed with Cmd is sent | S | Done (unreleased, #86) | From the second independent review (2026-12-31). egui makes the same event of Cmd+C there as of Ctrl+C elsewhere; tried only with made-up key events, not on a Mac |
 
 ## 6. File transfers (XFER)
 
@@ -326,6 +334,7 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | TEST-08 | Fuzzer for the interpreters, Telnet, transfers, font parsers and address book (`crates/fuzz`) | M | Done v1.0.0 | Was IDEA-06. Stable Rust, no extra crates; a short run is in `cargo test`. Found a PSF font crash |
 | TEST-09 | CI on GitHub: fmt, both clippy runs (warnings as errors) and all tests on every PR and on `main` | S | Done v1.0.0 | Was IDEA-03. Rust 1.90, Ubuntu 24.04 |
 | TEST-10 | Whole-app tests: drive the real `App` with egui_kittest against fake and in-process boards (keys, calls, dial queue, SSH, YMODEM/ZMODEM with lrzsz, layout at every text size, find, logs, macros, notifications, art, PNG, keyring, Open with) so most hand checks run in CI | L | Done v1.4.0 (#32) | `app/src/app/gui_tests/`; private-keyring, desktop and PNG checks in `tools/` |
+| TEST-11 | The tests run on a Mac after every merge | S | Done (unreleased, #86) | From the second independent review (2026-12-31). Only a release's own build did before, once its tag was out. Not on pull requests: GitHub is often short of Macs |
 
 ## 10. Offline mail (MAIL)
 

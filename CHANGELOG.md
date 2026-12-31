@@ -36,6 +36,16 @@ All notable changes to NightCarrier. Versions follow
   there.
 - **Fixed:** deleting an address-book entry also deleted its password from
   the keyring when another entry for the same board still used it.
+  Changing an entry's user name to one another entry has no longer replaces
+  that one's password.
+- **Fixed:** double-click took the whole line instead of a word on PC,
+  Amiga, Atari, Viewdata and Minitel screens.
+- **Fixed:** Session Text could begin with lines of the session or art file
+  before.
+- **Fixed:** with one board in the address book twice, notes and the preview
+  offer during a call went to the first entry instead of the one called.
+- **Fixed:** on a Mac, Cmd+C and Cmd+V sent control codes to the board. They
+  copy and paste.
 - **Fixed:** mail replies the board refused over Kermit were marked as
   sent. They stay under To Send.
 - **Fixed:** a board that stopped reading what NightCarrier sent froze the

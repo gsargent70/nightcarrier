@@ -207,3 +207,57 @@ fn a_password_another_entry_uses_stays() {
     done(&mut h);
     assert!(keyring_passwords().is_empty());
 }
+
+/// An entry changed to the user name another entry logs in with takes on
+/// that one's password, and never puts its own over it.
+#[test]
+fn moving_onto_another_entrys_login_keeps_its_password() {
+    if !private_keyring() {
+        return;
+    }
+    let s = Scratch::new("keyring-taken");
+    let entry = |name: &str, user: &str| {
+        let mut e = nightcarrier_book::Entry::new(name, "127.0.0.1", 6400);
+        e.login_user = user.into();
+        e.login_keyring = true;
+        e
+    };
+    let mut config = s.config();
+    config.address_book = vec![entry("One", "NIGHTOWL"), entry("Two", "DAYOWL")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let done = |h: &mut Harness<'static, App>| {
+        wait_for(h, 10.0, "the keyring", |h| {
+            h.state().keyring_jobs.is_empty()
+        });
+    };
+    for (i, password) in [(0, "night"), (1, "day")] {
+        let e = h.state().config.address_book[i].clone();
+        h.state_mut().update_keyring(None, Some(&e), password);
+    }
+    done(&mut h);
+    let rename = |h: &mut Harness<'static, App>, i: usize, user: &str| {
+        let old = h.state().config.address_book[i].clone();
+        h.state_mut().config.address_book[i].login_user = user.into();
+        let new = h.state().config.address_book[i].clone();
+        h.state_mut().update_keyring(Some(&old), Some(&new), "");
+        done(h);
+    };
+    rename(&mut h, 0, "DAYOWL");
+    assert_eq!(keyring_passwords(), ["day"]);
+    // Where the other entry has none saved yet, it's still taken along.
+    rename(&mut h, 1, "MOTH");
+    h.state_mut().config.address_book[1].login_user = "BAT".into();
+    let bat = h.state().config.address_book[1].clone();
+    assert_eq!(keyring_passwords(), ["day", "day"]);
+    rename(&mut h, 0, "BAT");
+    assert_eq!(keyring_passwords(), ["day", "day"]);
+    h.state_mut().config.address_book.clear();
+    let mut moth = bat.clone();
+    moth.login_user = "MOTH".into();
+    for e in [bat, moth] {
+        h.state_mut().update_keyring(Some(&e), None, "");
+    }
+    done(&mut h);
+    assert!(keyring_passwords().is_empty());
+}

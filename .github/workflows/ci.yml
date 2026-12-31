@@ -1,7 +1,8 @@
 # The checks every pull request must pass (the same ones CLAUDE.md lists
 # for running before a PR): formatting, clippy with and without the
 # test-control feature, and all tests, including a short fuzzing run; and
-# clippy and the tests on Windows.
+# clippy and the tests on Windows. The Mac tests run once a change is on
+# main: GitHub is often short of Macs, and a pull request shouldn't wait.
 name: CI
 
 on:
@@ -63,5 +64,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+
+  # Before a release's own Mac build, which only starts with its tag.
+  macos:
+    if: github.event_name == 'push'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: Swatinem/rust-cache@v2
       - name: Tests
         run: cargo test --workspace --locked

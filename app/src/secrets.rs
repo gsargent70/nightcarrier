@@ -66,9 +66,17 @@ pub fn delete(ctx: &eframe::egui::Context, account: String) -> Receiver<Answer> 
 
 /// Move a saved password from `from` to `to` (the entry's address or user
 /// name changed).
-pub fn rename(ctx: &eframe::egui::Context, from: String, to: String) -> Receiver<Answer> {
+///
+/// With `keep`, another entry already logs in as `to`: a password it has
+/// there stays.
+pub fn rename(
+    ctx: &eframe::egui::Context,
+    from: String,
+    to: String,
+    keep: bool,
+) -> Receiver<Answer> {
     spawn(ctx, move || {
-        if copy_now(&from, &to)? {
+        if copy_now(&from, &to, keep)? {
             let _ = entry(&from)?.delete_credential();
         }
         Ok(String::new())
@@ -76,12 +84,21 @@ pub fn rename(ctx: &eframe::egui::Context, from: String, to: String) -> Receiver
 }
 
 /// The same, leaving the one at `from` for another entry that uses it.
-pub fn copy(ctx: &eframe::egui::Context, from: String, to: String) -> Receiver<Answer> {
-    spawn(ctx, move || copy_now(&from, &to).map(|_| String::new()))
+pub fn copy(ctx: &eframe::egui::Context, from: String, to: String, keep: bool) -> Receiver<Answer> {
+    spawn(ctx, move || {
+        copy_now(&from, &to, keep).map(|_| String::new())
+    })
 }
 
 /// `false`: there's none at `from`.
-fn copy_now(from: &str, to: &str) -> Result<bool, String> {
+fn copy_now(from: &str, to: &str, keep: bool) -> Result<bool, String> {
+    if keep {
+        match entry(to)?.get_password() {
+            Ok(_) => return Ok(true),
+            Err(keyring::Error::NoEntry) => {}
+            Err(e) => return Err(describe(&e)),
+        }
+    }
     let password = match entry(from)?.get_password() {
         Ok(p) => p,
         Err(keyring::Error::NoEntry) => return Ok(false),

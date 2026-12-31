@@ -258,19 +258,23 @@ impl App {
         let ctx = self.ctx.clone();
         let old_account = old.filter(|e| e.login_keyring).map(Entry::keyring_account);
         let new_account = new.filter(|e| e.login_keyring).map(Entry::keyring_account);
-        let shared = old_account.as_ref().is_some_and(|a| {
-            let mut book = self.config.address_book.iter();
-            book.any(|e| e.login_keyring && e.keyring_account() == *a)
-        });
+        let users = |account: &String| {
+            let book = self.config.address_book.iter();
+            book.filter(|e| e.login_keyring && e.keyring_account() == *account)
+                .count()
+        };
+        let shared = old_account.as_ref().is_some_and(|a| users(a) > 0);
+        // (The entry itself is one of them.)
+        let taken = new_account.as_ref().is_some_and(|a| users(a) > 1);
         if let Some(to) = &new_account {
             if !password.is_empty() {
                 self.keyring_jobs
                     .push(secrets::set(&ctx, to.clone(), password.to_string()));
             } else if let Some(from) = old_account.as_ref().filter(|f| *f != to) {
                 self.keyring_jobs.push(if shared {
-                    secrets::copy(&ctx, from.clone(), to.clone())
+                    secrets::copy(&ctx, from.clone(), to.clone(), taken)
                 } else {
-                    secrets::rename(&ctx, from.clone(), to.clone())
+                    secrets::rename(&ctx, from.clone(), to.clone(), taken)
                 });
                 return;
             }

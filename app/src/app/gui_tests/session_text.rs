@@ -84,3 +84,29 @@ fn copy_all_copies_the_text() {
     h.step();
     assert_eq!(copied(&h).as_deref(), Some(lines(1, 30).as_str()));
 }
+
+/// A longer art file opened after another shows only its own lines.
+#[test]
+fn a_new_screen_starts_the_text_again() {
+    let s = super::support::Scratch::new("text-art");
+    s.save(&s.config());
+    let art = |name: &str, lines: usize| {
+        let path = s.dir.join(format!("{name}.ans"));
+        let text: String = (1..=lines).map(|n| format!("{name} {n}\r\n")).collect();
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let (one, two) = (art("one", 40), art("two", 100));
+    let mut h = super::support::app(&s.config_path());
+    h.state_mut().open_art(&one);
+    press(&mut h, Modifiers::ALT, Key::E);
+    idle(&mut h, 0.4);
+    let text = |h: &egui_kittest::Harness<'static, super::super::App>| {
+        h.state().windows.session_text.as_ref().unwrap().text()
+    };
+    assert!(text(&h).starts_with("one 1\n"));
+    h.state_mut().open_art(&two);
+    idle(&mut h, 0.4);
+    let want: String = (1..=100).map(|n| format!("two {n}\n")).collect();
+    assert_eq!(text(&h), want);
+}

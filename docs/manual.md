@@ -610,7 +610,7 @@ or a port the board lists. Choose **SSH**, or use
   scrollback history, and snaps at character centres.
 - **Double-click** selects a word; a plain click clears the selection.
 - **Right-click**, or use the **Edit** menu:
-  - **Copy as text** (Alt+C)
+  - **Copy as text** (Alt+C; Cmd+C works on a Mac too)
   - **Copy as PETSCII (base64)**: the same encoding as `.ccgbbs` screenshots
   - **Save selection as SEQ…**: the raw PETSCII bytes
   - **Select screen** (Alt+A)
@@ -685,7 +685,7 @@ Nothing of this runs unless a screen reader is on.
 
 ## Pasting to the BBS
 
-**Edit → Paste to BBS** (Alt+V) types the clipboard into the connection:
+**Edit → Paste to BBS** (Alt+V, or Cmd+V on a Mac) types the clipboard into the connection:
 
 - Text is converted to PETSCII. Letter case follows the character set on
   screen, line breaks become RETURN, typographic quotes and dashes are
@@ -1067,4 +1067,4 @@ Mac the whole app is replaced, under the name you gave it.
 - egui doesn't tell Left from Right Ctrl, so either Ctrl acts as the C64's
   C= key.
 - For the same reason, copy and paste use Alt+C / Alt+V rather than Ctrl+C /
-  Ctrl+V.
+  Ctrl+V. (On a Mac, Cmd+C and Cmd+V work as well: Cmd is never sent.)

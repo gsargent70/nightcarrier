@@ -173,3 +173,49 @@ fn option_shortcuts_dont_type_mac_symbols() {
     idle(&mut h, 0.2);
     assert_eq!(String::from_utf8_lossy(&board.received()), "pasted");
 }
+
+/// Cmd+C and Cmd+V copy and paste on a Mac, and nothing typed with Cmd
+/// reaches the board. Ctrl+C still does.
+#[test]
+fn mac_command_keys_belong_to_the_app() {
+    let s = Scratch::new("command");
+    let board = FakeBoard::start(Behaviour::Answer(b"Hello Mac".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Test board", "ansi")];
+    config.paste_char_delay_ms = 0;
+    config.paste_line_delay_ms = 0;
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "Test board", "Hello Mac");
+    press(&mut h, Modifiers::ALT, Key::A);
+    board.clear();
+
+    let cmd = Modifiers {
+        mac_cmd: true,
+        command: true,
+        ..Modifiers::NONE
+    };
+    h.input_mut().modifiers = cmd;
+    h.step();
+    h.event(egui::Event::Copy);
+    h.step();
+    let text = super::features::copied(&h).expect("Cmd+C copies");
+    assert!(text.contains("Hello Mac"), "{text:?}");
+    h.event(egui::Event::Cut);
+    h.key_press_modifiers(cmd, Key::Enter);
+    h.step();
+    // Cmd let go in the same frame.
+    h.input_mut().modifiers = cmd;
+    h.step();
+    h.input_mut().modifiers = Modifiers::NONE;
+    h.event(egui::Event::Paste("pasted".into()));
+    wait_for(&mut h, 3.0, "the paste at the board", |h| {
+        h.state().paste.is_none() && !board.received().is_empty()
+    });
+    idle(&mut h, 0.2);
+    assert_eq!(String::from_utf8_lossy(&board.received()), "pasted");
+    // Ctrl+C elsewhere arrives as the same event, without Cmd.
+    board.clear();
+    h.event(egui::Event::Copy);
+    wait_for(&mut h, 3.0, "^C at the board", |_| board.received() == [3]);
+}

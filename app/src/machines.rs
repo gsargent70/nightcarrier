@@ -518,6 +518,11 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
     }
 }
 
+/// Whether nothing shows in `cell`: what ends a word.
+pub fn is_blank(machine: &dyn Machine, cell: &nightcarrier_core::Cell) -> bool {
+    cell.is_empty() || matches!(machine.fallback_char(cell), ' ' | '\u{A0}')
+}
+
 /// Show `bytes` on `screen` in pieces, as they'd come from a board. A
 /// machine drops old history only after each piece, so a big file of
 /// clear-screen codes given whole could fill the memory (CONN-16).
@@ -529,6 +534,24 @@ pub fn feed(machine: &mut dyn Machine, bytes: &[u8], screen: &mut nightcarrier_c
 
 #[cfg(test)]
 mod tests {
+    /// Double-click takes one word, on every machine (EDIT-01).
+    #[test]
+    fn a_word_ends_at_a_space_on_every_machine() {
+        use nightcarrier_core::{ExportFormat, Selection};
+        for (id, _) in super::AVAILABLE {
+            let mut m = super::new_machine(id);
+            let mut s = m.new_screen(false);
+            m.feed(b"ABC DEF GHI", &mut s);
+            // (Minitel keeps the top row for itself.)
+            let row = s.cursor().0;
+            let word = |col| Selection::word_at(&s, row, col, |c| super::is_blank(m.as_ref(), c));
+            let rows = word(5).expect(id).extract(&s);
+            let text = String::from_utf8(m.export(&rows, ExportFormat::Text)).unwrap();
+            assert_eq!(text.trim_end().to_uppercase(), "DEF", "{id}");
+            assert!(word(3).is_none(), "{id}");
+        }
+    }
+
     use super::*;
 
     /// BOOK-17: the starter boards are on real machines, in each one's

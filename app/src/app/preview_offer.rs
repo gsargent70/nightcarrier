@@ -10,10 +10,11 @@ pub(super) const MIN_CALL: Duration = Duration::from_secs(10);
 
 /// The screen captured as the call ended, waiting for an answer.
 pub(super) struct PreviewOffer {
-    /// The board, by [`nightcarrier_book::board_key`]: found again by
-    /// address and port, so editing or moving entries meanwhile is safe.
+    /// The board, by [`nightcarrier_book::board_key`]: asked about once.
     pub key: String,
-    pub name: String,
+    /// The entry called, found again by [`App::entry_index`], so editing
+    /// or moving entries meanwhile is safe.
+    pub entry: Entry,
     /// The screen in the machine's own format, as Use screen stores it.
     pub native: Vec<u8>,
 }
@@ -43,7 +44,7 @@ impl App {
         }
         self.windows.preview_offer = Some(PreviewOffer {
             key,
-            name: e.name.clone(),
+            entry: e.clone(),
             native,
         });
     }
@@ -55,15 +56,10 @@ impl App {
             return;
         };
         self.config.preview_asked.insert(offer.key.clone());
-        let entry = self
-            .config
-            .address_book
-            .iter_mut()
-            .find(|e| nightcarrier_book::board_key(&e.address, e.port) == offer.key);
-        if use_it && let Some(e) = entry {
-            e.set_screenshot(&offer.native);
+        if use_it && let Some(i) = self.entry_index(&offer.entry) {
+            self.config.address_book[i].set_screenshot(&offer.native);
             self.preview = None;
-            self.status = format!("Saved the screen as {}'s preview.", offer.name);
+            self.status = format!("Saved the screen as {}'s preview.", offer.entry.name);
         }
         self.save_config();
     }
@@ -72,7 +68,7 @@ impl App {
         let Some(offer) = &self.windows.preview_offer else {
             return;
         };
-        let name = offer.name.clone();
+        let name = offer.entry.name.clone();
         let mut answer = None;
         let mut open = true;
         egui::Window::new("Board preview")

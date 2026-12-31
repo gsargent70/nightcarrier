@@ -601,7 +601,9 @@ impl App {
                     .filter_map(|v| v.parse().ok())
                     .collect();
                 if let [r, c] = n[..] {
-                    self.selection = Selection::word_at(&self.screen, r, c);
+                    self.selection = Selection::word_at(&self.screen, r, c, |cell| {
+                        machines::is_blank(self.machine.as_ref(), cell)
+                    });
                     format!("{:?}", self.selection)
                 } else {
                     "error: select word ROW COL".into()

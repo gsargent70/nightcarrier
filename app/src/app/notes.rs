@@ -4,14 +4,25 @@
 use super::*;
 
 impl App {
-    /// The address-book entry of the current (or last) call, found by its
-    /// address and port.
+    /// The address-book entry of the current (or last) call.
     pub(super) fn call_entry_index(&self) -> Option<usize> {
-        let call = self.last_entry.as_ref()?;
+        self.entry_index(self.last_entry.as_ref()?)
+    }
+
+    /// Where the entry a call was made from is now: by its address and
+    /// port, since it may have been renamed or moved meanwhile. Of several
+    /// for one board, the one most like it.
+    pub(super) fn entry_index(&self, call: &Entry) -> Option<usize> {
+        let unlike = |e: &Entry| {
+            2 * usize::from(e.name != call.name) + usize::from(e.machine != call.machine)
+        };
         self.config
             .address_book
             .iter()
-            .position(|e| e.address.eq_ignore_ascii_case(&call.address) && e.port == call.port)
+            .enumerate()
+            .filter(|(_, e)| e.address.eq_ignore_ascii_case(&call.address) && e.port == call.port)
+            .min_by_key(|(_, e)| unlike(e))
+            .map(|(i, _)| i)
     }
 
     /// The notes window, while open. Not modal, so the terminal keeps

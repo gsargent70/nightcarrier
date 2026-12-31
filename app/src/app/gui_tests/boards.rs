@@ -507,3 +507,43 @@ fn a_kermit_download_waits_for_a_paste() {
         h.state().transfer.is_some()
     });
 }
+
+/// One board kept twice, as a C64 and as a PC: the notes and the preview
+/// belong to the entry called, not to the first with its address.
+#[test]
+fn notes_and_preview_go_to_the_entry_called() {
+    let s = Scratch::new("twins");
+    let board = FakeBoard::start(Behaviour::Answer(b"HELLO".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("As C64", "c64"), board.entry("As PC", "ansi")];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    call(&mut h, "As PC", "HELLO");
+    click(&mut h, "Terminal");
+    click(&mut h, "Board notes…");
+    assert!(h.query_by_label("Notes: As PC").is_some());
+    h.state_mut().windows.show_notes = false;
+    h.state_mut().session.as_mut().unwrap().ahead = Duration::from_secs(60);
+    press(&mut h, Modifiers::ALT, Key::H);
+    h.run_steps(2);
+    // Moved in the list meanwhile.
+    h.state_mut().config.address_book.reverse();
+    click(&mut h, "Use it");
+    let book = &h.state().config.address_book;
+    assert_eq!(
+        (book[0].name.as_str(), book[1].name.as_str()),
+        ("As PC", "As C64")
+    );
+    assert!(!book[0].screenshot.is_empty());
+    assert!(book[1].screenshot.is_empty());
+    // Renamed: still found, by its machine; alone at its address, too.
+    let mut call = book[0].clone();
+    call.name = "Old name".into();
+    assert_eq!(h.state().entry_index(&call), Some(0));
+    call.machine = "c64".into();
+    assert_eq!(h.state().entry_index(&call), Some(1));
+    call.machine = "amiga".into();
+    assert!(h.state().entry_index(&call).is_some());
+    call.port += 1;
+    assert_eq!(h.state().entry_index(&call), None);
+}
