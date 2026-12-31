@@ -7,14 +7,14 @@
 //! for a ZMODEM upload ([`App::rep_offer_window`]).
 
 use super::*;
-use crate::mail::{Board, BoardName, Library, Line};
+use crate::mail::{Board, BoardName, Library, Line, Unfinished};
 use nightcarrier_qwk::{Reply, SHORT_FIELD};
 
-/// The longest name or subject on a board that takes long ones.
 /// Said when something would take the window away from a message being
 /// written.
 const UNFINISHED: &str = "Keep or discard the message you're writing first.";
 
+/// The longest name or subject on a board that takes long ones.
 const LONG_FIELD: usize = 70;
 
 /// How long what's been read may go unsaved.
@@ -39,6 +39,19 @@ pub(super) struct Draft {
     /// The waiting reply it replaces, for one being changed.
     at: Option<usize>,
     pub(super) reply: Reply,
+    /// How it started: until something is changed there's nothing to keep.
+    /// `None` for one that was kept when the window closed (MAIL-06).
+    start: Option<Reply>,
+}
+
+impl Draft {
+    fn new(at: Option<usize>, reply: Reply) -> Draft {
+        Draft {
+            at,
+            start: Some(reply.clone()),
+            reply,
+        }
+    }
 }
 
 /// A conference in the list at the left.
@@ -73,6 +86,7 @@ pub(super) struct Mail {
 
 impl Drop for Mail {
     fn drop(&mut self) {
+        self.note_draft();
         if let Some(b) = &mut self.board {
             let _ = b.save();
         }
@@ -168,6 +182,23 @@ impl Mail {
         self.draft = draft;
     }
 
+    /// Have what's being written saved with the board's mail (MAIL-06).
+    /// Whether it changed since the last time.
+    fn note_draft(&mut self) -> bool {
+        let Some(board) = &mut self.board else {
+            return false;
+        };
+        let written = self
+            .draft
+            .as_ref()
+            .filter(|d| d.start.as_ref() != Some(&d.reply))
+            .map(|d| Unfinished {
+                reply: d.reply.clone(),
+                of: d.at.and_then(|at| board.replies().get(at)).cloned(),
+            });
+        board.set_draft(written)
+    }
+
     /// Show the board `id`: where there's something unread, if anywhere.
     fn open_board(&mut self, lib: &Library, id: &str) {
         // Not away from a message being written: it belongs to its board.
@@ -175,6 +206,7 @@ impl Mail {
             self.error = Some(UNFINISHED.into());
             return;
         }
+        self.note_draft();
         if let Some(b) = &mut self.board {
             let _ = b.save();
         }
@@ -183,6 +215,15 @@ impl Mail {
         self.confirm_delete = false;
         match lib.load(id) {
             Ok(board) => {
+                // The message being written when it was last closed.
+                self.draft = board.draft().map(|u| Draft {
+                    at: board
+                        .replies()
+                        .iter()
+                        .position(|r| Some(r) == u.of.as_ref()),
+                    reply: u.reply.clone(),
+                    start: None,
+                });
                 self.board = Some(board);
                 self.error = None;
                 self.count();
@@ -302,7 +343,7 @@ impl Mail {
     }
 
     /// The message `by` rows from the one shown.
-    fn step(&mut self, by: isize) {
+    pub(super) fn step(&mut self, by: isize) {
         let at = self
             .selected
             .and_then(|s| self.list.iter().position(|&i| i == s));
@@ -380,7 +421,7 @@ impl Mail {
             private: m.private,
             reference: m.number,
         };
-        self.draft = Some(Draft { at: None, reply });
+        self.draft = Some(Draft::new(None, reply));
     }
 
     /// Start a new message, in the conference shown.
@@ -398,7 +439,7 @@ impl Mail {
             to: "All".into(),
             ..Reply::default()
         };
-        self.draft = Some(Draft { at: None, reply });
+        self.draft = Some(Draft::new(None, reply));
     }
 
     /// Keep what's being written, to send. `Err` says what it lacks.
@@ -412,6 +453,8 @@ impl Mail {
             return Err("A message needs someone to go to, a subject and some text.".into());
         }
         let (at, reply) = (draft.at, r.clone());
+        // Gone from the unfinished ones in the same write that keeps it.
+        board.set_draft(None);
         board.keep_reply(at, reply.clone())?;
         self.draft = None;
         if self.own() {
@@ -471,8 +514,15 @@ impl App {
         }
         let lib = self.mail_library();
         let mut mail = Mail::new(&lib);
-        if let Some(first) = mail.boards.first().map(|b| b.id.clone()) {
+        // Back to the message being written, if there is one.
+        let first = lib
+            .unfinished()
+            .or_else(|| mail.boards.first().map(|b| b.id.clone()));
+        if let Some(first) = first {
             mail.open_board(&lib, &first);
+        }
+        if mail.draft.is_some() {
+            self.status = "The message you were writing is back in Offline Mail.".into();
         }
         self.windows.mail = Some(mail);
     }
@@ -832,6 +882,11 @@ impl App {
             },
         );
         mail.draft = draft;
+        // Saved once the typing stops for a moment.
+        if mail.note_draft() {
+            mail.saved = Instant::now();
+            ctx.request_repaint_after(SAVE_AFTER);
+        }
         let lib = self.mail_library();
         for act in acts {
             match act {
@@ -908,10 +963,7 @@ impl App {
                     if mail.view == View::Waiting
                         && let Some(reply) = mail.reply_shown().cloned()
                     {
-                        mail.draft = Some(Draft {
-                            at: mail.selected,
-                            reply,
-                        });
+                        mail.draft = Some(Draft::new(mail.selected, reply));
                     }
                 }
                 Act::DeleteReply => {

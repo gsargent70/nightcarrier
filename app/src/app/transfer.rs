@@ -84,7 +84,7 @@ impl App {
         for f in files {
             match downloads::save_unique(&dir, &f.name, &f.data) {
                 Ok(path) => self.saved_files.push(path),
-                Err(e) => self.save_error = Some(format!("{}: {e}", dir.join(&f.name).display())),
+                Err(e) => self.keep_unsaved(&dir, f.name, f.data, &e),
             }
         }
     }
@@ -102,7 +102,7 @@ impl App {
             let name = downloads::petscii_file_name(&f.name, f.kind);
             match downloads::save_unique(&dir, &name, &f.data) {
                 Ok(path) => self.saved_files.push(path),
-                Err(e) => self.save_error = Some(format!("{}: {e}", dir.join(&name).display())),
+                Err(e) => self.keep_unsaved(&dir, name, f.data, &e),
             }
         }
     }

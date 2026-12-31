@@ -33,6 +33,7 @@ impl App {
             Purpose::PickFont(m) => self.choose_font(m, &path),
             Purpose::PickDownloadDir => self.choose_download_dir(&path),
             Purpose::PickLogDir => self.choose_log_dir(&path),
+            Purpose::SaveUnsaved => self.save_unsaved(&path),
             Purpose::PickProgram(group) => self.choose_program(group, &path),
         }
     }

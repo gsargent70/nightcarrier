@@ -97,11 +97,69 @@ pub fn punter_name(path: &Path) -> (Vec<u8>, u8) {
     (name, kind)
 }
 
+/// The longest file name written, in bytes: most systems stop at 255, and
+/// ` (1)` may be added.
+const NAME_BYTES: usize = 240;
+
+/// `name` cut to fit, its extension kept.
+fn cut_name(name: &str) -> String {
+    let (stem, ext) = match name.rfind('.') {
+        // (A "name" of dots and a long tail has no extension worth keeping.)
+        Some(i) if i > 0 && name.len() - i <= 16 => name.split_at(i),
+        _ => (name, ""),
+    };
+    let mut end = stem.len().min(NAME_BYTES - ext.len());
+    while !stem.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{ext}", &stem[..end])
+}
+
+/// `name` as Windows, and disks made for it, take it: `_` for the
+/// characters they don't allow (`WHAT?.PRG`), and nothing they'd read as a
+/// device (`NUL.TXT`).
+fn windows_name(name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|c| if "<>:\"/\\|?*".contains(c) { '_' } else { c })
+        .collect();
+    let safe = safe.trim_end_matches(['.', ' ']);
+    let base = safe.split('.').next().unwrap_or("").trim_end();
+    let base = base.to_ascii_uppercase();
+    let port = base
+        .strip_prefix("COM")
+        .or_else(|| base.strip_prefix("LPT"))
+        .is_some_and(|n| {
+            let mut n = n.chars();
+            matches!(
+                (n.next(), n.next()),
+                (Some('0'..='9' | '¹' | '²' | '³'), None)
+            )
+        });
+    let device = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&base.as_str());
+    if port || device || safe.is_empty() {
+        format!("_{safe}")
+    } else {
+        safe.to_string()
+    }
+}
+
 /// Save `data` as `name` in `dir` without overwriting anything: an
-/// existing name becomes `name (1).ext`, `name (2).ext`, …
+/// existing name becomes `name (1).ext`, `name (2).ext`, … A name the
+/// system can't take is changed as little as it needs.
 /// `name` must already be a bare file name.
 pub fn save_unique(dir: &Path, name: &str, data: &[u8]) -> io::Result<PathBuf> {
     std::fs::create_dir_all(dir)?;
+    let name = cut_name(name);
+    let plain = windows_name(&name);
+    if cfg!(windows) || plain == name {
+        return save_as(dir, &plain, data);
+    }
+    // Fine here, but the folder may be on a disk made for Windows.
+    save_as(dir, &name, data).or_else(|e| save_as(dir, &plain, data).map_err(|_| e))
+}
+
+fn save_as(dir: &Path, name: &str, data: &[u8]) -> io::Result<PathBuf> {
     let (stem, ext) = match name.rfind('.') {
         Some(i) if i > 0 => (&name[..i], &name[i..]),
         _ => (name, ""),
@@ -119,7 +177,12 @@ pub fn save_unique(dir: &Path, name: &str, data: &[u8]) -> io::Result<PathBuf> {
             .open(&path)
         {
             Ok(mut f) => {
-                f.write_all(data)?;
+                if let Err(e) = f.write_all(data) {
+                    // Half a file must not look like a whole one.
+                    drop(f);
+                    let _ = std::fs::remove_file(&path);
+                    return Err(e);
+                }
                 return Ok(path);
             }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -231,6 +294,83 @@ mod tests {
         assert_eq!(d.file_name().unwrap(), "README (1)");
         assert_eq!(std::fs::read(&a).unwrap(), b"1");
         assert_eq!(std::fs::read(&c).unwrap(), b"3");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn names_are_cut_and_made_plain() {
+        // 154 characters, 304 bytes: it failed with "name too long".
+        let long = format!("{}.prg", "é".repeat(150));
+        let cut = cut_name(&long);
+        assert!(cut.len() <= NAME_BYTES && cut.ends_with("é.prg"), "{cut}");
+        assert_eq!(cut_name("short.prg"), "short.prg");
+        assert_eq!(
+            cut_name(&format!("a.{}", "b".repeat(300))).len(),
+            NAME_BYTES
+        );
+        let dir = std::env::temp_dir().join(format!("nc-names-{}", std::process::id()));
+        for n in ["", " (1)"] {
+            let path = save_unique(&dir, &long, b"data").unwrap();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(name.ends_with(&format!("{n}.prg")), "{name}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        for (name, plain) in [
+            ("WHAT?.PRG", "WHAT_.PRG"),
+            ("GAME*.PRG", "GAME_.PRG"),
+            ("a<b>c|d\"e", "a_b_c_d_e"),
+            ("NUL.txt", "_NUL.txt"),
+            ("com1", "_com1"),
+            ("COM10.TXT", "COM10.TXT"),
+            ("CONSOLE.TXT", "CONSOLE.TXT"),
+            ("trailing. .", "trailing"),
+            ("...", "_"),
+            ("plain name.zip", "plain name.zip"),
+        ] {
+            assert_eq!(windows_name(name), plain);
+        }
+    }
+
+    #[test]
+    fn a_name_windows_forbids_is_saved() {
+        let dir = std::env::temp_dir().join(format!("nc-forbid-{}", std::process::id()));
+        for name in ["WHAT?.PRG", "GAME*.PRG", "NUL.txt"] {
+            let path = save_unique(&dir, name, b"data").unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), b"data");
+            let kept = path.file_name().unwrap() == name;
+            assert_eq!(kept, !cfg!(windows));
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A full disk: what was written of the file doesn't stay.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_cut_short_is_removed() {
+        let dir = std::env::temp_dir().join(format!("nc-full-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // The limit on file size stands in for the full disk. It's for the
+        // whole process, so in a process of its own.
+        let me = std::env::current_exe().unwrap();
+        if std::env::var_os("NC_TEST_FULL").is_some() {
+            let dir = PathBuf::from(std::env::var_os("NC_TEST_FULL").unwrap());
+            assert!(save_unique(&dir, "big.bin", &vec![1; 1 << 20]).is_err());
+            return;
+        }
+        let out = std::process::Command::new("sh")
+            .args(["-c", "trap '' XFSZ; ulimit -f 64; exec \"$0\" --exact downloads::tests::a_file_cut_short_is_removed"])
+            .arg(me)
+            .env("NC_TEST_FULL", &dir)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

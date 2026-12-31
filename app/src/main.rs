@@ -34,6 +34,7 @@ mod open_with;
 mod paste;
 mod probe;
 mod render;
+mod saver;
 mod secrets;
 mod session_log;
 mod snapshot;

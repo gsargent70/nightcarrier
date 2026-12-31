@@ -13,6 +13,7 @@ pub mod file;
 pub mod guide;
 pub mod lists;
 pub mod rescue;
+pub mod shared;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -1104,17 +1105,14 @@ impl Config {
         }
     }
 
-    /// Write atomically (temp file + rename).
+    /// Write the file whole, whatever is in it now. The app saves with
+    /// [`shared::SharedFile`], which keeps what another copy put there.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(
-            &tmp,
-            serde_json::to_string_pretty(self).map_err(io::Error::other)?,
-        )?;
-        std::fs::rename(tmp, path)
+        let text = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
+        shared::write_whole(path, &text)
     }
 }
 

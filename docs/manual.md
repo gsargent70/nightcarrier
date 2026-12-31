@@ -346,7 +346,11 @@ extension when you save.
 **ZMODEM**, used by PC BBSes, starts by itself. When the BBS begins a
 download, NightCarrier receives it. Every file in a batch goes straight into
 your Downloads folder (or another folder chosen in Settings → Transfers), and
-existing files are never overwritten. **Transfer → Open Download Folder**
+existing files are never overwritten. A name your system doesn't allow is
+changed (`WHAT?.PRG` becomes `WHAT_.PRG` on Windows), and a very long one is
+cut. If a file can't be saved, because the disk is full, say, NightCarrier
+keeps it and a window offers **Save In…**, **Try Again** and **Discard**;
+save it before you quit. **Transfer → Open Download Folder**
 opens that folder in your file manager, and the notice NightCarrier shows
 when a download finishes in the background says where the files went.
 When the BBS waits for an upload, the
@@ -478,6 +482,9 @@ Send**. **New Message** starts an empty one in the conference you're
 looking at. Names and subjects hold 25 characters, or 70 on boards whose
 packets carry long ones (Synchronet's do). Tick **Private** for a message
 only its reader should see, where the board allows that.
+
+You can close the window or quit in the middle of a message: it's there
+again when you next open Offline Mail, until you keep or **Discard** it.
 
 What you keep waits under **To Send** at the left, through restarts, until
 it reaches the board; **Edit Reply** and **Delete Reply** change or drop
@@ -754,7 +761,9 @@ keyring**: it goes into your system keyring (GNOME Keyring, KWallet or
 KeePassXC on Linux; the Credential Manager on Windows), never into
 NightCarrier's settings or exported address-book files. The keyring may
 ask you to unlock it the first time. Leave the field empty to keep the
-saved password; untick the box to forget it.
+saved password; untick the box to forget it. Two entries for the same
+address and port with the same user share one saved password, which stays
+until neither uses it.
 
 If a prompt doesn't appear within two minutes, auto-login stops and the
 status bar says which one it was waiting for.
@@ -984,7 +993,9 @@ Hyprland choose the size themselves.
 
 Everything is stored in
 `$XDG_CONFIG_HOME/nightcarrier/config.json` (default `~/.config/nightcarrier/`),
-or on Windows in `%APPDATA%\NightCarrier\config.json`.
+or on Windows in `%APPDATA%\NightCarrier\config.json`. NightCarrier may be
+open more than once: each copy saves only what you changed in it, and shows
+what you changed in another the next time it starts.
 
 **If something is wrong in that file** (after editing it by hand, say),
 NightCarrier uses everything it can read, and a window at the start names

@@ -629,3 +629,89 @@ fn a_packet_on_the_command_line_opens_in_offline_mail() {
         h.state().status
     );
 }
+
+/// Closing the window, or quitting, in the middle of a message: it's still
+/// there next time (MAIL-06), and goes once it's kept or discarded.
+#[test]
+fn a_message_being_written_is_never_lost() {
+    let s = Scratch::new("mail-unfinished");
+    s.save(&s.config());
+    let file = s.dir.join("VERT.QWK");
+    std::fs::write(&file, packet()).unwrap();
+    let alt_o = |h: &mut egui_kittest::Harness<'static, crate::app::App>| {
+        h.state_mut().toggle_mail();
+        h.run_steps(3);
+    };
+    let body = |h: &egui_kittest::Harness<'static, crate::app::App>| {
+        let mail = h.state().windows.mail.as_ref().unwrap();
+        mail.draft.as_ref().map(|d| d.reply.body.clone())
+    };
+    let mut h = app(&s.config_path());
+    h.state_mut().open_packet(&file);
+    h.run_steps(3);
+    // Opened and left alone, a reply isn't worth keeping.
+    click(&mut h, "Next Unread");
+    click(&mut h, "Reply");
+    alt_o(&mut h);
+    assert!(h.state().windows.mail.is_none());
+    alt_o(&mut h);
+    assert_eq!(body(&h), None);
+
+    click(&mut h, "New Message");
+    type_into(&mut h, "Subject", "Half done");
+    type_into(&mut h, "Message", "Dear all,");
+    alt_o(&mut h);
+    assert!(h.state().windows.mail.is_none());
+    alt_o(&mut h);
+    h.run_steps(3);
+    assert_eq!(body(&h).as_deref(), Some("Dear all,"));
+    assert_eq!(
+        h.state().status,
+        "The message you were writing is back in Offline Mail."
+    );
+    // While it's open it's saved too, in case the power goes.
+    type_into(&mut h, "Message", "Dear all, hello");
+    let state = s.dir.join("mail/VERT/state.json");
+    wait_for(&mut h, 10.0, "the message on disk", |_| {
+        std::fs::read_to_string(&state)
+            .unwrap()
+            .contains("Dear all, hello")
+    });
+    // Quit, and start again.
+    type_into(&mut h, "Message", "Dear all, goodbye");
+    drop(h);
+    let mut h = app(&s.config_path());
+    alt_o(&mut h);
+    h.run_steps(3);
+    assert_eq!(body(&h).as_deref(), Some("Dear all, goodbye"));
+    click(&mut h, "Keep to Send");
+    assert_eq!(waiting(&h).len(), 1);
+    assert_eq!(waiting(&h)[0].subject, "Half done");
+    // In one write: never both to send and still being written.
+    assert!(!std::fs::read_to_string(&state).unwrap().contains("draft"));
+    alt_o(&mut h);
+    alt_o(&mut h);
+    assert_eq!(body(&h), None, "kept: no longer unfinished");
+
+    // A change to a waiting reply is still a change to it.
+    click(&mut h, "To Send  (1)");
+    h.state_mut().windows.mail.as_mut().unwrap().step(0);
+    h.run_steps(3);
+    click(&mut h, "Edit Reply");
+    type_into(&mut h, "Message", "Second thoughts");
+    drop(h);
+    let mut h = app(&s.config_path());
+    alt_o(&mut h);
+    h.run_steps(3);
+    click(&mut h, "Keep to Send");
+    assert_eq!(waiting(&h).len(), 1);
+    assert_eq!(waiting(&h)[0].body, "Second thoughts");
+
+    click(&mut h, "New Message");
+    type_into(&mut h, "Message", "Never mind");
+    click(&mut h, "Discard");
+    alt_o(&mut h);
+    alt_o(&mut h);
+    assert_eq!(body(&h), None, "discarded");
+    assert!(!std::fs::read_to_string(&state).unwrap().contains("draft"));
+}

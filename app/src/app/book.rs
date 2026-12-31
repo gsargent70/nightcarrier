@@ -126,7 +126,7 @@ impl App {
             .index
             .and_then(|i| self.config.address_book.get(i))
             .cloned();
-        self.update_keyring(old.as_ref(), Some(&edit.entry), &edit.password);
+        let (entry, password) = (edit.entry.clone(), edit.password);
         let book = &mut self.config.address_book;
         let index = match edit.index {
             Some(i) if i < book.len() => {
@@ -138,6 +138,7 @@ impl App {
                 book.len() - 1
             }
         };
+        self.update_keyring(old.as_ref(), Some(&entry), &password);
         self.selected = index;
         self.status = format!("Saved \"{}\"", self.config.address_book[index].name);
         self.save_config();

@@ -25,6 +25,19 @@ All notable changes to NightCarrier. Versions follow
   manager, or `nightcarrier BOARD.QWK`.
 - **Fixed:** with NightCarrier open twice, one copy could lose replies
   written in the other.
+- **Fixed:** with NightCarrier open twice, one copy could undo what you did
+  to the address book or settings in the other. Each now saves only its
+  own changes.
+- **Fixed:** closing Offline Mail or quitting in the middle of a message
+  threw it away. It's now there when you come back.
+- **Fixed:** a download that couldn't be saved (a full disk, a name too
+  long) was lost. NightCarrier keeps it and asks where to put it. Names
+  Windows doesn't allow, such as `WHAT?.PRG`, are saved as `WHAT_.PRG`
+  there.
+- **Fixed:** deleting an address-book entry also deleted its password from
+  the keyring when another entry for the same board still used it.
+- **Fixed:** a power cut just after a save could leave the settings file
+  empty.
 
 ## 1.6.0 — 2026-12-29
 

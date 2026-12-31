@@ -46,6 +46,8 @@ pub enum Purpose {
     PickDownloadDir,
     /// Choose the session-log folder (Settings).
     PickLogDir,
+    /// Choose where to save files the download folder couldn't take.
+    SaveUnsaved,
     /// Choose the program a kind of download opens in (Settings).
     PickProgram(&'static str),
 }

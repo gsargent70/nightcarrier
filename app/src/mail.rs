@@ -102,6 +102,14 @@ pub struct Imported {
     pub already: bool,
 }
 
+/// A message being written, not yet kept to send.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unfinished {
+    pub reply: Reply,
+    /// The waiting reply it's a change to.
+    pub of: Option<Reply>,
+}
+
 /// One board's mail, from all its packets.
 #[derive(Debug)]
 pub struct Board {
@@ -116,6 +124,10 @@ pub struct Board {
     replies: Vec<Reply>,
     /// The last ones sent, newest last.
     sent: Vec<Reply>,
+    /// A message being written when the window was last closed (MAIL-06).
+    draft: Option<Unfinished>,
+    /// It's different from what's on disk.
+    draft_changed: bool,
     /// Packets that couldn't be read, and why.
     pub problems: Vec<String>,
     /// Messages marked read (`true`) or unread since the last
@@ -236,6 +248,14 @@ impl Library {
         })
     }
 
+    /// A board with a message still being written, if there is one.
+    pub fn unfinished(&self) -> Option<String> {
+        self.boards().into_iter().map(|b| b.id).find(|id| {
+            let state = read_state(&self.dir.join(id));
+            state.is_ok_and(|(s, _)| s.get("draft").and_then(unfinished_in).is_some())
+        })
+    }
+
     /// A board's mail: all its packets, oldest first, as one.
     pub fn load(&self, id: &str) -> Result<Board, String> {
         let id = board_id(id).ok_or_else(|| format!("{id:?} isn't a board's QWK id"))?;
@@ -280,6 +300,8 @@ impl Library {
             read: read_in(&state["read"]),
             replies: replies_in(&state["replies"]),
             sent: replies_in(&state["sent"]),
+            draft: state.get("draft").and_then(unfinished_in),
+            draft_changed: false,
             problems,
             marks: HashMap::new(),
         })
@@ -405,36 +427,45 @@ fn read_in(list: &Value) -> HashSet<(u32, u32)> {
 const SENT_KEPT: usize = 200;
 
 fn replies_in(list: &Value) -> Vec<Reply> {
-    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
     list.as_array()
         .into_iter()
         .flatten()
-        .filter(|r| r.is_object())
-        .map(|r| Reply {
-            conference: r["conference"].as_u64().unwrap_or(0) as u32,
-            to: text(&r["to"]),
-            subject: text(&r["subject"]),
-            body: text(&r["body"]),
-            private: r["private"].as_bool().unwrap_or(false),
-            reference: r["reference"].as_u64().unwrap_or(0) as u32,
-        })
+        .filter_map(reply_in)
         .collect()
 }
 
+fn reply_in(r: &Value) -> Option<Reply> {
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    r.is_object().then(|| Reply {
+        conference: r["conference"].as_u64().unwrap_or(0) as u32,
+        to: text(&r["to"]),
+        subject: text(&r["subject"]),
+        body: text(&r["body"]),
+        private: r["private"].as_bool().unwrap_or(false),
+        reference: r["reference"].as_u64().unwrap_or(0) as u32,
+    })
+}
+
 fn replies_out(replies: &[Reply]) -> Value {
-    replies
-        .iter()
-        .map(|r| {
-            json!({
-                "conference": r.conference,
-                "to": r.to,
-                "subject": r.subject,
-                "body": r.body,
-                "private": r.private,
-                "reference": r.reference,
-            })
-        })
-        .collect()
+    replies.iter().map(reply_out).collect()
+}
+
+fn reply_out(r: &Reply) -> Value {
+    json!({
+        "conference": r.conference,
+        "to": r.to,
+        "subject": r.subject,
+        "body": r.body,
+        "private": r.private,
+        "reference": r.reference,
+    })
+}
+
+fn unfinished_in(draft: &Value) -> Option<Unfinished> {
+    Some(Unfinished {
+        reply: reply_in(&draft["reply"])?,
+        of: reply_in(&draft["of"]),
+    })
 }
 
 /// The time `now` (seconds since 1970) as replies are stamped. UTC: the
@@ -509,7 +540,22 @@ impl Board {
 
     /// There are changes [`Board::save`] hasn't written.
     pub fn dirty(&self) -> bool {
-        !self.marks.is_empty()
+        !self.marks.is_empty() || self.draft_changed
+    }
+
+    /// The message that was being written when this was last saved.
+    pub fn draft(&self) -> Option<&Unfinished> {
+        self.draft.as_ref()
+    }
+
+    /// What's being written now, for the next save. Whether it changed.
+    pub fn set_draft(&mut self, draft: Option<Unfinished>) -> bool {
+        let changed = self.draft != draft;
+        if changed {
+            self.draft = draft;
+            self.draft_changed = true;
+        }
+        changed
     }
 
     /// The replies waiting to be sent.
@@ -592,17 +638,40 @@ impl Board {
         Ok(n)
     }
 
-    /// Write what's been read since the last time.
+    /// Write what's been read since the last time, and what's being
+    /// written.
     pub fn save(&mut self) -> Result<(), String> {
         if !self.dirty() {
             return Ok(());
         }
         let (mut state, _) = read_state(&self.dir)?;
         let read = self.marked(&mut state);
+        self.put_draft(&mut state);
         write_state(&self.dir, &state)?;
         self.read = read;
         self.marks.clear();
+        self.draft_changed = false;
         Ok(())
+    }
+
+    /// Put what's being written in `state`, if that changed here.
+    fn put_draft(&self, state: &mut Value) {
+        if !self.draft_changed {
+            return;
+        }
+        match &self.draft {
+            Some(d) => {
+                state["draft"] = json!({
+                    "reply": reply_out(&d.reply),
+                    "of": d.of.as_ref().map(reply_out),
+                });
+            }
+            None => {
+                if let Some(state) = state.as_object_mut() {
+                    state.remove("draft");
+                }
+            }
+        }
     }
 
     /// Put what's been marked since the last save in `state`: all that's
@@ -644,6 +713,7 @@ impl Board {
         let mut sent = list("sent", &self.sent);
         edit(&mut replies, &mut sent);
         let read = self.marked(&mut state);
+        self.put_draft(&mut state);
         state["replies"] = replies_out(&replies);
         state["sent"] = replies_out(&sent);
         write_state(&self.dir, &state)?;
@@ -651,6 +721,7 @@ impl Board {
         self.replies = replies;
         self.sent = sent;
         self.marks.clear();
+        self.draft_changed = false;
         Ok(())
     }
 }

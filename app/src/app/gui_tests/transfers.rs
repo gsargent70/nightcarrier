@@ -476,3 +476,51 @@ fn kermit_both_ways_with_g_kermit() {
         assert_eq!(&std::fs::read(board_dir.join(name)).unwrap(), data);
     }
 }
+
+/// A download that can't be saved (XFER-15) is kept until it can be, or is
+/// thrown away.
+#[test]
+fn a_download_that_cant_be_saved_is_kept() {
+    let Some(sz) = lrzsz("sz") else {
+        eprintln!("lrzsz isn't installed: skipped");
+        return;
+    };
+    let s = Scratch::new("unsaved");
+    let board_dir = s.dir.join("board");
+    std::fs::create_dir_all(&board_dir).unwrap();
+    for n in ["ONE.TXT", "TWO.TXT"] {
+        std::fs::write(board_dir.join(n), n).unwrap();
+    }
+    let args = vec!["ONE.TXT".into(), "TWO.TXT".into()];
+    let board = FakeBoard::start(Behaviour::Program(sz, args, board_dir));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Files board", "ansi")];
+    s.save(&config);
+    // A file where the download folder should be.
+    let downloads = s.dir.join("downloads");
+    std::fs::write(&downloads, "in the way").unwrap();
+    let mut h = app(&s.config_path());
+    super::keys::open_and_connect(&mut h, "Files board");
+    wait_for(&mut h, 20.0, "the download", |h| {
+        h.state().unsaved.len() == 2 && h.state().transfer.is_none()
+    });
+    h.run_steps(3);
+    assert!(shows(&h, "• ONE.TXT (7 bytes)"));
+    // It doesn't come between you and the board.
+    assert!(!h.state().windows.blocks_typing());
+    click(&mut h, "Try Again");
+    assert_eq!(h.state().unsaved.len(), 2, "still in the way");
+    assert!(h.state().status.starts_with("Could not save"));
+
+    // Somewhere else.
+    let elsewhere = s.dir.join("elsewhere");
+    crate::dialogs::script::answer(vec![elsewhere.clone()]);
+    click(&mut h, "Save In…");
+    h.run_steps(3);
+    assert!(h.state().unsaved.is_empty());
+    assert!(!shows(&h, "Try Again"));
+    for n in ["ONE.TXT", "TWO.TXT"] {
+        assert_eq!(std::fs::read_to_string(elsewhere.join(n)).unwrap(), n);
+    }
+    assert!(h.state().status.starts_with("Saved 2 files in"));
+}

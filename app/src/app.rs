@@ -18,6 +18,7 @@ use crate::net::{Connection, NetEvent};
 use crate::paste::Paste;
 use crate::probe::Probe;
 use crate::render::{self, Renderer};
+use crate::saver::Saver;
 use crate::session_log::SessionLog;
 use crate::watch::Watcher;
 use failure::Failure;
@@ -48,6 +49,7 @@ mod speech;
 mod ssh_prompt;
 mod terminal;
 mod transfer;
+mod unsaved;
 mod updates;
 use book::{Confirm, EditState, Preview};
 use nightcarrier_core::{Point, Selection};
@@ -215,6 +217,8 @@ impl Windows {
 pub struct App {
     config: Config,
     config_path: Option<PathBuf>,
+    /// Saves the settings there; `None` when they're not to be saved.
+    saver: Option<Saver>,
     /// Where settings and data are kept, when this copy is portable
     /// (SET-19), to say so in About.
     portable: Option<PathBuf>,
@@ -257,6 +261,8 @@ pub struct App {
     /// Opening them in other programs (XFER-13).
     open_with: open_with::OpenWith,
     save_error: Option<String>,
+    /// Received files that couldn't be saved, until they are (XFER-15).
+    unsaved: Vec<unsaved::Unsaved>,
     dialog: Option<Pending>,
     #[cfg(feature = "test-control")]
     control: Option<std::sync::mpsc::Receiver<crate::control::Request>>,
@@ -438,6 +444,10 @@ impl App {
     ) -> Self {
         setup_context(&cc.egui_ctx);
         let (config, config_path, rescue) = rescue::open(config_path);
+        let saver = config_path.clone().map(|p| {
+            let ctx = cc.egui_ctx.clone();
+            Saver::new(p, &config, move || ctx.request_repaint())
+        });
         let audio = crate::audio::Audio::new(config.sound_volume);
         let machine_id = "c64".to_string();
         let (mut machine, font_info) =
@@ -455,6 +465,7 @@ impl App {
             portable: None,
             config,
             config_path,
+            saver,
             machine_id,
             charset: String::new(),
             machine,
@@ -478,6 +489,7 @@ impl App {
             saved_from: None,
             open_with: Default::default(),
             save_error: None,
+            unsaved: Vec::new(),
             dialog: None,
             #[cfg(feature = "test-control")]
             control: crate::control::start(&cc.egui_ctx),
@@ -620,10 +632,12 @@ impl App {
     }
 
     fn save_config(&mut self) {
-        if let Some(p) = &self.config_path
-            && let Err(e) = self.config.save(p)
-        {
-            self.status = format!("Failed to save config: {e}");
+        let Some(saver) = &self.saver else { return };
+        saver.save(self.config.clone());
+        // Tests read the file next; the program doesn't wait.
+        #[cfg(test)]
+        if let Some(why) = saver.wait() {
+            self.status = format!("Failed to save config: {why}");
         }
     }
 
@@ -1474,6 +1488,9 @@ impl eframe::App for App {
         }
         self.poll_drops(ctx);
         self.poll_keyring();
+        if let Some(why) = self.saver.as_ref().and_then(Saver::failure) {
+            self.status = format!("Failed to save config: {why}");
+        }
         if self.is_connected() {
             self.step_login();
         }
@@ -1523,6 +1540,7 @@ impl eframe::App for App {
         self.session_text_window(ctx);
         self.mail_window(ctx);
         self.rep_offer_window(ctx);
+        self.unsaved_window(ctx);
         self.fullscreen_hint(ctx);
         self.update_question(ctx);
         self.update_window(ctx);

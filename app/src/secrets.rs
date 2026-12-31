@@ -68,15 +68,27 @@ pub fn delete(ctx: &eframe::egui::Context, account: String) -> Receiver<Answer> 
 /// name changed).
 pub fn rename(ctx: &eframe::egui::Context, from: String, to: String) -> Receiver<Answer> {
     spawn(ctx, move || {
-        let password = match entry(&from)?.get_password() {
-            Ok(p) => p,
-            Err(keyring::Error::NoEntry) => return Ok(String::new()),
-            Err(e) => return Err(describe(&e)),
-        };
-        entry(&to)?
-            .set_password(&password)
-            .map_err(|e| describe(&e))?;
-        let _ = entry(&from)?.delete_credential();
+        if copy_now(&from, &to)? {
+            let _ = entry(&from)?.delete_credential();
+        }
         Ok(String::new())
     })
+}
+
+/// The same, leaving the one at `from` for another entry that uses it.
+pub fn copy(ctx: &eframe::egui::Context, from: String, to: String) -> Receiver<Answer> {
+    spawn(ctx, move || copy_now(&from, &to).map(|_| String::new()))
+}
+
+/// `false`: there's none at `from`.
+fn copy_now(from: &str, to: &str) -> Result<bool, String> {
+    let password = match entry(from)?.get_password() {
+        Ok(p) => p,
+        Err(keyring::Error::NoEntry) => return Ok(false),
+        Err(e) => return Err(describe(&e)),
+    };
+    entry(to)?
+        .set_password(&password)
+        .map_err(|e| describe(&e))?;
+    Ok(true)
 }

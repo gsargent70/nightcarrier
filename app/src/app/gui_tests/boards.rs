@@ -405,3 +405,30 @@ fn a_dial_queue_that_gives_up_says_so() {
         "{shown:?}"
     );
 }
+
+/// Two copies of the program open at once (SET-23): a board added in one
+/// is still there after a call from the other.
+#[test]
+fn two_open_copies_keep_each_others_boards() {
+    let s = Scratch::new("two-copies");
+    let board = FakeBoard::start(Behaviour::Answer(b"Hello\r\n".to_vec()));
+    let mut config = s.config();
+    config.address_book = vec![board.entry("Called", "ansi")];
+    s.save(&config);
+    let mut one = app(&s.config_path());
+    let mut two = app(&s.config_path());
+    let new = nightcarrier_book::Entry::new("New board", "new.example", 23);
+    one.state_mut().config.address_book.push(new);
+    one.state_mut().save_config();
+    super::keys::open_and_connect(&mut two, "Called");
+    wait_for(&mut two, 10.0, "the call", |h| h.state().rx > 0);
+    drop(two);
+    one.state_mut().config.theme = "light".into();
+    one.state_mut().save_config();
+    drop(one);
+    let saved = nightcarrier_book::Config::load(&s.config_path()).unwrap();
+    let names: Vec<_> = saved.address_book.iter().map(|e| &e.name[..]).collect();
+    assert_eq!(names, ["Called", "New board"]);
+    let calls = saved.call_stats("127.0.0.1", board.port).unwrap().calls;
+    assert_eq!((calls, saved.theme.as_str()), (1, "light"));
+}

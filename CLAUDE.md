@@ -202,6 +202,7 @@ first machine profile. Private notes that must stay out of the repo are in
   `app/settings.rs` their windows, `app/failure.rs` the failed-call notice,
   `app/rescue.rs` the notice about a settings file with a mistake in it
   (`crates/book/src/rescue.rs` reads one),
+  `app/unsaved.rs` the received files that couldn't be saved (XFER-15),
   `app/dial.rs` the dial queue (a pure state machine plus its window) and
   `app/notes.rs` the board-notes window, `app/preview_offer.rs` the offer of the last screen as a board's preview. `net.rs` runs raw TCP,
   Telnet over TLS via `tls.rs` (CONN-12: rustls with *ring*, a
@@ -232,7 +233,13 @@ first machine profile. Private notes that must stay out of the repo are in
   upload the board didn't skip. A `state.json` that can't be read is
   never written over (`read_state`). Two copies of the program may have
   one board's mail open (MAIL-05), so `Board::change` and `save` edit the
-  file as it is now; never write back what was loaded earlier.
+  file as it is now; never write back what was loaded earlier. A message
+  being written is `draft` there (MAIL-06, `Mail::note_draft`).
+  The settings follow the same rule (SET-23): `App::save_config` hands a
+  copy to `saver.rs`, whose thread merges what changed since the last save
+  into the file (`crates/book/src/shared.rs`) and flushes it. Tests wait
+  for each save. A new setting that's a list needs a thought there: a list
+  is taken whole unless it's in `SETS`.
   `calls` there says which addresses the board is called at (MAIL-04,
   `Line`, keyed by `board_key`), and `Library::waiting_for` decides whose
   replies a call offers.

@@ -246,7 +246,9 @@ impl App {
     }
 
     /// Keep the keyring in step with an entry that was saved (`old` is the
-    /// entry before, if it existed) or deleted (`new` is `None`).
+    /// entry before, if it existed) or deleted (`new` is `None`). Called
+    /// with the address book as it is after that: a password another entry
+    /// still logs in with stays.
     pub(super) fn update_keyring(
         &mut self,
         old: Option<&Entry>,
@@ -256,17 +258,25 @@ impl App {
         let ctx = self.ctx.clone();
         let old_account = old.filter(|e| e.login_keyring).map(Entry::keyring_account);
         let new_account = new.filter(|e| e.login_keyring).map(Entry::keyring_account);
+        let shared = old_account.as_ref().is_some_and(|a| {
+            let mut book = self.config.address_book.iter();
+            book.any(|e| e.login_keyring && e.keyring_account() == *a)
+        });
         if let Some(to) = &new_account {
             if !password.is_empty() {
                 self.keyring_jobs
                     .push(secrets::set(&ctx, to.clone(), password.to_string()));
             } else if let Some(from) = old_account.as_ref().filter(|f| *f != to) {
-                self.keyring_jobs
-                    .push(secrets::rename(&ctx, from.clone(), to.clone()));
+                self.keyring_jobs.push(if shared {
+                    secrets::copy(&ctx, from.clone(), to.clone())
+                } else {
+                    secrets::rename(&ctx, from.clone(), to.clone())
+                });
                 return;
             }
         }
         if let Some(from) = old_account
+            && !shared
             && new_account.as_ref() != Some(&from)
             && (new_account.is_none() || !password.is_empty())
         {

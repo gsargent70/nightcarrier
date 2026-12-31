@@ -162,3 +162,48 @@ fn auto_login_with_the_keyring() {
         keyring_passwords().is_empty()
     });
 }
+
+/// One board twice, with one login: deleting or changing one entry leaves
+/// the password for the other.
+#[test]
+fn a_password_another_entry_uses_stays() {
+    if !private_keyring() {
+        return;
+    }
+    let s = Scratch::new("keyring-shared");
+    let mut e = nightcarrier_book::Entry::new("As a C64", "127.0.0.1", 6400);
+    e.login_user = "NIGHTOWL".into();
+    e.login_keyring = true;
+    let mut twin = e.clone();
+    twin.name = "As a PC".into();
+    let mut third = e.clone();
+    third.name = "Third".into();
+    let mut config = s.config();
+    config.address_book = vec![e.clone(), twin, third];
+    s.save(&config);
+    let mut h = app(&s.config_path());
+    let done = |h: &mut Harness<'static, App>| {
+        wait_for(h, 10.0, "the keyring", |h| {
+            h.state().keyring_jobs.is_empty()
+        });
+    };
+    h.state_mut().update_keyring(None, Some(&e), "pw1");
+    done(&mut h);
+    assert_eq!(keyring_passwords(), ["pw1"]);
+    h.state_mut().delete_entry(1);
+    done(&mut h);
+    assert_eq!(keyring_passwords(), ["pw1"], "the others still use it");
+
+    // A new user name on one: a copy goes with it.
+    let old = h.state().config.address_book[1].clone();
+    h.state_mut().config.address_book[1].login_user = "DAYOWL".into();
+    let new = h.state().config.address_book[1].clone();
+    h.state_mut().update_keyring(Some(&old), Some(&new), "");
+    done(&mut h);
+    assert_eq!(keyring_passwords(), ["pw1", "pw1"]);
+    // The last one to use each takes it along.
+    h.state_mut().delete_entry(1);
+    h.state_mut().delete_entry(0);
+    done(&mut h);
+    assert!(keyring_passwords().is_empty());
+}
