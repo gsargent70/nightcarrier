@@ -123,8 +123,9 @@ Released: 1.0.0 (2026-11-29), the first public release, then 1.0.1, 1.0.2,
 | IDEA-148 | **Bug:** Viewdata's block cursor doesn't show on a cell that has something in it, a space included | From MACH-24, found by reading the code: the font has no inverted characters, so the cell is drawn as it was. Minitel's font has them |
 | IDEA-149 | A board's cancel is noticed at once during a YMODEM-G upload over TLS or `wss://` | From the second independent review (2026-12-31). By reading: what is waiting is written before anything is read, so on a slow line the cancel comes late |
 | IDEA-150 | A limit on downloads kept in memory because they can't be saved (XFER-15) | From the second independent review (2026-12-31). Each is bounded by its transfer; together they are not |
-| IDEA-151 | Settings lock: say so when another copy holds the settings file for more than 2 seconds | From the second independent review (2026-12-31). Today the save goes ahead without the lock |
+| IDEA-151 | Settings lock: say so when another copy holds the settings file for more than 10 seconds | From the second independent review (2026-12-31). Today the save goes ahead without the lock |
 | IDEA-152 | Address-book import says which entries it left out because their address is there already, and offers to add them | From the second independent review (2026-12-31). Today a board's second entry (as C64 and as PC, say) is dropped and counted as "already in the address book" |
+| IDEA-153 | Mail: a lock while two copies change one board's replies at the same moment, as the settings have (SET-23) | Found by reading, 2026-12-31. Each change is made to what's on disk, so only two within a few milliseconds could clash |
 
 ---
 

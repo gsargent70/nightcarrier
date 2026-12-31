@@ -7,6 +7,7 @@ use std::collections::{HashMap, VecDeque};
 use std::fs::{File, TryLockError};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
@@ -16,7 +17,7 @@ use crate::rescue::{Trouble, keep_copy};
 
 /// How long another copy may take over its own save. After that it's taken
 /// to be stuck, and this one saves anyway.
-const LOCK_WAIT: Duration = Duration::from_secs(2);
+const LOCK_WAIT: Duration = Duration::from_secs(10);
 
 /// Lists whose order says nothing: each item is there or it isn't.
 const SETS: [&str; 2] = ["previewAsked", "builtinFonts"];
@@ -42,6 +43,8 @@ const CALLING: [&str; 9] = [
 pub struct SharedFile {
     path: PathBuf,
     base: Value,
+    /// How long to wait for another copy's save.
+    wait: Duration,
 }
 
 impl SharedFile {
@@ -50,6 +53,7 @@ impl SharedFile {
         SharedFile {
             path,
             base: value(config),
+            wait: LOCK_WAIT,
         }
     }
 
@@ -59,7 +63,7 @@ impl SharedFile {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let _lock = lock(&self.path);
+        let _lock = lock(&self.path, self.wait);
         let merged = match self.theirs()? {
             Some(theirs) if theirs != self.base => merge_settings(&self.base, &ours, &theirs),
             _ => ours.clone(),
@@ -93,7 +97,7 @@ fn value(config: &Config) -> Value {
 
 /// Only one copy of the program at a time reads and replaces the file.
 /// `None` where files can't be locked, or when it takes too long.
-fn lock(path: &Path) -> Option<File> {
+fn lock(path: &Path, wait: Duration) -> Option<File> {
     let file = File::options()
         .create(true)
         .truncate(false)
@@ -104,7 +108,7 @@ fn lock(path: &Path) -> Option<File> {
     loop {
         match file.try_lock() {
             Ok(()) => return Some(file),
-            Err(TryLockError::WouldBlock) if start.elapsed() < LOCK_WAIT => {
+            Err(TryLockError::WouldBlock) if start.elapsed() < wait => {
                 std::thread::sleep(Duration::from_millis(10));
             }
             Err(_) => return None,
@@ -112,13 +116,20 @@ fn lock(path: &Path) -> Option<File> {
     }
 }
 
+/// A name beside `path` that no other save uses, not even one that couldn't
+/// get the lock.
+fn temporary(path: &Path) -> PathBuf {
+    static SAVES: AtomicU64 = AtomicU64::new(0);
+    let n = SAVES.fetch_add(1, Ordering::Relaxed);
+    path.with_extension(format!("json.{}-{n}.tmp", std::process::id()))
+}
+
 /// Replace the file at `path` with `data`, whole or not at all: on the disk
 /// before it takes the old one's place, so a power cut leaves one or the
 /// other and never an empty file.
 pub(crate) fn write_whole(path: &Path, data: &[u8]) -> io::Result<()> {
     use io::ErrorKind::{InvalidInput, Unsupported};
-    // Not shared with a copy that saves without the lock.
-    let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let tmp = temporary(path);
     let written = File::create(&tmp).and_then(|mut f| {
         f.write_all(data)?;
         match f.sync_all() {
@@ -587,6 +598,31 @@ mod tests {
         assert_eq!(names(&on_disk(&dir)), "One");
     }
 
+    /// A save waits for another copy that's slow with its own, and keeps
+    /// what that one wrote.
+    #[test]
+    fn a_slow_save_elsewhere_is_waited_for() {
+        let (dir, [mut a, mut b]) = two("slow", &["One"]);
+        let held = lock(&dir.file(), LOCK_WAIT).unwrap();
+        b.1.address_book.push(board("Mine"));
+        let mine = std::thread::spawn(move || save(&mut b));
+        std::thread::sleep(Duration::from_secs(3));
+        a.1.address_book.push(board("Theirs"));
+        write_whole(&dir.file(), &serde_json::to_vec(&a.1).unwrap()).unwrap();
+        drop(held);
+        mine.join().unwrap();
+        assert_eq!(on_disk(&dir).address_book.len(), 3);
+    }
+
+    /// Where files can't be locked, saves still don't use one another's
+    /// half-written file.
+    #[test]
+    fn every_save_has_its_own_temporary_file() {
+        let path = Path::new("config.json");
+        assert_ne!(temporary(path), temporary(path));
+        assert_eq!(temporary(path).parent(), path.parent());
+    }
+
     /// Many saves at once, from several copies: none is lost, and nothing
     /// is left behind.
     #[test]
@@ -598,6 +634,9 @@ mod tests {
                 std::thread::spawn(move || {
                     let mut c = Config::load(&path).unwrap();
                     let mut f = SharedFile::new(path, &c);
+                    // Sixty saves one after the other take a while on a
+                    // slow disk, and the lock isn't first come, first served.
+                    f.wait = Duration::from_secs(120);
                     for n in 0..10 {
                         c.address_book.push(board(&format!("T{t}N{n}")));
                         c.record_call("one.example", 23, 5);
