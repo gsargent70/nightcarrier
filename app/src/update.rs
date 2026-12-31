@@ -269,7 +269,7 @@ impl InstallKind {
 
 /// Work out how the copy at `exe` was installed. `flatpak` says whether
 /// it runs in a Flatpak (`FLATPAK_ID` is set there), `appimage` is
-/// `$APPIMAGE`, and `writable` whether a folder can be written to (tests
+/// the AppImage it runs from ([`install::own_appimage`]), and `writable` whether a folder can be written to (tests
 /// say no).
 pub fn detect(
     exe: &Path,

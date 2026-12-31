@@ -54,7 +54,8 @@ impl Updates {
         let kind = std::env::current_exe()
             .map(|exe| {
                 let exe = exe.canonicalize().unwrap_or(exe);
-                let appimage = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from);
+                let var = |name| std::env::var_os(name).map(std::path::PathBuf::from);
+                let appimage = install::own_appimage(&exe, var("APPIMAGE"), var("APPDIR"));
                 update::detect(
                     &exe,
                     std::env::var_os("FLATPAK_ID").is_some(),

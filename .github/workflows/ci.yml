@@ -27,9 +27,10 @@ jobs:
       - uses: actions/checkout@v4
       # lrzsz plays the board in the YMODEM and ZMODEM app tests, G-Kermit
       # in the Kermit one; gio and
-      # shared-mime-info answer the "Open with" check.
+      # shared-mime-info answer the "Open with" check; the last three are
+      # for the keyring tests.
       - name: System libraries for eframe, and test tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev lrzsz gkermit libglib2.0-bin shared-mime-info desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev lrzsz gkermit libglib2.0-bin shared-mime-info desktop-file-utils gnome-keyring dbus libsecret-tools
       # MSRV: the same Rust the project builds with (see CLAUDE.md).
       - uses: dtolnay/rust-toolchain@1.90.0
         with:
@@ -47,6 +48,8 @@ jobs:
         run: sh tools/desktop-test/run.sh
       - name: QWK mail packets against a separate Python reader and writer
         run: sh tools/qwk-test/run.sh
+      - name: Auto-login passwords in a private keyring
+        run: sh tools/keyring-test/run.sh
 
   # The Windows build: clippy and the tests (test-control is Linux-only).
   windows:

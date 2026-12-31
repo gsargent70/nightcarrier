@@ -36,7 +36,7 @@ first machine profile. Private notes that must stay out of the repo are in
   test must fail when its feature is broken on purpose, and pass five runs
   in a row.
 - Checks outside `cargo test`, each a script that cleans up after itself:
-  `tools/keyring-test/run.sh` (auto-login in a private Secret Service,
+  `tools/keyring-test/run.sh` (auto-login in a private Secret Service, in CI,
   never the user's keyring), `tools/desktop-test/run.sh` (Open with
   NightCarrier, in CI), `tools/png-test/run.sh` (the PNG matches the
   screen; needs a test-control build and the offscreen desktop),

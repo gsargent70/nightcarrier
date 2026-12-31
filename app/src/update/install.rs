@@ -84,7 +84,7 @@ pub struct Target {
 
 /// The copy at `exe` as something an update can replace: `Ok(None)` when
 /// it isn't a release package at all, `Err(why)` when it is but can't be
-/// written to. `appimage` is `$APPIMAGE` (the AppImage running this), and
+/// written to. `appimage` is the AppImage running this ([`own_appimage`]), and
 /// `writable` says whether a folder can be written to (tests say no).
 pub fn find_target(
     exe: &Path,
@@ -146,6 +146,17 @@ pub fn find_target(
         ));
     }
     Ok(Some(t))
+}
+
+/// The AppImage `exe` runs from, given what `$APPIMAGE` and `$APPDIR` say.
+/// A program started from another AppImage (a file manager, a terminal, an
+/// editor) inherits both, and an update must never replace that one: only
+/// believe them when `exe` is inside the folder they name.
+pub fn own_appimage(exe: &Path, file: Option<PathBuf>, folder: Option<PathBuf>) -> Option<PathBuf> {
+    let folder = folder.filter(|f| f.is_absolute())?;
+    let folder = folder.canonicalize().unwrap_or(folder);
+    // (An unpacked copy of everything, "/", would match any program.)
+    file.filter(|_| folder.parent().is_some() && exe.starts_with(&folder))
 }
 
 /// Whether a folder can be written to: make and remove a file in it.
@@ -941,6 +952,29 @@ pub(crate) mod tests {
         // And what the release folders hold that find_target looks for.
         assert!(read(root.join("build-linux.sh")).contains("$OUT/INSTALL.txt"));
         assert!(read(root.join("build-windows.sh")).contains("cp README.md LICENSE"));
+    }
+
+    /// A copy started from inside another AppImage isn't that AppImage.
+    #[test]
+    fn only_its_own_appimage_counts() {
+        let own = |exe: &str, folder: Option<&str>| {
+            let file = Some(PathBuf::from("/home/me/Apps/Some.AppImage"));
+            own_appimage(Path::new(exe), file, folder.map(PathBuf::from)).is_some()
+        };
+        let inside = "/tmp/.mount_nightcX1/usr/bin/nightcarrier";
+        assert!(own(inside, Some("/tmp/.mount_nightcX1")));
+        assert!(own(inside, Some("/tmp/.mount_nightcX1/")));
+        assert!(!own(inside, Some("/tmp/.mount_nightc")));
+        assert!(!own(
+            "/opt/nc/bin/nightcarrier",
+            Some("/tmp/.mount_editor2")
+        ));
+        assert!(!own("/opt/nc/bin/nightcarrier", None));
+        assert!(!own("/opt/nc/bin/nightcarrier", Some("")));
+        assert!(!own("/opt/nc/bin/nightcarrier", Some("/")));
+        let exe = Path::new(inside);
+        let folder = Some(PathBuf::from("/tmp/.mount_nightcX1"));
+        assert_eq!(own_appimage(exe, None, folder), None);
     }
 
     #[test]

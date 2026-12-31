@@ -46,6 +46,11 @@ All notable changes to NightCarrier. Versions follow
   file took more than about 12 seconds to leave.
 - **Fixed:** a Kermit or Multi-Punter download could start while a paste
   was still being typed, which then typed into it.
+- **Fixed:** a copy started from inside another AppImage (a file manager or
+  editor, say) took that program's file for its own, and an update could
+  have replaced it.
+- **Fixed:** a mail packet with tens of thousands of conferences could hold
+  the window up for a long time.
 - **Fixed:** a power cut just after a save could leave the settings file
   empty.
 

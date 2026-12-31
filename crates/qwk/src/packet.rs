@@ -3,7 +3,7 @@
 //! from Synchronet boards, `HEADERS.DAT` (names and subjects too long for
 //! the blocks, and which messages are UTF-8).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
 use crate::text::{clean, decode};
@@ -104,8 +104,9 @@ impl Packet {
         if let Some(data) = find("MESSAGES.DAT") {
             packet.read_messages(data, &headers);
         }
+        let mut known: HashSet<u32> = conferences.iter().map(|c| c.number).collect();
         for m in &packet.messages {
-            if !conferences.iter().any(|c| c.number == m.conference) {
+            if known.insert(m.conference) {
                 conferences.push(Conference {
                     number: m.conference,
                     name: unlisted(m.conference),
@@ -136,13 +137,21 @@ impl Packet {
     /// kept. Returns how many messages were new.
     pub fn absorb(&mut self, newer: Packet) -> usize {
         self.bbs = newer.bbs;
+        // (Looked up, not searched for: a packet can list a great many.)
+        let mut listed: HashMap<u32, usize> = HashMap::new();
+        for (i, c) in self.conferences.iter().enumerate() {
+            listed.entry(c.number).or_insert(i);
+        }
         for c in newer.conferences {
-            match self.conferences.iter_mut().find(|o| o.number == c.number) {
+            match listed.get(&c.number) {
                 // Not for the name a conference gets when its packet
                 // doesn't list it.
-                Some(old) if c.name != unlisted(c.number) => old.name = c.name,
+                Some(&i) if c.name != unlisted(c.number) => self.conferences[i].name = c.name,
                 Some(_) => {}
-                None => self.conferences.push(c),
+                None => {
+                    listed.insert(c.number, self.conferences.len());
+                    self.conferences.push(c);
+                }
             }
         }
         let mut place: HashMap<(u32, u32), usize> = self
@@ -365,12 +374,13 @@ fn control_dat(data: &[u8]) -> Control {
     // One less than the number of conferences.
     let count = next().parse::<usize>().map_or(0, |n| n.saturating_add(1));
     let mut conferences: Vec<Conference> = Vec::new();
+    let mut known: HashSet<u32> = HashSet::new();
     let mut texts = Vec::new();
     while let Some(line) = lines.next() {
         match line.parse() {
             Ok(number) if conferences.len() < count => {
                 let name = lines.next().unwrap_or("").to_string();
-                if !conferences.iter().any(|c| c.number == number) {
+                if known.insert(number) {
                     conferences.push(Conference { number, name });
                 }
             }
@@ -545,6 +555,53 @@ mod tests {
         assert_eq!(all.messages.len(), 45_000);
         // Looking through them all for each one took far longer.
         assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    }
+
+    /// A packet that lists tens of thousands of conferences, with messages
+    /// in as many more, is read and joined at once (MAIL-07).
+    #[test]
+    fn many_conferences_are_read_and_joined_quickly() {
+        let quick = |what: &str, started: std::time::Instant| {
+            let took = started.elapsed();
+            assert!(took < std::time::Duration::from_secs(3), "{what}: {took:?}");
+        };
+        let (bbs, _, messages) = sample();
+        let list = |from: u32| -> Vec<Conference> {
+            (from..from + 60_000)
+                .map(|number| Conference {
+                    number,
+                    name: format!("Area {number}"),
+                })
+                .collect()
+        };
+        let started = std::time::Instant::now();
+        let control = super::control_dat(&crate::testing::control_dat(&bbs, &list(0)));
+        assert_eq!(control.conferences.len(), 60_000);
+        quick("CONTROL.DAT", started);
+
+        let elsewhere: Vec<Message> = (0..60_000)
+            .map(|i| Message {
+                conference: i,
+                number: i + 1,
+                body: String::new(),
+                ..messages[0].clone()
+            })
+            .collect();
+        let packet = qwk(&bbs, &[], &elsewhere, Extras::None);
+        let started = std::time::Instant::now();
+        let mut all = Packet::read(&packet, None).unwrap();
+        assert_eq!(all.conferences.len(), 60_000);
+        quick("the messages' conferences", started);
+
+        let newer = Packet {
+            conferences: list(30_000),
+            ..Packet::default()
+        };
+        let started = std::time::Instant::now();
+        all.absorb(newer);
+        assert_eq!(all.conferences.len(), 90_000);
+        assert_eq!(all.conferences[40_000].name, "Area 40000");
+        quick("joining", started);
     }
 
     #[test]
