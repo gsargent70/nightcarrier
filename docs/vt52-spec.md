@@ -126,7 +126,8 @@ the entry's text and background. Text wraps at the right edge.
 | `ESC l` | Erase the line |
 | `ESC x 5` / `ESC y 5` | Hide / show the cursor (`4` sets its shape: ignored) |
 
-`$7F` and the other control codes do nothing.
+`$7F` (DEL) moves left, wrapping between rows, and blanks the character
+there; at the top left it does nothing. Other control codes do nothing.
 
 **Font:** the 2 KiB font in the user's MSX BIOS ROM (where its `CGTABL`
 pointer at `$0004` says), or a raw 2 KiB font file; text mode shows each

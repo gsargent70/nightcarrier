@@ -2,10 +2,10 @@
 //!
 //! The viewport is redrawn here pixel by pixel (the same way the renderer
 //! draws it: each cell's background, then its glyph in the text colour,
-//! underline as the glyph's bottom row), scaled up by whole pixels, and
+//! underline as its bottom row if the font has no such glyph), scaled up by whole pixels, and
 //! written as an uncompressed PNG, so no image library is needed.
 
-use nightcarrier_core::{Attrs, DEFAULT_BG, Machine, Screen};
+use nightcarrier_core::{DEFAULT_BG, Machine, Screen};
 
 /// An RGB image.
 pub struct Image {
@@ -68,7 +68,7 @@ pub fn render(screen: &Screen, machine: &dyn Machine, scale: usize) -> Option<Im
                     }
                 }
             }
-            if cell.attrs.contains(Attrs::UNDERLINE) {
+            if crate::machines::needs_underline(machine, cell) {
                 for x in 0..gw {
                     plot(x0 + x, y0 + gh - 1, fg);
                 }

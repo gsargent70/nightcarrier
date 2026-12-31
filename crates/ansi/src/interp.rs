@@ -189,13 +189,17 @@ impl Interpreter {
     /// region scrolls, and a cursor below it stops at the last row.
     fn line_feed(&mut self, s: &mut Screen) {
         self.wrap_pending = false;
+        let (row, col) = cursor(s);
         let Some((top, bottom)) = self.margins else {
             s.line_feed();
+            if row + 1 == s.height() {
+                self.fill_rows(row, 1, s);
+            }
             return;
         };
-        let (row, col) = cursor(s);
         if row == bottom {
             s.scroll_region_up(top, bottom);
+            self.fill_rows(bottom, 1, s);
         } else if row + 1 < s.height() {
             s.goto(row + 1, col);
         }
@@ -208,6 +212,7 @@ impl Interpreter {
         let (row, col) = cursor(s);
         if row == top {
             s.scroll_region_down(top, bottom);
+            self.fill_rows(top, 1, s);
             s.goto(row, col);
         } else if row > 0 {
             s.goto(row - 1, col);
@@ -350,9 +355,11 @@ impl Interpreter {
         let (row, col) = cursor(s);
         let (top, bottom) = self.region(s);
         if (top..=bottom).contains(&row) {
-            for _ in 0..n.min(bottom - row + 1) {
+            let n = n.min(bottom - row + 1);
+            for _ in 0..n {
                 s.scroll_region_up(row, bottom);
             }
+            self.fill_rows(bottom + 1 - n, n, s);
             s.goto(row, col);
         }
     }
@@ -581,9 +588,11 @@ impl Interpreter {
             // Insert lines: only inside the scroll region, moving the rows
             // from the cursor to the region's bottom.
             (None, b'L') if in_region => {
-                for _ in 0..n.min(bottom - row + 1) {
+                let n = n.min(bottom - row + 1);
+                for _ in 0..n {
                     s.scroll_region_down(row, bottom);
                 }
+                self.fill_rows(row, n, s);
                 s.goto(row, col);
             }
             // Music (MACH-21). `CSI M` may be a delete line instead: what
@@ -606,14 +615,18 @@ impl Interpreter {
             }
             (None, b'M') => self.delete_lines(n, s),
             (None, b'P') => {
-                for _ in 0..n.min(w) {
+                let n = n.min(w - col);
+                for _ in 0..n {
                     s.delete_char();
                 }
+                clear_row(s, row, w - n, w, self.fill());
             }
             (None, b'@') => {
-                for _ in 0..n.min(w) {
+                let n = n.min(w - col);
+                for _ in 0..n {
                     s.insert_blank();
                 }
+                clear_row(s, row, col, col + n, self.fill());
             }
             (None, b'X') => {
                 let blank = self.blank();
@@ -622,14 +635,18 @@ impl Interpreter {
                 }
             }
             (None, b'S') => {
-                for _ in 0..n.min(bottom - top + 1) {
+                let n = n.min(bottom - top + 1);
+                for _ in 0..n {
                     s.scroll_region_up(top, bottom);
                 }
+                self.fill_rows(bottom + 1 - n, n, s);
             }
             (None, b'T') => {
-                for _ in 0..n.min(bottom - top + 1) {
+                let n = n.min(bottom - top + 1);
+                for _ in 0..n {
                     s.scroll_region_down(top, bottom);
                 }
+                self.fill_rows(top, n, s);
             }
             (None, b'm') => self.sgr(),
             (None, b's') => self.saved = Some((row, col)),
@@ -862,6 +879,27 @@ impl Interpreter {
             Cell::EMPTY
         } else {
             cell
+        }
+    }
+
+    /// What scrolling, inserting and deleting leave behind: the current
+    /// background, as CTerm's manual says. (Not on the Amiga, whose own
+    /// rule isn't known here.)
+    fn fill(&self) -> Cell {
+        if self.amiga {
+            Cell::EMPTY
+        } else {
+            self.blank()
+        }
+    }
+
+    /// Fill `n` new, empty rows from viewport row `row` on.
+    fn fill_rows(&self, row: usize, n: usize, s: &mut Screen) {
+        let fill = self.fill();
+        if !fill.is_empty() {
+            for r in row..row + n {
+                clear_row(s, r, 0, s.cols(), fill);
+            }
         }
     }
 
@@ -1320,6 +1358,50 @@ mod tests {
             .into_bytes();
         v.extend_from_slice(rest);
         v
+    }
+
+    /// New rows and cells take the current background (CTerm's manual:
+    /// LF, `CSI S`, `T`, `L`, `M`, `P` and `@`).
+    #[test]
+    fn new_lines_take_the_background() {
+        // Columns of row `r` that are blue.
+        let blue = |s: &Screen, r: usize| -> Vec<usize> {
+            let row = &s.rows()[s.top() + r].cells;
+            (0..row.len()).filter(|&c| row[c].bg == 4).collect()
+        };
+        let all: Vec<usize> = (0..80).collect();
+        let none: Vec<usize> = Vec::new();
+        for (codes, rows) in [
+            (&b"\x1b[25;5H\x1b[44m\n"[..], 24..25),
+            (b"\x1b[25;5H\x1b[44m\x1b[2S", 23..25),
+            (b"\x1b[25;5H\x1b[44m\x1b[3T", 0..3),
+            (b"\x1b[5;5H\x1b[44m\x1b[2L", 4..6),
+            (b"\x1b[5;5H\x1b[44m\x1b[2M", 23..25),
+            (b"\x1b[H\x1b[44m\x1bM", 0..1),
+            // In a scroll region, at its own edges.
+            (b"\x1b[3;9r\x1b[9H\x1b[44m\n", 8..9),
+            (b"\x1b[3;9r\x1b[3H\x1b[44m\x1bM", 2..3),
+        ] {
+            for fixed in [true, false] {
+                let mut s = Screen::new(80, 25, fixed);
+                let mut i = Interpreter::new(DEFAULT_FG, 0);
+                i.feed(b"\x1b[25Hx\x1b[H", &mut s);
+                i.feed(codes, &mut s);
+                for r in 0..25 {
+                    let want = if rows.contains(&r) { &all } else { &none };
+                    assert_eq!(&blue(&s, r), want, "{codes:x?} row {r}");
+                }
+            }
+        }
+        let (_, s) = run(b"abcdef\x1b[3G\x1b[44m\x1b[2P");
+        assert_eq!(blue(&s, 0), [78, 79]);
+        assert_eq!(text(&s, 0).trim_end(), "abef");
+        let (_, s) = run(b"abcdef\x1b[3G\x1b[44m\x1b[2@");
+        assert_eq!(blue(&s, 0), [2, 3]);
+        assert_eq!(text(&s, 0), "ab  cdef");
+        // Nothing is written with the default background.
+        let (_, s) = run(b"\x1b[25H\n\x1b[2L");
+        assert!(s.rows().iter().all(|r| r.cells.is_empty()));
     }
 
     #[test]

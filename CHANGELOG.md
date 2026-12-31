@@ -44,6 +44,12 @@ All notable changes to NightCarrier. Versions follow
   before.
 - **Fixed:** with one board in the address book twice, notes and the preview
   offer during a call went to the first entry instead of the one called.
+- **Fixed:** on PC screens, lines scrolled or inserted into view now take
+  the current background colour; they left black stripes in coloured pages.
+- **Fixed:** underlining on the CP/M (Kaypro) screen showed only in saved
+  pictures.
+- **Fixed:** the delete code a board sends to an MSX now rubs out the
+  character to the left; it did nothing.
 - **Fixed:** on a Mac, Cmd+C and Cmd+V sent control codes to the board. They
   copy and paste.
 - **Fixed:** mail replies the board refused over Kermit were marked as

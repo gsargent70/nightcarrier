@@ -151,6 +151,9 @@ BBS full-screen editors, chat and status bars use a scroll region
   the region. `ESC M` at its top row scrolls it down. Lines scrolled out of
   a region are lost; they don't go into the scrollback. Only whole-screen
   scrolling does.
+- Empty rows and cells that scrolling, inserting and deleting leave (LF,
+  `ESC M`, `ESC [ S/T/L/M/P/@`) take the current background colour, as
+  CTerm's manual says. (tmux does the same, except for `P`.)
 - With the cursor below the region, LF stops at the last screen row
   without scrolling; above it, LF just moves down.
 - `ESC [ A/B/E/F` stop at the margins when the cursor is inside the region.

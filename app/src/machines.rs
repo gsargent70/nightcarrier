@@ -518,6 +518,18 @@ pub fn font_search_paths(id: &str) -> Vec<PathBuf> {
     }
 }
 
+/// Whether `cell`'s underline has to be drawn: some machines' fonts have
+/// underlined characters of their own.
+pub fn needs_underline(machine: &dyn Machine, cell: &nightcarrier_core::Cell) -> bool {
+    use nightcarrier_core::Attrs;
+    if !cell.attrs.contains(Attrs::UNDERLINE) {
+        return false;
+    }
+    let mut plain = *cell;
+    plain.attrs.set(Attrs::UNDERLINE, false);
+    machine.glyph(cell).is_none() || machine.glyph(cell) == machine.glyph(&plain)
+}
+
 /// Whether nothing shows in `cell`: what ends a word.
 pub fn is_blank(machine: &dyn Machine, cell: &nightcarrier_core::Cell) -> bool {
     cell.is_empty() || matches!(machine.fallback_char(cell), ' ' | '\u{A0}')

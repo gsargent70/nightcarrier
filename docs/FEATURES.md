@@ -159,6 +159,8 @@ Details and board counts are in [machines-roadmap.md](machines-roadmap.md).
 | MACH-22 | Apple II: ProTERM Special Emulation (cursor positioning and repeats on top of MouseText) | M | Idea | Needs a description of the codes; none is published |
 | MACH-23 | Apple II: compare the profile with a real IIe in MAME, like the Atari and Commodore oracles | S | Idea | Needs the user's own Apple IIe ROMs |
 | MACH-24 | Minitel: French Télétel pages, 40×25, with mosaics, four sizes of text, zones, the named keys and the answers services ask for | M | Done (unreleased, #80) | Was IDEA-43. From the published Minitel 1B specification; greeting pages of four live services drawn. Its WebSocket calls carry no Telnet. MiniPAVI is in new address books (`docs/minitel-spec.md`) |
+| MACH-25 | ANSI: rows and cells left by scrolling, inserting and deleting take the current background | S | Done (unreleased, #87) | From the second independent review (2026-12-31). CTerm's manual says so. Not on the Amiga, whose own rule isn't known here |
+| MACH-26 | CP/M (Kaypro) underline shows on screen, and MSX DEL rubs out to the left | S | Done (unreleased, #87) | From the second independent review (2026-12-31). `machines::needs_underline` decides for the screen and the PNG alike |
 
 ## 2. Connections (CONN)
 

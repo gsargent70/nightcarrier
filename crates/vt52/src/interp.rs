@@ -264,6 +264,16 @@ impl Interpreter {
                     s.goto(row + 1, col);
                 }
             }
+            // DEL: back one, over what was there. (At the top left, nothing.)
+            (Flavour::Msx, 0x7F) => {
+                if (row, col) != (0, 0) {
+                    s.cursor_left();
+                    let (abs, col) = s.cursor();
+                    if s.row(abs).is_some_and(|r| col < r.cells.len()) {
+                        *s.cell_mut(abs, col) = Cell::EMPTY;
+                    }
+                }
+            }
             (Flavour::Msx, 0x20..=0x7E | 0x80..=0xFF) => self.put(b, s),
             (Flavour::AtariSt, 0x20..=0xFF) => self.put(b, s),
             (_, 0x20..=0x7E) => self.put(b, s),
@@ -562,6 +572,14 @@ mod tests {
             (text(&s, 0), text(&s, 1), text(&s, 2)),
             ("".into(), "one".into(), "Zwo".into())
         );
+        // DEL rubs out to the left, back over a row's start too.
+        let (s, _) = run(Flavour::Msx, b"ABC\x7f\x7fD");
+        assert_eq!((text(&s, 0).trim_end(), s.cursor()), ("AD", (0, 2)));
+        let (s, _) = run(Flavour::Msx, b"A\r\n\x7f");
+        assert_eq!(s.cursor().0, 0);
+        assert!(s.cursor().1 > 30);
+        let (s, _) = run(Flavour::Msx, b"A\x0b\x7f");
+        assert_eq!((text(&s, 0), s.cursor()), ("A".into(), (0, 0)));
         let (s, _) = run(Flavour::Msx, b"hello\x1bl!");
         assert_eq!(text(&s, 0), "     !");
         let (_, i) = run(Flavour::Msx, b"\x1bx5");

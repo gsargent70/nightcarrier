@@ -196,6 +196,13 @@ impl Renderer<'_> {
                     }
                 }
             }
+            if crate::machines::needs_underline(self.machine, cell) {
+                // The character's bottom row of machine pixels.
+                let rows = self.machine.font().map_or(8, |f| f.height);
+                let h = self.cell.y / f32::from(rows);
+                let line = Rect::from_min_max(pos2(rect.min.x, rect.max.y - h), rect.max);
+                painter.rect_filled(line, 0.0, fg);
+            }
         }
     }
 
@@ -301,5 +308,58 @@ impl Renderer<'_> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lines `draw_row` puts under the characters of a row, by column.
+    fn underlined(machine: &str, bytes: &[u8]) -> Vec<usize> {
+        let mut m = crate::machines::new_machine(machine);
+        if let Some((_, font)) = crate::machines::builtin_font(machine) {
+            m.set_font(Some(font));
+        }
+        let mut s = m.new_screen(false);
+        m.feed(bytes, &mut s);
+        let ctx = egui::Context::default();
+        let out = ctx.run(egui::RawInput::default(), |ctx| {
+            let r = Renderer {
+                machine: m.as_ref(),
+                texture: None,
+                cell: vec2(8.0, 16.0),
+                cols: s.cols(),
+                blink_on: true,
+                glow: false,
+            };
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            r.draw_row(
+                &painter,
+                Pos2::ZERO,
+                s.row(s.top()).unwrap(),
+                Color32::BLACK,
+            );
+        });
+        out.shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Rect(r) if r.rect.height() < 4.0 && r.rect.max.y == 16.0 => {
+                    Some((r.rect.min.x / 8.0) as usize)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The Kaypro's underline shows, spaces included; a font with
+    /// underlined characters of its own gets no second line.
+    #[test]
+    fn underline_is_drawn_where_the_font_has_none() {
+        assert_eq!(underlined("cpm", b"a\x1bB3b c\x1bC3d"), [1, 2, 3]);
+        assert_eq!(
+            underlined("amiga", b"a\x1b[4mb\x1b[0mc"),
+            Vec::<usize>::new()
+        );
     }
 }
