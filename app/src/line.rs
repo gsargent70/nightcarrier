@@ -76,6 +76,9 @@ impl Socket {
         }
     }
 
+    /// Shut it both ways. That frees a thread stuck writing, except on
+    /// Windows, where a write under way goes on until the board reads or
+    /// hangs up; the thread then ends by itself, and nothing waits for it.
     pub fn shut(&self) {
         if let Ok(Some(s)) = self.0.lock().map(|mut s| s.take()) {
             let _ = s.shutdown(std::net::Shutdown::Both);

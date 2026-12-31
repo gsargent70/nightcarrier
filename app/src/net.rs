@@ -464,7 +464,7 @@ mod tests {
     fn a_board_that_never_reads_holds_nothing_up() {
         let (l, port) = listener();
         let mut c = connected(port);
-        let _board = l.accept().unwrap();
+        let board = l.accept().unwrap();
         let start = Instant::now();
         let mut refused = false;
         // More than any system's own buffers hold.
@@ -474,10 +474,14 @@ mod tests {
         assert!(refused, "what waits has a limit");
         assert!(c.waiting() <= MOST_WAITING + 64 * 1024);
         assert!(start.elapsed() < Duration::from_secs(2));
-        // And hanging up ends the call, though its thread is stuck.
+        // And hanging up ends the call, though its thread is stuck. (On
+        // Windows that thread waits for the board: see `Socket::shut`.)
         let running = c.running.clone();
         c.close();
         assert!(start.elapsed() < Duration::from_secs(2));
+        if cfg!(windows) {
+            drop(board);
+        }
         until(10, || running.strong_count() == 0);
         assert_eq!(c.waiting(), 0);
     }
@@ -506,12 +510,15 @@ mod tests {
             }
             up
         });
-        let _board = l.accept().unwrap();
+        let board = l.accept().unwrap();
         for _ in 0..1000 {
             let _ = c.send(&[b'x'; 64 * 1024]);
         }
         let running = c.running.clone();
         c.close();
+        if cfg!(windows) {
+            drop(board);
+        }
         until(10, || running.strong_count() == 0);
     }
 
